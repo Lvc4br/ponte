@@ -1,3 +1,5 @@
+> **Diretriz atual EGT:** este repositório está sendo reorientado para o **Cadastro Índice Obras (CIO)**, uma aplicação exclusivamente voltada a tabelas de engenharia. O conteúdo histórico abaixo descreve recursos existentes na implementação genérica e não representa o escopo funcional aprovado. Consulte [a diretriz de escopo CIO](docs/EGT_CIO_SCOPE.md). Recursos fora do escopo ainda precisam ser inventariados e tratados; esta atualização documental não os remove do código.
+
 # PONTE — Gerenciador Universal de Dados e Documentos
 
 Aplicativo desktop Windows, local-first, para organizar dados e documentos de projetos de diferentes áreas. O produto não é limitado a pontes ou engenharia: a base de pontes existente permanece como um conjunto de dados legado.
