@@ -1,10 +1,12 @@
-# PONTE — Gerenciador Universal de Dados e Documentos
+> **Diretriz atual EGT:** este repositório está sendo reorientado para o **Cadastro Índice Obras (CIO)**, uma aplicação exclusivamente voltada a tabelas de engenharia. O conteúdo histórico abaixo descreve recursos existentes na implementação genérica e não representa o escopo funcional aprovado. Consulte [a diretriz de escopo CIO](docs/EGT_CIO_SCOPE.md). Recursos fora do escopo ainda precisam ser inventariados e tratados; esta atualização documental não os remove do código.
 
-Aplicativo desktop Windows, local-first, para organizar dados e documentos de projetos de diferentes áreas. O produto não é limitado a pontes ou engenharia: a base de pontes existente permanece como um conjunto de dados legado.
+# Cadastro Índice Obras (CIO) — antigo PONTE
 
-O objetivo é substituir uma parcela relevante dos fluxos de planilhas com tabelas próprias, tipos de dados, fórmulas, filtros, relacionamentos, documentos rastreáveis e intercâmbio com formatos comuns. Excel é formato de entrada/saída, não dependência operacional. Não há promessa de compatibilidade integral com todos os recursos do Excel.
+Aplicativo desktop Windows, local-first, destinado exclusivamente à consulta e manutenção de tabelas de engenharia da EGT. O escopo aprovado está descrito em [docs/EGT_CIO_SCOPE.md](docs/EGT_CIO_SCOPE.md).
 
-## Implementado na branch main
+A implementação atual da branch `main` ainda contém recursos genéricos de uma fase anterior do PONTE. Eles são inventário técnico legado, não funcionalidades aprovadas para o CIO. Não distribuir como versão final do CIO antes da auditoria e adequação.
+
+## Implementação histórica existente na branch main (fora do escopo aprovado)
 
 ### Espaço de dados genérico
 - Projetos independentes com descrição e metadados.
