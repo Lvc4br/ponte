@@ -1219,21 +1219,8 @@ class PonteMainWindow(QMainWindow):
                     table_names[name] = candidate
                     used_names.add(candidate.casefold())
 
-        question = QMessageBox(self)
-        question.setWindowTitle("Conferir prévia da importação")
-        question.setIcon(QMessageBox.Icon.Information)
-        question.setText(
-            f"Arquivo: {Path(path).name}\n\nPrévia das primeiras linhas:\n{preview_text[:5000]}\n\n"
-            "A importação criará uma tabela por aba (Excel) ou uma tabela (CSV). "
-            "Os valores originais não serão corrigidos automaticamente. Continuar?"
-        )
-        question.setStandardButtons(
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
-        )
-        question.setDefaultButton(QMessageBox.StandardButton.No)
-        if question.exec() != QMessageBox.StandardButton.Yes:
-            return
-
+        # The file is imported directly after selection. The preview is used only
+        # to identify worksheet names for conflict handling; no modal preview popup.
         created = []
         try:
             if suffix == ".csv":
