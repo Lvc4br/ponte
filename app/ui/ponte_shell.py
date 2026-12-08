@@ -1145,18 +1145,16 @@ class PonteMainWindow(QMainWindow):
         suffix = Path(path).suffix.casefold()
         try:
             if suffix == ".csv":
-                preview = exchange.preview_csv(path, limit=5)
                 source_names = [Path(path).stem]
             elif suffix in {".xls", ".xlsb"}:
                 preview = (
-                    exchange.preview_xls(path, limit=5)
+                    exchange.preview_xls(path, limit=0)
                     if suffix == ".xls"
-                    else exchange.preview_xlsb(path, limit=5)
+                    else exchange.preview_xlsb(path, limit=0)
                 )
                 source_names = [item["sheet_name"] for item in preview.get("sheets", [])]
             elif suffix in {".xlsx", ".xlsm"}:
-                preview = exchange.preview_xlsx(path, limit=5)
-                preview_text = self._format_sheet_preview(preview.get("sheets", []))
+                preview = exchange.preview_xlsx(path, limit=0)
                 source_names = [item["sheet_name"] for item in preview.get("sheets", [])]
             else:
                 QMessageBox.warning(self, "Formato não suportado", "Selecione XLSX, XLSM, XLS, XLSB ou CSV.")
@@ -1260,15 +1258,6 @@ class PonteMainWindow(QMainWindow):
             "Os dados foram gravados no workspace local.\n"
             "O arquivo de origem permaneceu no local original.",
         )
-
-    @staticmethod
-    def _format_sheet_preview(sheets):
-        lines = []
-        for sheet in sheets[:5]:
-            lines.append(f"Aba: {sheet.get('sheet_name', '—')}")
-            for row in sheet.get("rows", [])[:5]:
-                lines.append("  |  ".join(map(str, row[:6])))
-        return "\n".join(lines) or "Nenhuma linha encontrada na prévia."
 
     def _analysis_page(self) -> QWidget:
         """Scrollable analysis layout following the approved filter/results composition."""
