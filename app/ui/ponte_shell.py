@@ -1,8 +1,7 @@
 """EGT application shell aligned with the approved desktop design system.
 
 The shell provides persistent module navigation and a light operational workspace.
-Only values backed by local stores are shown as metrics; unavailable indicators are
-explicitly marked as not yet calculated.
+Engineering indicators are a fixed project catalog and are never derived from imports.
 """
 from __future__ import annotations
 
