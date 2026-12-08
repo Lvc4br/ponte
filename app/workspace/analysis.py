@@ -54,19 +54,13 @@ def filter_analysis_records(records, ranges=(), search="", work_types=None, sele
     return selected
 
 
-def calculate_indicator_metrics(records, definitions):
-    """Return mean, valid count and missing count for each (label, field, decimals)."""
-    results = {}
-    total = len(records)
-    for label, field_name, decimals in definitions:
-        valid = [
-            number for record in records
-            if (number := parse_analysis_number((record.get("values") or {}).get(field_name))) is not None
-        ]
-        results[field_name] = {
-            "mean": sum(valid) / len(valid) if valid else None,
-            "valid": len(valid),
-            "missing": total - len(valid),
-            "decimals": decimals,
-        }
-    return results
+# Fixed project indicator catalog. Imported rows are never used to derive or
+# recalculate reference values.
+ENGINEERING_INDICATORS = (
+    ("Paf", "kg/m²", "Paf_kg_m2"),
+    ("Pap", "kg/m²", "Pap_kg_m2"),
+    ("Ecm*", "m³/m²", "em_m3_m2"),
+    ("Af", "m²/m²", "Af_m2_m2"),
+    ("Aço total indicativo", "kg/m²", "aço_total_indicativo_kg_m2"),
+    ("Aço total indicativo", "kg/m³", "aço_total_indicativo_kg_m3"),
+)

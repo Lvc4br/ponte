@@ -1,8 +1,7 @@
 """EGT application shell aligned with the approved desktop design system.
 
 The shell provides persistent module navigation and a light operational workspace.
-Only values backed by local stores are shown as metrics; unavailable indicators are
-explicitly marked as not yet calculated.
+Engineering indicators are a fixed project catalog and are never derived from imports.
 """
 from __future__ import annotations
 
@@ -25,7 +24,7 @@ from app.documents.index import DocumentIndex
 from app.documents.scanner import DocumentScanner
 from app.workspace.store import WorkspaceStore
 from app.workspace.analysis import (
-    calculate_indicator_metrics,
+    ENGINEERING_INDICATORS,
     filter_analysis_records,
     parse_analysis_number,
 )
@@ -1027,8 +1026,8 @@ class PonteMainWindow(QMainWindow):
         step_data = [
             ("01", "Selecionar arquivo",
              "Escolha o arquivo e as abas que deseja importar.", "Disponível"),
-            ("02", "Conferir prévia",
-             "Revise cabeçalhos, linhas, tipos e valores originais.", "Disponível"),
+            ("02", "Importar arquivo",
+             "A importação inicia após a seleção do arquivo.", "Disponível"),
             ("03", "Mapear colunas",
              "Associe campos, unidades e escopo com confirmação.", "Em preparação"),
             ("04", "Validar dados",
@@ -1146,21 +1145,16 @@ class PonteMainWindow(QMainWindow):
         suffix = Path(path).suffix.casefold()
         try:
             if suffix == ".csv":
-                preview = exchange.preview_csv(path, limit=5)
-                rows = preview.get("rows", [])
-                preview_text = "\n".join("  |  ".join(map(str, row[:6])) for row in rows[:6])
                 source_names = [Path(path).stem]
             elif suffix in {".xls", ".xlsb"}:
                 preview = (
-                    exchange.preview_xls(path, limit=5)
+                    exchange.preview_xls(path, limit=0)
                     if suffix == ".xls"
-                    else exchange.preview_xlsb(path, limit=5)
+                    else exchange.preview_xlsb(path, limit=0)
                 )
-                preview_text = self._format_sheet_preview(preview.get("sheets", []))
                 source_names = [item["sheet_name"] for item in preview.get("sheets", [])]
             elif suffix in {".xlsx", ".xlsm"}:
-                preview = exchange.preview_xlsx(path, limit=5)
-                preview_text = self._format_sheet_preview(preview.get("sheets", []))
+                preview = exchange.preview_xlsx(path, limit=0)
                 source_names = [item["sheet_name"] for item in preview.get("sheets", [])]
             else:
                 QMessageBox.warning(self, "Formato não suportado", "Selecione XLSX, XLSM, XLS, XLSB ou CSV.")
@@ -1220,21 +1214,8 @@ class PonteMainWindow(QMainWindow):
                     table_names[name] = candidate
                     used_names.add(candidate.casefold())
 
-        question = QMessageBox(self)
-        question.setWindowTitle("Conferir prévia da importação")
-        question.setIcon(QMessageBox.Icon.Information)
-        question.setText(
-            f"Arquivo: {Path(path).name}\n\nPrévia das primeiras linhas:\n{preview_text[:5000]}\n\n"
-            "A importação criará uma tabela por aba (Excel) ou uma tabela (CSV). "
-            "Os valores originais não serão corrigidos automaticamente. Continuar?"
-        )
-        question.setStandardButtons(
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
-        )
-        question.setDefaultButton(QMessageBox.StandardButton.No)
-        if question.exec() != QMessageBox.StandardButton.Yes:
-            return
-
+        # The file is imported directly after selection. The preview is used only
+        # to identify worksheet names for conflict handling; no modal preview popup.
         created = []
         try:
             if suffix == ".csv":
@@ -1277,15 +1258,6 @@ class PonteMainWindow(QMainWindow):
             "Os dados foram gravados no workspace local.\n"
             "O arquivo de origem permaneceu no local original.",
         )
-
-    @staticmethod
-    def _format_sheet_preview(sheets):
-        lines = []
-        for sheet in sheets[:5]:
-            lines.append(f"Aba: {sheet.get('sheet_name', '—')}")
-            for row in sheet.get("rows", [])[:5]:
-                lines.append("  |  ".join(map(str, row[:6])))
-        return "\n".join(lines) or "Nenhuma linha encontrada na prévia."
 
     def _analysis_page(self) -> QWidget:
         """Scrollable analysis layout following the approved filter/results composition."""
@@ -1401,8 +1373,8 @@ class PonteMainWindow(QMainWindow):
         right = QVBoxLayout()
         right.setSpacing(12)
         indicators = Panel(
-            "Médias dos indicadores de engenharia",
-            "Média aritmética descritiva dos registros exibidos; o tipo de obra e os filtros numéricos são opcionais."
+            "Indicadores fixos do projeto",
+            "Catálogo definido no projeto. Os valores das planilhas importadas não alteram nem recalculam estes indicadores."
         )
         self.analysis_total_label = QLabel("OBRAS NO RECORTE: 0")
         self.analysis_total_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -1415,16 +1387,8 @@ class PonteMainWindow(QMainWindow):
         metric_grid = QGridLayout()
         metric_grid.setHorizontalSpacing(10)
         metric_grid.setVerticalSpacing(8)
-        self.analysis_indicator_cards = []
-        indicator_definitions = [
-            ("Paf", "kg/m²", "Paf_kg_m2", 2),
-            ("Pap", "kg/m²", "Pap_kg_m2", 2),
-            ("Ecm* · em_m3_m2", "m³/m² · associação provisória", "em_m3_m2", 3),
-            ("Af", "m²/m²", "Af_m2_m2", 2),
-            ("Aço total indicativo", "kg/m²", "aço_total_indicativo_kg_m2", 2),
-            ("Aço total indicativo", "kg/m³", "aço_total_indicativo_kg_m3", 2),
-        ]
-        for index, (name, unit, field_name, decimals) in enumerate(indicator_definitions):
+        indicator_definitions = ENGINEERING_INDICATORS
+        for index, (name, unit, field_name) in enumerate(indicator_definitions):
             card = QFrame()
             card.setMinimumHeight(82)
             card.setStyleSheet("QFrame {background:#f4f7fa;border:1px solid #e1e7ed;border-radius:6px;}")
@@ -1433,23 +1397,21 @@ class PonteMainWindow(QMainWindow):
             label = QLabel(name)
             label.setObjectName("mutedSmall")
             label.setWordWrap(True)
-            value = QLabel("Selecione um tipo")
+            value = QLabel("Indicador cadastrado")
             value.setStyleSheet("font-size:12pt;font-weight:700;color:#294b67;")
             unit_label = QLabel(unit)
             unit_label.setObjectName("mutedSmall")
-            count_label = QLabel("Média não calculada")
+            count_label = QLabel("Catálogo fixo do projeto")
             count_label.setObjectName("mutedSmall")
             box.addWidget(label)
             box.addWidget(value)
             box.addWidget(unit_label)
             box.addWidget(count_label)
             metric_grid.addWidget(card, index // 3, index % 3)
-            self.analysis_indicator_cards.append((value, field_name, decimals, count_label))
         indicators.body.addLayout(metric_grid)
         indicator_status = QLabel(
-            "Médias descritivas, não taxas de referência de projeto. Valores ausentes não entram "
-            "como zero. Ecm* permanece associado provisoriamente ao campo em_m3_m2 e requer "
-            "confirmação da EGT."
+            "Indicadores apresentados como catálogo fixo. Nenhuma média, taxa ou valor de referência "
+            "é calculado a partir das linhas importadas. Ecm* mantém associação provisória ao campo em_m3_m2."
         )
         indicator_status.setObjectName("mutedSmall")
         indicator_status.setWordWrap(True)
@@ -1533,7 +1495,6 @@ class PonteMainWindow(QMainWindow):
             self.analysis_table.clear()
             self.analysis_table.setRowCount(0)
             self.analysis_table.setColumnCount(0)
-            self._update_analysis_indicators([])
             for field, minimum, maximum in self.analysis_filter_rows:
                 field.blockSignals(False)
                 minimum.clear()
@@ -1583,7 +1544,6 @@ class PonteMainWindow(QMainWindow):
         self.analysis_count.setText(message)
         self.analysis_results_count.setText(message)
         self.analysis_total_label.setText("OBRAS NO RECORTE: 0")
-        self._update_analysis_indicators([])
         self._refresh_report_fields()
 
     def _apply_analysis_filters(self, *_):
@@ -1663,38 +1623,9 @@ class PonteMainWindow(QMainWindow):
         self.analysis_count.setText(message)
         self.analysis_total_label.setText(f"OBRAS NO RECORTE: {len(selected)}")
         self.analysis_results_count.setText(message)
-        # A média usa exatamente o recorte exibido. Sem tipo selecionado, considera todos os tipos;
-        # filtros numéricos isolados (inclusive somente máximo) também geram médias.
-        self._update_analysis_indicators(selected)
         self._refresh_report_fields()
         if len(selected) == 1:
             self.analysis_table.selectRow(0)
-
-    def _update_analysis_indicators(self, records):
-        if not hasattr(self, "analysis_indicator_cards"):
-            return
-        records = records or []
-        definitions = [
-            (field_name, field_name, decimals)
-            for _value_label, field_name, decimals, _count_label in self.analysis_indicator_cards
-        ]
-        metrics = calculate_indicator_metrics(records, definitions)
-        for value_label, field_name, decimals, count_label in self.analysis_indicator_cards:
-            metric = metrics[field_name]
-            mean = metric["mean"]
-            valid = metric["valid"]
-            missing = metric["missing"]
-            if mean is not None:
-                display = f"{mean:,.{decimals}f}".replace(",", "X").replace(".", ",").replace("X", ".")
-                count_text = f"N = {valid} OAEs · {missing} ausente(s)"
-            elif records:
-                display = "Sem dados válidos"
-                count_text = f"N = 0 · {missing} ausente(s)"
-            else:
-                display = "Sem registros no recorte"
-                count_text = "N = 0 · nenhum registro para calcular"
-            value_label.setText(display)
-            count_label.setText(count_text)
 
     def _reports_page(self) -> QWidget:
         """Create editable reports from the exact records shown in engineering analysis."""

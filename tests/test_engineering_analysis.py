@@ -1,7 +1,7 @@
 import pytest
 
 from app.workspace.analysis import (
-    calculate_indicator_metrics,
+    ENGINEERING_INDICATORS,
     filter_analysis_records,
     parse_analysis_number,
 )
@@ -26,14 +26,6 @@ def test_parse_analysis_number_accepts_brazilian_and_international_formats():
     assert parse_analysis_number(True) is None
 
 
-def test_average_ignores_missing_values_instead_of_counting_them_as_zero(records):
-    result = calculate_indicator_metrics(records, [("Paf", "Paf_kg_m2", 2)])
-    metric = result["Paf_kg_m2"]
-    assert metric["mean"] == pytest.approx((10 + 20 + 40) / 3)
-    assert metric["valid"] == 3
-    assert metric["missing"] == 1
-
-
 def test_filter_by_only_maximum_value(records):
     selected = filter_analysis_records(records, ranges=[("comprimento_m", None, 200)])
     assert [record["id"] for record in selected] == [1, 2]
@@ -42,15 +34,6 @@ def test_filter_by_only_maximum_value(records):
 def test_filter_by_only_minimum_value(records):
     selected = filter_analysis_records(records, ranges=[("comprimento_m", 200, None)])
     assert [record["id"] for record in selected] == [2, 3]
-
-
-def test_filter_by_one_numeric_field_and_keep_average_eligible(records):
-    selected = filter_analysis_records(records, ranges=[("comprimento_m", 100, None)])
-    metrics = calculate_indicator_metrics(selected, [("Paf", "Paf_kg_m2", 2)])
-    assert [record["id"] for record in selected] == [1, 2, 3]
-    assert metrics["Paf_kg_m2"]["mean"] == pytest.approx(15)
-    assert metrics["Paf_kg_m2"]["valid"] == 2
-    assert metrics["Paf_kg_m2"]["missing"] == 1
 
 
 def test_combines_multiple_numeric_ranges(records):
@@ -78,8 +61,14 @@ def test_no_active_filter_returns_all_records(records):
     assert filter_analysis_records(records) == records
 
 
-def test_empty_selection_has_no_average_and_zero_counts():
-    result = calculate_indicator_metrics([], [("Paf", "Paf_kg_m2", 2)])
-    assert result["Paf_kg_m2"] == {
-        "mean": None, "valid": 0, "missing": 0, "decimals": 2
-    }
+
+
+def test_engineering_indicator_catalog_is_fixed_and_independent_of_imported_rows():
+    assert ENGINEERING_INDICATORS == (
+        ("Paf", "kg/m²", "Paf_kg_m2"),
+        ("Pap", "kg/m²", "Pap_kg_m2"),
+        ("Ecm*", "m³/m²", "em_m3_m2"),
+        ("Af", "m²/m²", "Af_m2_m2"),
+        ("Aço total indicativo", "kg/m²", "aço_total_indicativo_kg_m2"),
+        ("Aço total indicativo", "kg/m³", "aço_total_indicativo_kg_m3"),
+    )
