@@ -25,7 +25,7 @@ from app.documents.index import DocumentIndex
 from app.documents.scanner import DocumentScanner
 from app.workspace.store import WorkspaceStore
 from app.workspace.analysis import (
-    calculate_indicator_metrics,
+    ENGINEERING_INDICATORS,
     filter_analysis_records,
     parse_analysis_number,
 )
@@ -1401,8 +1401,8 @@ class PonteMainWindow(QMainWindow):
         right = QVBoxLayout()
         right.setSpacing(12)
         indicators = Panel(
-            "Médias dos indicadores de engenharia",
-            "Média aritmética descritiva dos registros exibidos; o tipo de obra e os filtros numéricos são opcionais."
+            "Indicadores fixos do projeto",
+            "Catálogo definido no projeto. Os valores das planilhas importadas não alteram nem recalculam estes indicadores."
         )
         self.analysis_total_label = QLabel("OBRAS NO RECORTE: 0")
         self.analysis_total_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -1416,15 +1416,8 @@ class PonteMainWindow(QMainWindow):
         metric_grid.setHorizontalSpacing(10)
         metric_grid.setVerticalSpacing(8)
         self.analysis_indicator_cards = []
-        indicator_definitions = [
-            ("Paf", "kg/m²", "Paf_kg_m2", 2),
-            ("Pap", "kg/m²", "Pap_kg_m2", 2),
-            ("Ecm* · em_m3_m2", "m³/m² · associação provisória", "em_m3_m2", 3),
-            ("Af", "m²/m²", "Af_m2_m2", 2),
-            ("Aço total indicativo", "kg/m²", "aço_total_indicativo_kg_m2", 2),
-            ("Aço total indicativo", "kg/m³", "aço_total_indicativo_kg_m3", 2),
-        ]
-        for index, (name, unit, field_name, decimals) in enumerate(indicator_definitions):
+        indicator_definitions = ENGINEERING_INDICATORS
+        for index, (name, unit, field_name) in enumerate(indicator_definitions):
             card = QFrame()
             card.setMinimumHeight(82)
             card.setStyleSheet("QFrame {background:#f4f7fa;border:1px solid #e1e7ed;border-radius:6px;}")
@@ -1433,23 +1426,21 @@ class PonteMainWindow(QMainWindow):
             label = QLabel(name)
             label.setObjectName("mutedSmall")
             label.setWordWrap(True)
-            value = QLabel("Selecione um tipo")
+            value = QLabel("Referência fixa")
             value.setStyleSheet("font-size:12pt;font-weight:700;color:#294b67;")
             unit_label = QLabel(unit)
             unit_label.setObjectName("mutedSmall")
-            count_label = QLabel("Média não calculada")
+            count_label = QLabel(field_name)
             count_label.setObjectName("mutedSmall")
             box.addWidget(label)
             box.addWidget(value)
             box.addWidget(unit_label)
             box.addWidget(count_label)
             metric_grid.addWidget(card, index // 3, index % 3)
-            self.analysis_indicator_cards.append((value, field_name, decimals, count_label))
         indicators.body.addLayout(metric_grid)
         indicator_status = QLabel(
-            "Médias descritivas, não taxas de referência de projeto. Valores ausentes não entram "
-            "como zero. Ecm* permanece associado provisoriamente ao campo em_m3_m2 e requer "
-            "confirmação da EGT."
+            "Indicadores apresentados como catálogo fixo. Nenhuma média, taxa ou valor de referência "
+            "é calculado a partir das linhas importadas. Ecm* mantém associação provisória ao campo em_m3_m2."
         )
         indicator_status.setObjectName("mutedSmall")
         indicator_status.setWordWrap(True)
@@ -1533,7 +1524,6 @@ class PonteMainWindow(QMainWindow):
             self.analysis_table.clear()
             self.analysis_table.setRowCount(0)
             self.analysis_table.setColumnCount(0)
-            self._update_analysis_indicators([])
             for field, minimum, maximum in self.analysis_filter_rows:
                 field.blockSignals(False)
                 minimum.clear()
@@ -1583,7 +1573,6 @@ class PonteMainWindow(QMainWindow):
         self.analysis_count.setText(message)
         self.analysis_results_count.setText(message)
         self.analysis_total_label.setText("OBRAS NO RECORTE: 0")
-        self._update_analysis_indicators([])
         self._refresh_report_fields()
 
     def _apply_analysis_filters(self, *_):
@@ -1663,38 +1652,9 @@ class PonteMainWindow(QMainWindow):
         self.analysis_count.setText(message)
         self.analysis_total_label.setText(f"OBRAS NO RECORTE: {len(selected)}")
         self.analysis_results_count.setText(message)
-        # A média usa exatamente o recorte exibido. Sem tipo selecionado, considera todos os tipos;
-        # filtros numéricos isolados (inclusive somente máximo) também geram médias.
-        self._update_analysis_indicators(selected)
         self._refresh_report_fields()
         if len(selected) == 1:
             self.analysis_table.selectRow(0)
-
-    def _update_analysis_indicators(self, records):
-        if not hasattr(self, "analysis_indicator_cards"):
-            return
-        records = records or []
-        definitions = [
-            (field_name, field_name, decimals)
-            for _value_label, field_name, decimals, _count_label in self.analysis_indicator_cards
-        ]
-        metrics = calculate_indicator_metrics(records, definitions)
-        for value_label, field_name, decimals, count_label in self.analysis_indicator_cards:
-            metric = metrics[field_name]
-            mean = metric["mean"]
-            valid = metric["valid"]
-            missing = metric["missing"]
-            if mean is not None:
-                display = f"{mean:,.{decimals}f}".replace(",", "X").replace(".", ",").replace("X", ".")
-                count_text = f"N = {valid} OAEs · {missing} ausente(s)"
-            elif records:
-                display = "Sem dados válidos"
-                count_text = f"N = 0 · {missing} ausente(s)"
-            else:
-                display = "Sem registros no recorte"
-                count_text = "N = 0 · nenhum registro para calcular"
-            value_label.setText(display)
-            count_label.setText(count_text)
 
     def _reports_page(self) -> QWidget:
         """Create editable reports from the exact records shown in engineering analysis."""
