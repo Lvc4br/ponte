@@ -1146,8 +1146,6 @@ class PonteMainWindow(QMainWindow):
         try:
             if suffix == ".csv":
                 preview = exchange.preview_csv(path, limit=5)
-                rows = preview.get("rows", [])
-                preview_text = "\n".join("  |  ".join(map(str, row[:6])) for row in rows[:6])
                 source_names = [Path(path).stem]
             elif suffix in {".xls", ".xlsb"}:
                 preview = (
@@ -1155,7 +1153,6 @@ class PonteMainWindow(QMainWindow):
                     if suffix == ".xls"
                     else exchange.preview_xlsb(path, limit=5)
                 )
-                preview_text = self._format_sheet_preview(preview.get("sheets", []))
                 source_names = [item["sheet_name"] for item in preview.get("sheets", [])]
             elif suffix in {".xlsx", ".xlsm"}:
                 preview = exchange.preview_xlsx(path, limit=5)
