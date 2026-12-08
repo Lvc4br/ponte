@@ -1026,8 +1026,8 @@ class PonteMainWindow(QMainWindow):
         step_data = [
             ("01", "Selecionar arquivo",
              "Escolha o arquivo e as abas que deseja importar.", "Disponível"),
-            ("02", "Conferir prévia",
-             "Revise cabeçalhos, linhas, tipos e valores originais.", "Disponível"),
+            ("02", "Importar arquivo",
+             "A importação inicia após a seleção do arquivo.", "Disponível"),
             ("03", "Mapear colunas",
              "Associe campos, unidades e escopo com confirmação.", "Em preparação"),
             ("04", "Validar dados",
@@ -1387,7 +1387,6 @@ class PonteMainWindow(QMainWindow):
         metric_grid = QGridLayout()
         metric_grid.setHorizontalSpacing(10)
         metric_grid.setVerticalSpacing(8)
-        self.analysis_indicator_cards = []
         indicator_definitions = ENGINEERING_INDICATORS
         for index, (name, unit, field_name) in enumerate(indicator_definitions):
             card = QFrame()
