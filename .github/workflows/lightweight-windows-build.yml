@@ -54,6 +54,19 @@ jobs:
         shell: cmd
         run: build\build_windows_light.bat
 
+      - name: Smoke test executable startup
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "dist-light/CIO.exe").Path
+          $process = Start-Process -FilePath $exe -WorkingDirectory $PWD -PassThru
+          Start-Sleep -Seconds 12
+          $process.Refresh()
+          if ($process.HasExited) {
+            throw "CIO.exe encerrou durante a verificacao de inicializacao. ExitCode=$($process.ExitCode)"
+          }
+          Stop-Process -Id $process.Id -Force
+          "CIO.exe permaneceu ativo por 12 segundos: inicializacao basica aprovada."
+
       - name: Measure executable
         id: measure
         shell: pwsh
