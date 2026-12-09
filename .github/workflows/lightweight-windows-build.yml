@@ -1,0 +1,70 @@
+name: CIO - Lightweight Windows executable
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - codex/lightweight-windows-build
+    paths:
+      - "app/**"
+      - "tests/**"
+      - "build/**"
+      - "main.py"
+      - "requirements.txt"
+      - ".github/workflows/lightweight-windows-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Test and build lightweight CIO
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Compile and test
+        run: |
+          python -m compileall -q app tests main.py
+          python -m pytest -q
+
+      - name: Build one-file executable without broad package collection
+        shell: cmd
+        run: build\build_windows_light.bat
+
+      - name: Measure executable
+        id: measure
+        shell: pwsh
+        run: |
+          $file = Get-Item "dist-light/CIO.exe"
+          $mb = [math]::Round($file.Length / 1MB, 2)
+          "size_mb=$mb" >> $env:GITHUB_OUTPUT
+          "## CIO Windows x64" >> $env:GITHUB_STEP_SUMMARY
+          "- Executable: CIO.exe" >> $env:GITHUB_STEP_SUMMARY
+          "- Size: **$mb MB**" >> $env:GITHUB_STEP_SUMMARY
+          "- Target: 97 MB" >> $env:GITHUB_STEP_SUMMARY
+          if ($mb -le 97) {
+            "- Result: target achieved" >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            "- Result: target not yet achieved; further measured optimization required" >> $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: CIO-Windows-x64-light-${{ github.run_number }}
+          path: dist-light/CIO.exe
+          if-no-files-found: error
+          retention-days: 14
