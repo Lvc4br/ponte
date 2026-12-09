@@ -365,3 +365,26 @@ def test_store_connection_is_closed_after_context(tmp_path):
 
     with pytest.raises(Exception, match="closed"):
         db.execute("SELECT 1")
+
+def test_list_source_names_csv(tmp_path):
+    source = tmp_path / "dados.csv"
+    source.write_text("A,B\n1,2\n", encoding="utf-8")
+
+    exchange = SpreadsheetExchange(None)
+
+    assert exchange.list_source_names(source) == ["dados"]
+
+
+def test_list_source_names_xlsx_returns_all_sheet_names(tmp_path):
+    from openpyxl import Workbook
+
+    source = tmp_path / "dados.xlsx"
+    workbook = Workbook()
+    workbook.active.title = "Resumo"
+    workbook.create_sheet("Estruturas")
+    workbook.save(source)
+    workbook.close()
+
+    exchange = SpreadsheetExchange(None)
+
+    assert exchange.list_source_names(source) == ["Resumo", "Estruturas"]

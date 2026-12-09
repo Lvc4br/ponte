@@ -100,11 +100,12 @@ def test_catalog_data_appears_in_analysis_import_manager_and_reports(tmp_path):
     assert window.analysis_table.rowCount() == 3
     cards = {card[1]: card[0].text() for card in window.analysis_indicator_cards}
 
-    assert cards["Paf_kg_m2"] == "20,00"
-    assert "span_m" not in cards
-    assert "area_m2" not in cards
-    assert cards["aço_total_indicativo_kg_m²"] == "25,00"
-    assert cards["aço_total_indicativo_kg_m³"] == "0,32"
+    assert len(cards) == 6
+    assert set(cards.values()) == {"Indicador cadastrado"}
+    assert all(
+        count.text() == "Catálogo fixo do projeto"
+        for _, _, _, count in window.analysis_indicator_cards
+    )
 
     field, minimum, maximum = window.analysis_filter_rows[0]
     field.setCurrentIndex(field.findData("span_m"))
@@ -118,9 +119,12 @@ def test_catalog_data_appears_in_analysis_import_manager_and_reports(tmp_path):
         card[1]: card[0].text()
         for card in window.analysis_indicator_cards
     }
-    assert filtered_cards["Paf_kg_m2"] == "10,00"
-    assert filtered_cards["aço_total_indicativo_kg_m²"] == "18,00"
-    assert filtered_cards["aço_total_indicativo_kg_m³"] == "0,25"
+    assert len(filtered_cards) == 6
+    assert set(filtered_cards.values()) == {"Indicador cadastrado"}
+    assert all(
+        count.text() == "Catálogo fixo do projeto"
+        for _, _, _, count in window.analysis_indicator_cards
+    )
 
     window._clear_analysis_filters()
 
@@ -156,5 +160,95 @@ def test_required_window_resolutions_keep_analysis_inside_view(tmp_path):
         scroll = window.pages[analysis_name].findChild(QScrollArea)
         assert scroll is not None
         assert scroll.horizontalScrollBarPolicy().name == "ScrollBarAlwaysOff"
+
+    window.close()
+
+def test_shell_imports_csv_without_preview(monkeypatch, tmp_path):
+    _application()
+    store = WorkspaceStore(tmp_path / "direct-import.sqlite3")
+    window = PonteMainWindow(store=store)
+
+    source = tmp_path / "materiais.csv"
+    source.write_text(
+        "Material,Consumo\nConcreto,25.5\nAco,80\n",
+        encoding="utf-8",
+    )
+
+    def reject_preview(*args, **kwargs):
+        raise AssertionError("The import flow must not call preview_csv.")
+
+    monkeypatch.setattr(
+        "app.ui.ponte_shell.SpreadsheetExchange.preview_csv",
+        reject_preview,
+    )
+    monkeypatch.setattr(
+        "app.ui.ponte_shell.QMessageBox.information",
+        lambda *args: None,
+    )
+
+    window.select_import_file(str(source))
+
+    projects = store.list_projects()
+    assert len(projects) == 1
+
+    tables = store.list_tables(projects[0]["id"])
+    assert len(tables) == 1
+    assert tables[0]["name"] == "materiais"
+
+    records = store.list_records(tables[0]["id"])
+    assert [record["values"]["Material"] for record in records] == [
+        "Concreto",
+        "Aco",
+    ]
+
+    window.close()
+
+def test_shell_replaces_existing_table_after_successful_import(monkeypatch, tmp_path):
+    _application()
+    store = WorkspaceStore(tmp_path / "replace-import.sqlite3")
+    project_id = store.create_project("Base t?cnica")
+
+    old_id = store.create_table(project_id, "materiais")
+    store.add_column(old_id, "Antigo")
+    store.insert_record(old_id, {"Antigo": "registro antigo"})
+
+    source = tmp_path / "materiais.csv"
+    source.write_text(
+        "Material,Consumo\nConcreto,25.5\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(
+        "app.ui.ponte_shell.QMessageBox.exec",
+        lambda self: None,
+    )
+    monkeypatch.setattr(
+        "app.ui.ponte_shell.QMessageBox.clickedButton",
+        lambda self: next(
+            button for button in self.buttons()
+            if button.text() == "Substituir existentes"
+        ),
+    )
+    monkeypatch.setattr(
+        "app.ui.ponte_shell.QMessageBox.information",
+        lambda *args: None,
+    )
+
+    window = PonteMainWindow(store=store)
+    window.select_import_file(str(source))
+
+    tables = store.list_tables(project_id)
+    assert len(tables) == 1
+    assert tables[0]["name"] == "materiais"
+    assert tables[0]["id"] != old_id
+
+    columns = store.list_columns(tables[0]["id"])
+    assert [column["name"] for column in columns] == ["Material", "Consumo"]
+
+    records = store.list_records(tables[0]["id"])
+    assert records[0]["values"] == {
+        "Material": "Concreto",
+        "Consumo": "25.5",
+    }
 
     window.close()

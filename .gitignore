@@ -23,3 +23,8 @@ dist/
 *.zip
 /data/*.sqlite3-shm
 /data/*.sqlite3-wal
+
+.venv-essentials/
+
+*.backup*
+*.bak*

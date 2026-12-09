@@ -104,6 +104,40 @@ class SpreadsheetExchange:
             self.store.delete_table(table_id)
             raise
 
+    def list_source_names(self, path: str | Path):
+        """List source table names without reading worksheet rows."""
+        path = Path(path)
+        suffix = path.suffix.casefold()
+
+        if suffix == ".csv":
+            return [path.stem]
+
+        if suffix in {".xlsx", ".xlsm"}:
+            from openpyxl import load_workbook
+
+            workbook = load_workbook(path, read_only=True, data_only=True)
+            try:
+                return list(workbook.sheetnames)
+            finally:
+                workbook.close()
+
+        if suffix == ".xls":
+            import xlrd
+
+            workbook = xlrd.open_workbook(str(path), on_demand=True)
+            try:
+                return workbook.sheet_names()
+            finally:
+                workbook.release_resources()
+
+        if suffix == ".xlsb":
+            from pyxlsb import open_workbook
+
+            with open_workbook(str(path)) as workbook:
+                return list(workbook.sheets)
+
+        raise ValueError(f"Unsupported format: {suffix or '(no extension)'}")
+
     def preview_csv(self, path: str | Path, *, limit=10, encoding="utf-8-sig", delimiter=None):
         path = Path(path)
         with path.open("r", encoding=encoding, newline="") as stream:
