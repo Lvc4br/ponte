@@ -45,8 +45,6 @@ echo [3/4] Gerando CIO.exe otimizado (one-file)...
     --exclude-module matplotlib.backends._backend_tk ^
     --exclude-module matplotlib.backends._backend_wx ^
     --exclude-module tkinter ^
-    --exclude-module test ^
-    --exclude-module unittest ^
     main.py
 
 if errorlevel 1 (
