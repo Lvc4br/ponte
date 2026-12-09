@@ -12,6 +12,16 @@ on:
       - "main.py"
       - "requirements.txt"
       - ".github/workflows/lightweight-windows-build.yml"
+  pull_request:
+    branches:
+      - codex/phase0-ponte
+    paths:
+      - "app/**"
+      - "tests/**"
+      - "build/**"
+      - "main.py"
+      - "requirements.txt"
+      - ".github/workflows/lightweight-windows-build.yml"
 
 permissions:
   contents: read
