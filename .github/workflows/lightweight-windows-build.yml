@@ -1,0 +1,96 @@
+name: CIO - Lightweight Windows executable
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - codex/lightweight-windows-build
+    paths:
+      - "app/**"
+      - "tests/**"
+      - "build/**"
+      - "main.py"
+      - "requirements.txt"
+      - ".github/workflows/lightweight-windows-build.yml"
+  pull_request:
+    branches:
+      - codex/phase0-ponte
+    paths:
+      - "app/**"
+      - "tests/**"
+      - "build/**"
+      - "main.py"
+      - "requirements.txt"
+      - ".github/workflows/lightweight-windows-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Test and build lightweight CIO
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Compile and test
+        run: |
+          python -m compileall -q app tests main.py
+          python -m pytest -q
+
+      - name: Build one-file executable without broad package collection
+        shell: cmd
+        run: build\build_windows_light.bat
+
+      - name: Smoke test executable startup
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "dist-light/CIO.exe").Path
+          $process = Start-Process -FilePath $exe -WorkingDirectory $PWD -PassThru
+          Start-Sleep -Seconds 12
+          $process.Refresh()
+          if ($process.HasExited) {
+            throw "CIO.exe encerrou durante a verificacao de inicializacao. ExitCode=$($process.ExitCode)"
+          }
+          Stop-Process -Id $process.Id -Force
+          "CIO.exe permaneceu ativo por 12 segundos: inicializacao basica aprovada."
+
+      - name: Measure executable and enforce 97 MB limit
+        id: measure
+        shell: pwsh
+        run: |
+          $file = Get-Item "dist-light/CIO.exe"
+          $limit = 97000000
+          $mb = [math]::Round($file.Length / 1000000, 2)
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
+          "size_mb=$mb" >> $env:GITHUB_OUTPUT
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+          "## CIO Windows x64" >> $env:GITHUB_STEP_SUMMARY
+          "- Executable: CIO.exe" >> $env:GITHUB_STEP_SUMMARY
+          "- Size: **$mb MB** ($($file.Length) bytes)" >> $env:GITHUB_STEP_SUMMARY
+          "- Limit: 97,00 MB (97.000.000 bytes)" >> $env:GITHUB_STEP_SUMMARY
+          "- SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
+          if ($file.Length -gt $limit) {
+            throw "CIO.exe excedeu o limite: $($file.Length) > $limit bytes."
+          }
+          "- Result: **target achieved**" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: CIO-Windows-x64-light-\${{ github.run_number }}
+          path: dist-light/CIO.exe
+          if-no-files-found: error
+          retention-days: 14
