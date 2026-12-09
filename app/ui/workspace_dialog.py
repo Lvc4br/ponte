@@ -1,6 +1,7 @@
 """Basic desktop workspace for generic projects and editable data tables."""
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -11,24 +12,26 @@ from PySide6.QtWidgets import (
 )
 
 from app.workspace.exchange import SpreadsheetExchange
+from app.data.backup_manager import DatabaseBackupManager
 
 
 class WorkspaceDialog(QDialog):
-    def __init__(self, store, document_index=None, parent=None):
+    def __init__(self, store, document_index=None, parent=None, *, catalog_mode=False):
         super().__init__(parent)
         self.store = store
-        self.document_index = document_index
+        self.catalog_mode = catalog_mode
+        self.document_index = None if catalog_mode else document_index
         self.exchange = SpreadsheetExchange(store)
         self.project_id = None
         self.table_id = None
         self.columns = []
         self._loading = False
-        self.setWindowTitle("PONTE | Espaço de dados")
-        self.resize(1150, 720)
+        self.setWindowTitle("PONTE | Base técnica" if catalog_mode else "PONTE | Espaço de dados")
+        self.resize(1240, 760)
 
         root = QVBoxLayout(self)
         project_row = QHBoxLayout()
-        project_row.addWidget(QLabel("Projeto"))
+        project_row.addWidget(QLabel("Coleção técnica" if catalog_mode else "Projeto"))
         self.projects = QComboBox()
         self.projects.currentIndexChanged.connect(self._project_changed)
         project_row.addWidget(self.projects, 1)
@@ -41,6 +44,13 @@ class WorkspaceDialog(QDialog):
         delete_project = QPushButton("Excluir projeto")
         delete_project.clicked.connect(self._delete_project)
         project_row.addWidget(delete_project)
+        if catalog_mode:
+            self.add_project_button.hide()
+            rename_project.hide()
+            delete_project.hide()
+            self.projects.setToolTip(
+                "Agrupamento interno mantido para abrir tabelas já existentes; esta tela não cria nem gerencia projetos."
+            )
         root.addLayout(project_row)
 
         table_row = QHBoxLayout()
@@ -58,19 +68,36 @@ class WorkspaceDialog(QDialog):
             ("Excluir coluna", self._delete_column),
             ("Novo registro", self._add_record),
             ("Excluir registro", self._delete_record),
+            ("Relacionar colunas", self._manage_relations),
             ("Importar CSV", self._import_csv),
             ("Importar Excel", self._import_xlsx),
             ("Exportar CSV", self._export_csv),
             ("Exportar Excel", self._export_xlsx),
-            ("Vincular documento", self._link_document),
-            ("Documentos do projeto", self._show_project_documents),
         )
+        if not catalog_mode:
+            actions += (
+                ("Vincular documento", self._link_document),
+                ("Documentos do projeto", self._show_project_documents),
+            )
         for index, (label, callback) in enumerate(actions):
             button = QPushButton(label)
             button.clicked.connect(callback)
             (table_row if index < 7 else action_row).addWidget(button)
         root.addLayout(table_row)
         root.addLayout(action_row)
+
+        if catalog_mode:
+            maintenance = QHBoxLayout()
+            for label, callback in (
+                ("Criar backup", self._create_backup),
+                ("Verificar backup", self._verify_backup),
+                ("Restaurar backup", self._restore_backup),
+            ):
+                button = QPushButton(label)
+                button.clicked.connect(callback)
+                maintenance.addWidget(button)
+            maintenance.addStretch(1)
+            root.addLayout(maintenance)
 
         self.grid = QTableWidget()
         self.grid.setAlternatingRowColors(True)
@@ -92,7 +119,8 @@ class WorkspaceDialog(QDialog):
                 self.projects.setCurrentIndex(index)
         self.projects.blockSignals(False)
         if self.projects.count() == 0:
-            self.project_id = self.store.create_project("Meu espaço de dados")
+            default_name = "Base técnica" if self.catalog_mode else "Meu espaço de dados"
+            self.project_id = self.store.create_project(default_name)
             self._refresh_projects(self.project_id)
         else:
             self._project_changed(self.projects.currentIndex())
@@ -529,3 +557,130 @@ class WorkspaceDialog(QDialog):
                 self.exchange.export_xlsx(self.table_id, path)
             except Exception as exc:
                 QMessageBox.warning(self, "Exportação Excel", str(exc))
+
+    def _manage_relations(self):
+        if self.project_id is None or self.table_id is None:
+            QMessageBox.information(self, "Relacionamentos", "Selecione uma tabela primeiro.")
+            return
+        tables = self.store.list_tables(self.project_id)
+        source_columns = self.store.list_columns(self.table_id)
+        if not source_columns or not tables:
+            QMessageBox.information(
+                self, "Relacionamentos", "Crie tabelas e colunas antes de relacioná-las."
+            )
+            return
+
+        source_name = next(
+            (item["name"] for item in tables if item["id"] == self.table_id), "Tabela"
+        )
+        source_labels = [f"{item['name']} · {item['data_type']}" for item in source_columns]
+        source_label, accepted = QInputDialog.getItem(
+            self, "Relacionar colunas", f"Coluna de '{source_name}':", source_labels, 0, False
+        )
+        if not accepted:
+            return
+        source_column = source_columns[source_labels.index(source_label)]
+
+        table_labels = [f"{item['name']} · ID {item['id']}" for item in tables]
+        target_table_label, accepted = QInputDialog.getItem(
+            self, "Relacionar colunas", "Tabela de destino:", table_labels, 0, False
+        )
+        if not accepted:
+            return
+        target_table = tables[table_labels.index(target_table_label)]
+        target_columns = self.store.list_columns(target_table["id"])
+        compatible = [
+            item for item in target_columns
+            if item["data_type"] == source_column["data_type"]
+        ]
+        if not compatible:
+            QMessageBox.warning(
+                self, "Relacionamentos", "A tabela selecionada não possui coluna de tipo compatível."
+            )
+            return
+        target_labels = [f"{item['name']} · {item['data_type']}" for item in compatible]
+        target_label, accepted = QInputDialog.getItem(
+            self, "Relacionar colunas", f"Coluna de '{target_table['name']}':",
+            target_labels, 0, False,
+        )
+        if not accepted:
+            return
+        target_column = compatible[target_labels.index(target_label)]
+        relation_types = ["many_to_one", "one_to_one", "one_to_many", "many_to_many"]
+        relation_type, accepted = QInputDialog.getItem(
+            self, "Relacionar colunas", "Cardinalidade:", relation_types, 0, False
+        )
+        if not accepted:
+            return
+        try:
+            self.store.create_relation(
+                self.project_id, self.table_id, source_column["id"],
+                target_table["id"], target_column["id"], relation_type,
+            )
+            relations = self.store.list_relations(self.project_id)
+            self.status.setText(
+                f"{len(relations)} relacionamento(s) nesta coleção técnica."
+            )
+        except Exception as exc:
+            QMessageBox.warning(self, "Relacionamentos", str(exc))
+
+    def _create_backup(self):
+        default_name = f"PONTE-backup-{datetime.now():%Y%m%d-%H%M%S}.sqlite3"
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Criar backup PONTE", default_name, "Banco SQLite (*.sqlite3)"
+        )
+        if not path:
+            return
+        try:
+            result = DatabaseBackupManager(self.store.path).create_backup(path)
+            QMessageBox.information(
+                self, "Backup concluído",
+                f"Backup íntegro: {result['path']}\nSHA-256: {result['sha256']}",
+            )
+        except Exception as exc:
+            QMessageBox.critical(self, "Falha no backup", str(exc))
+
+    def _verify_backup(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Verificar backup PONTE", "", "Banco SQLite (*.sqlite3)"
+        )
+        if not path:
+            return
+        try:
+            result = DatabaseBackupManager(self.store.path).verify_backup(path)
+            QMessageBox.information(
+                self, "Backup íntegro",
+                f"Integridade: {result['integrity']}\nTabelas: {result['table_count']}\n"
+                f"SHA-256: {result['sha256']}",
+            )
+        except Exception as exc:
+            QMessageBox.critical(self, "Backup inválido", str(exc))
+
+    def _restore_backup(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Selecionar backup PONTE", "", "Banco SQLite (*.sqlite3)"
+        )
+        if not path:
+            return
+        answer = QMessageBox.warning(
+            self, "Confirmar restauração",
+            "A restauração substituirá o catálogo local. O PONTE criará um backup de segurança "
+            "do banco atual antes de continuar. Deseja restaurar?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            result = DatabaseBackupManager(self.store.path).restore(path)
+            self.store = type(self.store)(self.store.path)
+            self.exchange = SpreadsheetExchange(self.store)
+            self._refresh_projects()
+            safety = result.get("safety_backup")
+            safety_path = safety["path"] if safety else "não necessário"
+            QMessageBox.information(
+                self, "Restauração concluída",
+                f"Integridade: {result['integrity']}\nBackup de segurança: {safety_path}",
+            )
+        except Exception as exc:
+            QMessageBox.critical(self, "Falha na restauração", str(exc))

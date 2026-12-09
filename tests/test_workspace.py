@@ -356,3 +356,12 @@ def test_workspace_schema_v2_migrates_additively_to_v3(tmp_path):
     assert migrated.list_records(table)[0]["values"] == {"Valor": "preservado"}
     assert migrated.list_record_work_types(table) == {}
 
+
+def test_store_connection_is_closed_after_context(tmp_path):
+    store = WorkspaceStore(tmp_path / "connection.sqlite3")
+
+    with store._connect() as db:
+        db.execute("SELECT 1")
+
+    with pytest.raises(Exception, match="closed"):
+        db.execute("SELECT 1")

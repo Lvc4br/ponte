@@ -83,3 +83,69 @@ def test_empty_selection_has_no_average_and_zero_counts():
     assert result["Paf_kg_m2"] == {
         "mean": None, "valid": 0, "missing": 0, "decimals": 2
     }
+
+
+
+def test_calculates_all_four_engineering_indicators():
+    records = [
+        {"id": 1, "values": {
+            "Paf_kg_m2": 10,
+            "Pap_kg_m2": "2,5",
+            "em_m3_m2": "0,42",
+            "Af_m2_m2": 1,
+        }},
+        {"id": 2, "values": {
+            "Paf_kg_m2": 20,
+            "Pap_kg_m2": 3.5,
+            "em_m3_m2": 0.38,
+            "Af_m2_m2": None,
+        }},
+        {"id": 3, "values": {
+            "Paf_kg_m2": None,
+            "Pap_kg_m2": "inv?lido",
+            "em_m3_m2": "0,50",
+            "Af_m2_m2": "2,0",
+        }},
+    ]
+
+    definitions = [
+        ("Paf", "Paf_kg_m2", 2),
+        ("Pap", "Pap_kg_m2", 2),
+        ("Ecm", "em_m3_m2", 2),
+        ("Af", "Af_m2_m2", 2),
+    ]
+
+    metrics = calculate_indicator_metrics(records, definitions)
+
+    assert metrics["Paf_kg_m2"]["mean"] == pytest.approx(15)
+    assert metrics["Paf_kg_m2"]["valid"] == 2
+    assert metrics["Paf_kg_m2"]["missing"] == 1
+
+    assert metrics["Pap_kg_m2"]["mean"] == pytest.approx(3)
+    assert metrics["Pap_kg_m2"]["valid"] == 2
+    assert metrics["Pap_kg_m2"]["missing"] == 1
+
+    assert metrics["em_m3_m2"]["mean"] == pytest.approx(1.30 / 3)
+    assert metrics["em_m3_m2"]["valid"] == 3
+    assert metrics["em_m3_m2"]["missing"] == 0
+
+    assert metrics["Af_m2_m2"]["mean"] == pytest.approx(1.5)
+    assert metrics["Af_m2_m2"]["valid"] == 2
+    assert metrics["Af_m2_m2"]["missing"] == 1
+
+
+def test_indicator_average_is_recalculated_from_filtered_records(records):
+    selected = filter_analysis_records(
+        records,
+        ranges=[("comprimento_m", 200, None)],
+    )
+
+    metrics = calculate_indicator_metrics(
+        selected,
+        [("Paf", "Paf_kg_m2", 2)],
+    )
+
+    assert [record["id"] for record in selected] == [2, 3]
+    assert metrics["Paf_kg_m2"]["mean"] == pytest.approx(20)
+    assert metrics["Paf_kg_m2"]["valid"] == 1
+    assert metrics["Paf_kg_m2"]["missing"] == 1

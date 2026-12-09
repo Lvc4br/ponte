@@ -1,3 +1,4 @@
+
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0.."
@@ -14,44 +15,79 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [1/4] Verificando dependencias de build...
-%PYTHON% -m pip install --upgrade pyinstaller
-if errorlevel 1 exit /b %errorlevel%
+set "OUTPUT_ROOT=dist"
+set "BUILD_ROOT=build"
 
-echo [2/4] Executando testes...
+if defined PONTE_OUTPUT_ROOT (
+    set "OUTPUT_ROOT=%PONTE_OUTPUT_ROOT%\dist"
+    set "BUILD_ROOT=%PONTE_OUTPUT_ROOT%\build"
+)
+
+if exist "%OUTPUT_ROOT%\CIO.exe" (
+    echo ERRO: "%OUTPUT_ROOT%\CIO.exe" ja existe.
+    echo O arquivo existente sera preservado.
+    echo Escolha outro PONTE_OUTPUT_ROOT para continuar.
+    exit /b 1
+)
+
+if not exist "%OUTPUT_ROOT%" mkdir "%OUTPUT_ROOT%"
+if not exist "%BUILD_ROOT%\spec" mkdir "%BUILD_ROOT%\spec"
+
+echo.
+echo [1/4] Instalando dependencias declaradas...
+%PYTHON% -m pip install -r requirements.txt
+if errorlevel 1 (
+    echo ERRO: falha ao instalar dependencias.
+    exit /b 1
+)
+
+echo.
+echo [2/4] Verificando sintaxe...
+%PYTHON% -m compileall -q app tests main.py
+if errorlevel 1 (
+    echo ERRO: falha na verificacao de sintaxe.
+    exit /b 1
+)
+
+echo.
+echo [3/4] Executando testes...
 %PYTHON% -m pytest -q
 if errorlevel 1 (
     echo ERRO: os testes falharam. O executavel nao sera gerado.
-    exit /b %errorlevel%
+    exit /b 1
 )
 
-echo [3/4] Limpando builds anteriores...
-if exist build\EGT rmdir /s /q build\EGT
-if exist dist\EGT.exe del /q dist\EGT.exe
-if not exist dist mkdir dist
+echo.
+echo [4/4] Gerando CIO.exe de arquivo unico...
 
-echo [4/4] Gerando EGT.exe em arquivo unico...
-set "TESSERACT_ARGS="
-if exist "%ProgramFiles%\Tesseract-OCR\tesseract.exe" (
-    set TESSERACT_ARGS=--add-data "%ProgramFiles%\Tesseract-OCR;Tesseract-OCR"
-)
-
-%PYTHON% -m PyInstaller --noconfirm --clean --onefile --windowed --name EGT ^
-    --collect-all pypdf --collect-all pdfplumber --collect-all pyxlsb ^
-    --collect-all docx --collect-all pptx --collect-all openpyxl ^
-    --collect-all xlrd --collect-all ezdxf --collect-all pypdfium2 ^
-    --collect-all pypdfium2_raw --collect-all pytesseract --collect-all matplotlib --collect-all reportlab ^
-    --collect-submodules app ^
-    --add-data "database\ponte.sql.example;database" ^
-    %TESSERACT_ARGS% ^
+%PYTHON% -m PyInstaller --noconfirm --clean --onefile --windowed --name CIO ^
+    --distpath "%OUTPUT_ROOT%" --workpath "%BUILD_ROOT%" --specpath "%BUILD_ROOT%\spec" ^
+    --collect-all pyxlsb --collect-all docx --collect-all pptx ^
+    --collect-all openpyxl --collect-all xlrd --collect-all matplotlib --collect-all reportlab ^
+    --add-data "%CD%\database\ponte.sql.example;database" ^
+    --exclude-module PySide6.QtOpenGL ^
+    --exclude-module PySide6.QtOpenGLWidgets ^
     main.py
-if errorlevel 1 exit /b %errorlevel%
+
+if errorlevel 1 (
+    echo ERRO: PyInstaller falhou.
+    exit /b 1
+)
+
+if not exist "%OUTPUT_ROOT%\CIO.exe" (
+    echo ERRO: PyInstaller terminou sem gerar CIO.exe.
+    exit /b 1
+)
 
 echo.
 echo BUILD CONCLUIDO.
-echo Executavel: dist\EGT.exe
+echo Executavel: "%OUTPUT_ROOT%\CIO.exe"
+echo Versao: 0.2.0
+
+certutil -hashfile "%OUTPUT_ROOT%\CIO.exe" SHA256
+
 echo.
-echo O banco de dados local sera criado na pasta data ao lado do EGT.exe.
-echo Para usar OCR em PDFs digitalizados e imagens, o Tesseract deve estar
-echo instalado no computador ou ter sido incluido durante este build.
+echo Copie CIO.exe para um local com permissao de gravacao.
+echo O banco persistente sera criado em data ao lado do executavel.
+
 endlocal

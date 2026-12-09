@@ -6,7 +6,9 @@ explicitly marked as not yet calculated.
 """
 from __future__ import annotations
 
+import json
 import sqlite3
+from datetime import datetime
 from pathlib import Path
 
 from app.version import APP_VERSION
@@ -21,8 +23,6 @@ from PySide6.QtWidgets import (
     QFileDialog, QTabWidget,
 )
 
-from app.documents.index import DocumentIndex
-from app.documents.scanner import DocumentScanner
 from app.workspace.store import WorkspaceStore
 from app.workspace.analysis import (
     calculate_indicator_metrics,
@@ -32,11 +32,14 @@ from app.workspace.analysis import (
 from app.workspace.exchange import SpreadsheetExchange
 from app.reports.exporter import export_report
 from app.data.dataset_store import DEFAULT_STORE, DatasetStore
+from app.data.backup_manager import DatabaseBackupManager
 from app.core.bridge_formatters import bridge_span_text
 from app.core.models import BridgeRecord
+from app.ui.catalog_grid import TechnicalCatalogPage
 
 
 NAV_ITEMS = [
+    ("Tabelas de engenharia", "T"),
     ("Importar dados", "⇧"),
     ("Análise de engenharia", "⌕"),
     ("Relatórios", "▤"),
@@ -111,14 +114,13 @@ class FileDropFrame(QFrame):
 
 
 class PonteMainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, store=None):
         super().__init__()
-        self.setWindowTitle("EGT | Engenharia • Inteligência")
+        self.setWindowTitle("Cadastro Índice Obras (CIO)")
         self.resize(1440, 900)
         self.setMinimumSize(1120, 720)
 
-        self.store = WorkspaceStore()
-        self.documents = DocumentIndex()
+        self.store = store or WorkspaceStore()
         self.pages: dict[str, QWidget] = {}
         self.nav_buttons: dict[str, QPushButton] = {}
 
@@ -135,10 +137,10 @@ class PonteMainWindow(QMainWindow):
         side.setContentsMargins(13, 22, 13, 16)
         side.setSpacing(7)
 
-        brand = QLabel("EGT")
+        brand = QLabel("CIO")
         brand.setObjectName("brand")
         side.addWidget(brand)
-        tagline = QLabel("ENGENHARIA • INTELIGÊNCIA")
+        tagline = QLabel("CADASTRO ÍNDICE OBRAS")
         tagline.setObjectName("tagline")
         side.addWidget(tagline)
         line = QFrame()
@@ -162,7 +164,7 @@ class PonteMainWindow(QMainWindow):
         side_status.setObjectName("workspaceNote")
         side_status.setWordWrap(True)
         side.addWidget(side_status)
-        version_label = QLabel(f"EGT | Versão {APP_VERSION}")
+        version_label = QLabel(f"CIO | Versão {APP_VERSION}")
         version_label.setObjectName("workspaceNote")
         side.addWidget(version_label)
 
@@ -173,7 +175,7 @@ class PonteMainWindow(QMainWindow):
         content_layout.setSpacing(18)
 
         top = QHBoxLayout()
-        self.breadcrumb = QLabel("Ponte  /  Visão geral")
+        self.breadcrumb = QLabel("CIO  /  Base técnica")
         self.breadcrumb.setObjectName("breadcrumb")
         top.addWidget(self.breadcrumb)
         top.addStretch()
@@ -182,7 +184,7 @@ class PonteMainWindow(QMainWindow):
         top.addWidget(org)
         content_layout.addLayout(top)
 
-        self.page_title = QLabel("Painel operacional")
+        self.page_title = QLabel("Cat\u00e1logo t\u00e9cnico e econ\u00f4mico")
         self.page_title.setObjectName("pageTitle")
         content_layout.addWidget(self.page_title)
         content_layout.addWidget(self.stack, 1)
@@ -230,10 +232,71 @@ class PonteMainWindow(QMainWindow):
         """
 
     def _build_pages(self):
-        # The current product scope exposes only data import and engineering analysis.
+        self._add_page("Tabelas de engenharia", self._catalog_page())
         self._add_page("Importar dados", self._import_page())
         self._add_page("Análise de engenharia", self._analysis_page())
         self._add_page("Relatórios", self._reports_page())
+
+    def _catalog_page(self) -> QWidget:
+        return TechnicalCatalogPage(self.store, self)
+
+    def create_backup(self):
+        suggested = f"CIO-backup-{datetime.now():%Y%m%d-%H%M%S}.sqlite3"
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Criar backup CIO", suggested, "Banco SQLite (*.sqlite3)"
+        )
+        if not path:
+            return
+        try:
+            result = DatabaseBackupManager(self.store.path).create_backup(path)
+            QMessageBox.information(
+                self, "Backup concluído",
+                f"Integridade: {result['integrity']}\nSHA-256: {result['sha256']}\n{result['path']}",
+            )
+        except Exception as exc:
+            QMessageBox.critical(self, "Falha no backup", str(exc))
+
+    def verify_backup(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Verificar backup CIO", "", "Banco SQLite (*.sqlite3)"
+        )
+        if not path:
+            return
+        try:
+            result = DatabaseBackupManager(self.store.path).verify_backup(path)
+            QMessageBox.information(
+                self, "Backup íntegro",
+                f"Integridade: {result['integrity']}\nTabelas: {result['table_count']}\nSHA-256: {result['sha256']}",
+            )
+        except Exception as exc:
+            QMessageBox.critical(self, "Backup inválido", str(exc))
+
+    def restore_backup(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Selecionar backup CIO", "", "Banco SQLite (*.sqlite3)"
+        )
+        if not path:
+            return
+        answer = QMessageBox.warning(
+            self, "Confirmar restauração",
+            "O catálogo local será substituído. O CIO criará um backup de segurança "
+            "antes de continuar. Deseja restaurar?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            result = DatabaseBackupManager(self.store.path).restore(path)
+            self.store = WorkspaceStore(self.store.path)
+            self.refresh_pages()
+            safety = result.get("safety_backup")
+            QMessageBox.information(
+                self, "Restauração concluída",
+                f"Integridade: {result['integrity']}\nBackup de segurança: {safety['path'] if safety else 'não necessário'}",
+            )
+        except Exception as exc:
+            QMessageBox.critical(self, "Falha na restauração", str(exc))
 
     def _add_page(self, name: str, page: QWidget):
         self.pages[name] = page
@@ -244,16 +307,24 @@ class PonteMainWindow(QMainWindow):
         if page is None:
             return
         self.stack.setCurrentWidget(page)
+        if name.startswith("An"):
+            self._refresh_analysis_tables()
+        elif name == "Importar dados":
+            self._refresh_import_collections()
+        elif name.startswith("Rel"):
+            self._refresh_analysis_tables()
         self.page_title.setText({
+            "Base técnica": "Materiais, custos e dados técnicos",
             "Visão geral": "Painel operacional",
             "Projetos e obras": "Projetos e obras",
             "Pontes e OAEs": "Cadastro técnico de pontes e OAEs",
+            "Tabelas de engenharia": "Cadastro e edi\u00e7\u00e3o de tabelas t\u00e9cnicas",
             "Importar dados": "Entrada e validação de planilhas",
             "Análise de engenharia": "Filtros e indicadores",
             "Documentos": "Biblioteca documental",
             "Relatórios": "Relatórios e exportações",
         }.get(name, name))
-        self.breadcrumb.setText(f"Ponte  /  {name}")
+        self.breadcrumb.setText(f"CIO  /  {name}")
         for title, button in self.nav_buttons.items():
             button.setChecked(title == name)
 
@@ -384,7 +455,7 @@ class PonteMainWindow(QMainWindow):
         text = QVBoxLayout()
         heading = QLabel("Acompanhe seus dados de engenharia")
         heading.setStyleSheet("font-size:14pt;font-weight:700;color:#26384b;")
-        sub = QLabel("Resumo atualizado a partir dos registros locais da EGT.")
+        sub = QLabel("Resumo atualizado a partir dos registros locais do CIO.")
         sub.setObjectName("sectionIntro")
         text.addWidget(heading)
         text.addWidget(sub)
@@ -951,7 +1022,7 @@ class PonteMainWindow(QMainWindow):
         manager_intro.setStyleSheet("border:0;")
         manager_layout.addWidget(manager_intro)
         manager_project_row = QHBoxLayout()
-        manager_project_row.addWidget(QLabel("Projeto"))
+        manager_project_row.addWidget(QLabel("Coleção técnica"))
         self.manager_project_combo = QComboBox()
         for project in self.store.list_projects():
             self.manager_project_combo.addItem(project["name"], project["id"])
@@ -1121,26 +1192,23 @@ class PonteMainWindow(QMainWindow):
         if not path:
             return
 
-        projects = self.store.list_projects()
-        if not projects:
-            name, accepted = QInputDialog.getText(
-                self, "Projeto de destino", "Não há projetos cadastrados. Nome do novo projeto:"
-            )
-            if not accepted or not name.strip():
-                return
+        collections = self.store.list_projects()
+        if not collections:
             try:
-                project_id = self.store.create_project(name.strip())
+                project_id = self.store.create_project("Base técnica")
             except Exception as exc:
-                QMessageBox.warning(self, "Projeto", str(exc))
+                QMessageBox.warning(self, "Base técnica", str(exc))
                 return
+        elif len(collections) == 1:
+            project_id = collections[0]["id"]
         else:
-            labels = [f"{item['name']}  ·  ID {item['id']}" for item in projects]
+            labels = [f"{item['name']}  ·  ID {item['id']}" for item in collections]
             selected, accepted = QInputDialog.getItem(
-                self, "Projeto de destino", "Importar para:", labels, 0, False
+                self, "Coleção técnica", "Selecionar coleção de destino:", labels, 0, False
             )
             if not accepted:
                 return
-            project_id = projects[labels.index(selected)]["id"]
+            project_id = collections[labels.index(selected)]["id"]
 
         exchange = SpreadsheetExchange(self.store)
         suffix = Path(path).suffix.casefold()
@@ -1181,7 +1249,7 @@ class PonteMainWindow(QMainWindow):
             choice.setWindowTitle("Tabelas com nomes existentes")
             choice.setIcon(QMessageBox.Icon.Warning)
             choice.setText(
-                "O projeto já contém tabela(s) com estes nomes:\n\n"
+                "A coleção técnica já contém tabela(s) com estes nomes:\n\n"
                 f"{conflict_text}\n\n"
                 "Escolha como deseja continuar. A substituição só acontece depois "
                 "que a nova planilha for importada com sucesso."
@@ -1219,21 +1287,6 @@ class PonteMainWindow(QMainWindow):
                         candidate = f"{name} ({number})"
                     table_names[name] = candidate
                     used_names.add(candidate.casefold())
-
-        question = QMessageBox(self)
-        question.setWindowTitle("Conferir prévia da importação")
-        question.setIcon(QMessageBox.Icon.Information)
-        question.setText(
-            f"Arquivo: {Path(path).name}\n\nPrévia das primeiras linhas:\n{preview_text[:5000]}\n\n"
-            "A importação criará uma tabela por aba (Excel) ou uma tabela (CSV). "
-            "Os valores originais não serão corrigidos automaticamente. Continuar?"
-        )
-        question.setStandardButtons(
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
-        )
-        question.setDefaultButton(QMessageBox.StandardButton.No)
-        if question.exec() != QMessageBox.StandardButton.Yes:
-            return
 
         created = []
         try:
@@ -1295,7 +1348,7 @@ class PonteMainWindow(QMainWindow):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         content = QWidget()
         layout = QVBoxLayout(content)
         layout.setContentsMargins(0, 0, 10, 8)
@@ -1315,7 +1368,7 @@ class PonteMainWindow(QMainWindow):
 
         scope = Panel("CONJUNTO DE DADOS", "Seleção vinculada ao repositório local")
         selectors = QHBoxLayout()
-        selectors.addWidget(QLabel("Projeto"))
+        selectors.addWidget(QLabel("Coleção técnica"))
         self.analysis_project = QComboBox()
         for project in self.store.list_projects():
             self.analysis_project.addItem(project["name"], project["id"])
@@ -1332,8 +1385,8 @@ class PonteMainWindow(QMainWindow):
             "Filtros por intervalo",
             "Escolha uma coluna numérica e informe limites opcionais."
         )
-        filters.setMinimumWidth(320)
-        filters.setMaximumWidth(390)
+        filters.setMinimumWidth(0)
+        filters.setMaximumWidth(460)
         filters.body.setSpacing(10)
         self.analysis_work_type_filter = QComboBox()
         self.analysis_work_type_filter.addItem("Selecionar tipo de obra", None)
@@ -1396,7 +1449,7 @@ class PonteMainWindow(QMainWindow):
         self.analysis_count.setWordWrap(True)
         filters.body.addWidget(self.analysis_count)
         filters.body.addStretch(1)
-        body.addWidget(filters, 0)
+        body.addWidget(filters, 1)
 
         right = QVBoxLayout()
         right.setSpacing(12)
@@ -1415,36 +1468,8 @@ class PonteMainWindow(QMainWindow):
         metric_grid = QGridLayout()
         metric_grid.setHorizontalSpacing(10)
         metric_grid.setVerticalSpacing(8)
+        self.analysis_metric_grid = metric_grid
         self.analysis_indicator_cards = []
-        indicator_definitions = [
-            ("Paf", "kg/m²", "Paf_kg_m2", 2),
-            ("Pap", "kg/m²", "Pap_kg_m2", 2),
-            ("Ecm* · em_m3_m2", "m³/m² · associação provisória", "em_m3_m2", 3),
-            ("Af", "m²/m²", "Af_m2_m2", 2),
-            ("Aço total indicativo", "kg/m²", "aço_total_indicativo_kg_m2", 2),
-            ("Aço total indicativo", "kg/m³", "aço_total_indicativo_kg_m3", 2),
-        ]
-        for index, (name, unit, field_name, decimals) in enumerate(indicator_definitions):
-            card = QFrame()
-            card.setMinimumHeight(82)
-            card.setStyleSheet("QFrame {background:#f4f7fa;border:1px solid #e1e7ed;border-radius:6px;}")
-            box = QVBoxLayout(card)
-            box.setContentsMargins(9, 7, 9, 7)
-            label = QLabel(name)
-            label.setObjectName("mutedSmall")
-            label.setWordWrap(True)
-            value = QLabel("Selecione um tipo")
-            value.setStyleSheet("font-size:12pt;font-weight:700;color:#294b67;")
-            unit_label = QLabel(unit)
-            unit_label.setObjectName("mutedSmall")
-            count_label = QLabel("Média não calculada")
-            count_label.setObjectName("mutedSmall")
-            box.addWidget(label)
-            box.addWidget(value)
-            box.addWidget(unit_label)
-            box.addWidget(count_label)
-            metric_grid.addWidget(card, index // 3, index % 3)
-            self.analysis_indicator_cards.append((value, field_name, decimals, count_label))
         indicators.body.addLayout(metric_grid)
         indicator_status = QLabel(
             "Médias descritivas, não taxas de referência de projeto. Valores ausentes não entram "
@@ -1481,7 +1506,7 @@ class PonteMainWindow(QMainWindow):
         self.analysis_table.setMinimumHeight(350)
         results.body.addWidget(self.analysis_table, 1)
         right.addWidget(results, 1)
-        body.addLayout(right, 1)
+        body.addLayout(right, 3)
         layout.addLayout(body, 1)
 
         note = QLabel(
@@ -1505,6 +1530,15 @@ class PonteMainWindow(QMainWindow):
     def _refresh_analysis_tables(self, *_):
         if not hasattr(self, "analysis_dataset"):
             return
+        previous_project_id = self.analysis_project.currentData()
+        self.analysis_project.blockSignals(True)
+        self.analysis_project.clear()
+        for project in self.store.list_projects():
+            self.analysis_project.addItem(project["name"], project["id"])
+        project_index = self.analysis_project.findData(previous_project_id)
+        if project_index >= 0:
+            self.analysis_project.setCurrentIndex(project_index)
+        self.analysis_project.blockSignals(False)
         self.analysis_dataset.blockSignals(True)
         self.analysis_dataset.clear()
         project_id = self.analysis_project.currentData()
@@ -1527,7 +1561,7 @@ class PonteMainWindow(QMainWindow):
             self.analysis_columns = []
             self.analysis_records = []
             self.analysis_filtered_records = []
-            self.analysis_count.setText("Este projeto ainda não possui tabelas importadas.")
+            self.analysis_count.setText("Esta coleção ainda não possui tabelas técnicas.")
             self.analysis_results_count.setText("Nenhum conjunto selecionado.")
             self.analysis_total_label.setText("OBRAS NO RECORTE: 0")
             self.analysis_table.clear()
@@ -1553,6 +1587,7 @@ class PonteMainWindow(QMainWindow):
                 and any(token in column["name"].casefold() for token in unit_tokens)
             )
         ]
+        self._build_analysis_indicator_cards(numeric)
         for field, minimum, maximum in self.analysis_filter_rows:
             for column in numeric:
                 field.addItem(column["name"], column["name"])
@@ -1670,29 +1705,94 @@ class PonteMainWindow(QMainWindow):
         if len(selected) == 1:
             self.analysis_table.selectRow(0)
 
+    def _build_analysis_indicator_cards(self, columns):
+        grid = getattr(self, "analysis_metric_grid", None)
+        if grid is None:
+            return
+
+        while grid.count():
+            item = grid.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        indicators = [
+            ("Paf", "kg/m\u00b2", "Paf_kg_m2"),
+            ("Pap", "kg/m\u00b2", "Pap_kg_m2"),
+            ("Ecm*", "m\u00b3/m\u00b2", "em_m3_m2"),
+            ("Af", "m\u00b2/m\u00b2", "Af_m2_m2"),
+            ("A\u00e7o total indicativo", "kg/m\u00b2", "a\u00e7o_total_indicativo_kg_m\u00b2"),
+            ("A\u00e7o total indicativo", "kg/m\u00b3", "a\u00e7o_total_indicativo_kg_m\u00b3"),
+        ]
+
+        self.analysis_indicator_cards = []
+        for index, (name, unit_text, field_name) in enumerate(indicators):
+            card = QFrame()
+            card.setMinimumHeight(82)
+            card.setStyleSheet(
+                "QFrame {background:#f4f7fa;border:1px solid #e1e7ed;border-radius:6px;}"
+            )
+
+            box = QVBoxLayout(card)
+            box.setContentsMargins(9, 7, 9, 7)
+
+            label = QLabel(name)
+            label.setObjectName("mutedSmall")
+            label.setWordWrap(True)
+
+            value = QLabel("\u2014")
+            value.setStyleSheet("font-size:12pt;font-weight:700;color:#294b67;")
+
+            unit = QLabel(unit_text)
+            unit.setObjectName("mutedSmall")
+
+            count = QLabel("Aguardando dados")
+            count.setObjectName("mutedSmall")
+
+            box.addWidget(label)
+            box.addWidget(value)
+            box.addWidget(unit)
+            box.addWidget(count)
+            grid.addWidget(card, index // 2, index % 2)
+            self.analysis_indicator_cards.append((value, field_name, 2, count))
+
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+
     def _update_analysis_indicators(self, records):
         if not hasattr(self, "analysis_indicator_cards"):
             return
+
         records = records or []
         definitions = [
             (field_name, field_name, decimals)
-            for _value_label, field_name, decimals, _count_label in self.analysis_indicator_cards
+            for _value_label, field_name, decimals, _count_label
+            in self.analysis_indicator_cards
+            if field_name is not None
         ]
         metrics = calculate_indicator_metrics(records, definitions)
+
         for value_label, field_name, decimals, count_label in self.analysis_indicator_cards:
+            if field_name is None:
+                value_label.setText("Pendente")
+                count_label.setText("Campo de origem não identificado")
+                continue
+
             metric = metrics[field_name]
             mean = metric["mean"]
             valid = metric["valid"]
             missing = metric["missing"]
+
             if mean is not None:
                 display = f"{mean:,.{decimals}f}".replace(",", "X").replace(".", ",").replace("X", ".")
-                count_text = f"N = {valid} OAEs · {missing} ausente(s)"
+                count_text = f"N = {valid} registros válidos · {missing} ausente(s)"
             elif records:
                 display = "Sem dados válidos"
-                count_text = f"N = 0 · {missing} ausente(s)"
+                count_text = f"N = 0 registros válidos · {missing} ausente(s)"
             else:
                 display = "Sem registros no recorte"
                 count_text = "N = 0 · nenhum registro para calcular"
+
             value_label.setText(display)
             count_label.setText(count_text)
 
@@ -1716,7 +1816,7 @@ class PonteMainWindow(QMainWindow):
 
         scope = Panel(
             "ESCOPO DO RELATÓRIO",
-            "A exportação utiliza o mesmo projeto, conjunto e filtros ativos na Análise de engenharia."
+            "A exportação utiliza a mesma coleção, tabela e filtros ativos na Análise de engenharia."
         )
         self.report_scope_label = QLabel("Nenhum conjunto selecionado.")
         self.report_scope_label.setObjectName("mutedSmall")
@@ -1766,7 +1866,7 @@ class PonteMainWindow(QMainWindow):
         layout.addWidget(formats)
 
         note = QLabel(
-            "Os gráficos são descritivos: pizza, barras, linhas e radar. O PONTE não transforma "
+            "Os gráficos são descritivos: pizza, barras, linhas e radar. O CIO não transforma "
             "automaticamente esses resultados em avaliação de segurança, diagnóstico estrutural "
             "ou conclusão de engenharia."
         )
@@ -1811,7 +1911,7 @@ class PonteMainWindow(QMainWindow):
             dataset = self.analysis_dataset.currentText() if hasattr(self, "analysis_dataset") else ""
             count = len(getattr(self, "analysis_filtered_records", []))
             self.report_scope_label.setText(
-                f"Projeto: {project or '—'} · Conjunto: {dataset or '—'} · "
+                f"Coleção: {project or '—'} · Tabela: {dataset or '—'} · "
                 f"Registros no recorte: {count}"
             )
 
@@ -1854,7 +1954,7 @@ class PonteMainWindow(QMainWindow):
             self,
             "Confirmar exportação",
             f"Serão exportados {len(records)} registro(s).\n\n"
-            f"Projeto: {project_name}\nConjunto: {table_name}\n"
+            f"Coleção técnica: {project_name}\nTabela: {table_name}\n"
             f"Formato: {extension.upper()}\n\n"
             f"Recorte aplicado:\n{filters_note}\n\n"
             "Deseja continuar?",
@@ -2100,6 +2200,21 @@ class PonteMainWindow(QMainWindow):
         layout.addWidget(panel)
         layout.addStretch(1)
         return page
+
+    def _refresh_import_collections(self):
+        combo = getattr(self, "manager_project_combo", None)
+        if combo is None:
+            return
+        previous = combo.currentData()
+        combo.blockSignals(True)
+        combo.clear()
+        for project in self.store.list_projects():
+            combo.addItem(project["name"], project["id"])
+        index = combo.findData(previous)
+        if index >= 0:
+            combo.setCurrentIndex(index)
+        combo.blockSignals(False)
+        self._refresh_table_manager()
 
     def _toggle_table_manager(self, visible: bool):
         self.table_manager_panel.setVisible(visible)

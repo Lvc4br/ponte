@@ -126,7 +126,7 @@ def export_report(
     rows = [[record.get("values", {}).get(name) for name in headers] for record in records]
     generated = datetime.now().astimezone().strftime("%d/%m/%Y %H:%M %Z")
     metadata = [
-        ("Projeto", project_name or "Não informado"),
+        ("Coleção técnica", project_name or "Não informada"),
         ("Conjunto", table_name or "Não informado"),
         ("Registros", str(len(records))),
         ("Gerado em", generated),
@@ -156,7 +156,7 @@ def _export_xlsx(target, headers, rows, metadata, chart_path):
     workbook = Workbook()
     summary = workbook.active
     summary.title = "Relatório"
-    summary.append(["PONTE · RELATÓRIO"])
+    summary.append(["CIO · RELATÓRIO"])
     summary["A1"].font = Font(bold=True, size=16, color="FFFFFF")
     summary["A1"].fill = PatternFill("solid", fgColor="173F5F")
     summary.merge_cells(start_row=1, start_column=1, end_row=1, end_column=2)
@@ -198,7 +198,7 @@ def _export_docx(target, title, headers, rows, metadata, chart_path):
     document = Document()
     heading = document.add_heading(title, 0)
     heading.runs[0].font.color.rgb = RGBColor(23, 63, 95)
-    document.add_paragraph("PONTE · Relatório gerado a partir do recorte selecionado")
+    document.add_paragraph("CIO · Relatório gerado a partir do recorte selecionado")
     table = document.add_table(rows=0, cols=2)
     table.style = "Light Shading Accent 1"
     for label, value in metadata:
@@ -226,7 +226,7 @@ def _export_pptx(target, title, headers, rows, metadata, chart_path):
     presentation = Presentation()
     slide = presentation.slides.add_slide(presentation.slide_layouts[0])
     slide.shapes.title.text = title
-    slide.placeholders[1].text = "PONTE · Relatório gerado a partir do recorte selecionado"
+    slide.placeholders[1].text = "CIO · Relatório gerado a partir do recorte selecionado"
     slide = presentation.slides.add_slide(presentation.slide_layouts[5])
     slide.shapes.title.text = "Resumo e gráfico"
     textbox = slide.shapes.add_textbox(Inches(0.55), Inches(1.05), Inches(3.6), Inches(2.0))
@@ -281,12 +281,12 @@ def _export_pdf(target, title, headers, rows, metadata, chart_path):
         str(target), pagesize=landscape(A4),
         rightMargin=margin, leftMargin=margin,
         topMargin=12 * mm, bottomMargin=12 * mm,
-        title=title, author="PONTE",
+        title=title, author="Cadastro Índice Obras (CIO)",
     )
     story = [
         Paragraph(escape(title), styles["Title"]),
         Spacer(1, 3 * mm),
-        Paragraph("PONTE · Relatório gerado a partir do recorte selecionado", styles["Normal"]),
+        Paragraph("CIO · Relatório gerado a partir do recorte selecionado", styles["Normal"]),
         Spacer(1, 3 * mm),
     ]
     meta_rows = [[Paragraph("<b>Campo</b>", cell_style), Paragraph("<b>Informação</b>", cell_style)]]
