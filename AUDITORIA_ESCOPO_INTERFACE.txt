@@ -1,0 +1,997 @@
+
+=== ITENS DE NAVEGACAO ===
+
+  app\ui\ponte_shell.py:39:
+  app\ui\ponte_shell.py:40:
+> app\ui\ponte_shell.py:41:NAV_ITEMS = [
+  app\ui\ponte_shell.py:42:    ("Base técnica", "?"),
+  app\ui\ponte_shell.py:43:    ("Importar dados", "?"),
+  app\ui\ponte_shell.py:44:    ("Análise de engenharia", "?"),
+  app\ui\ponte_shell.py:45:    ("Relatórios", "?"),
+  app\ui\ponte_shell.py:46:]
+  app\ui\ponte_shell.py:47:
+  app\ui\ponte_shell.py:48:
+  app\ui\ponte_shell.py:49:class MetricCard(QFrame):
+  app\ui\ponte_shell.py:50:    def __init__(self, title: str, value: str, note: str, accent: str = "#2f80b7"):
+  app\ui\ponte_shell.py:51:        super().__init__()
+  app\ui\ponte_shell.py:52:        self.setObjectName("metricCard")
+  app\ui\ponte_shell.py:53:        self.setStyleSheet(
+  app\ui\ponte_shell.py:54:            f"QFrame#metricCard {{ background:#ffffff; border:1px solid #e1e7ed; "
+  app\ui\ponte_shell.py:55:            f"border-left:4px solid {accent}; border-radius:8px; }}"
+  app\ui\ponte_shell.py:56:        )
+  app\ui\ponte_shell.py:57:        layout = QVBoxLayout(self)
+  app\ui\ponte_shell.py:58:        layout.setContentsMargins(16, 13, 16, 13)
+  app\ui\ponte_shell.py:59:        label = QLabel(title)
+  app\ui\ponte_shell.py:60:        label.setObjectName("muted")
+  app\ui\ponte_shell.py:61:        number = QLabel(value)
+  app\ui\ponte_shell.py:62:        number.setObjectName("metricValue")
+  app\ui\ponte_shell.py:63:        foot = QLabel(note)
+  app\ui\ponte_shell.py:64:        foot.setObjectName("mutedSmall")
+  app\ui\ponte_shell.py:65:        foot.setWordWrap(True)
+  app\ui\ponte_shell.py:66:        layout.addWidget(label)
+  app\ui\ponte_shell.py:67:        layout.addWidget(number)
+  app\ui\ponte_shell.py:68:        layout.addWidget(foot)
+  app\ui\ponte_shell.py:69:
+  app\ui\ponte_shell.py:70:
+  app\ui\ponte_shell.py:71:class Panel(QFrame):
+  app\ui\ponte_shell.py:72:    def __init__(self, title: str, subtitle: str = ""):
+  app\ui\ponte_shell.py:73:        super().__init__()
+  app\ui\ponte_shell.py:74:        self.setObjectName("panel")
+  app\ui\ponte_shell.py:75:        self.body = QVBoxLayout(self)
+  app\ui\ponte_shell.py:76:        self.body.setContentsMargins(18, 15, 18, 17)
+  app\ui\ponte_shell.py:151:
+  app\ui\ponte_shell.py:152:        self.stack = QStackedWidget()
+> app\ui\ponte_shell.py:153:        for title, symbol in NAV_ITEMS:
+  app\ui\ponte_shell.py:154:            button = QPushButton(f"{symbol}   {title}")
+  app\ui\ponte_shell.py:155:            button.setObjectName("navButton")
+  app\ui\ponte_shell.py:156:            button.setCheckable(True)
+  app\ui\ponte_shell.py:157:            button.setCursor(Qt.CursorShape.PointingHandCursor)
+  app\ui\ponte_shell.py:158:            button.clicked.connect(lambda checked=False, name=title: self.navigate(name))
+  app\ui\ponte_shell.py:159:            side.addWidget(button)
+  app\ui\ponte_shell.py:160:            self.nav_buttons[title] = button
+  app\ui\ponte_shell.py:161:
+  app\ui\ponte_shell.py:162:        side.addStretch(1)
+  app\ui\ponte_shell.py:163:        side_status = QLabel("WORKSPACE LOCAL\nDados armazenados neste dispositivo")
+  app\ui\ponte_shell.py:164:        side_status.setObjectName("workspaceNote")
+  app\ui\ponte_shell.py:165:        side_status.setWordWrap(True)
+  app\ui\ponte_shell.py:166:        side.addWidget(side_status)
+  app\ui\ponte_shell.py:167:        version_label = QLabel(f"CIO | Versão {APP_VERSION}")
+  app\ui\ponte_shell.py:168:        version_label.setObjectName("workspaceNote")
+  app\ui\ponte_shell.py:169:        side.addWidget(version_label)
+  app\ui\ponte_shell.py:170:
+  app\ui\ponte_shell.py:171:        content = QWidget()
+  app\ui\ponte_shell.py:172:        content.setObjectName("content")
+  app\ui\ponte_shell.py:173:        content_layout = QVBoxLayout(content)
+  app\ui\ponte_shell.py:174:        content_layout.setContentsMargins(28, 18, 28, 22)
+  app\ui\ponte_shell.py:175:        content_layout.setSpacing(18)
+  app\ui\ponte_shell.py:176:
+  app\ui\ponte_shell.py:177:        top = QHBoxLayout()
+  app\ui\ponte_shell.py:178:        self.breadcrumb = QLabel("CIO  /  Base técnica")
+  app\ui\ponte_shell.py:179:        self.breadcrumb.setObjectName("breadcrumb")
+  app\ui\ponte_shell.py:180:        top.addWidget(self.breadcrumb)
+  app\ui\ponte_shell.py:181:        top.addStretch()
+  app\ui\ponte_shell.py:182:        org = QLabel("EGT Engenharia   •   ?")
+  app\ui\ponte_shell.py:183:        org.setObjectName("orgLabel")
+  app\ui\ponte_shell.py:184:        top.addWidget(org)
+  app\ui\ponte_shell.py:185:        content_layout.addLayout(top)
+  app\ui\ponte_shell.py:186:
+  app\ui\ponte_shell.py:187:        self.page_title = QLabel("Cat\u00e1logo t\u00e9cnico e econ\u00f4mico")
+  app\ui\ponte_shell.py:188:        self.page_title.setObjectName("pageTitle")
+  app\ui\ponte_shell.py:232:        """
+  app\ui\ponte_shell.py:233:
+> app\ui\ponte_shell.py:234:    def _build_pages(self):
+  app\ui\ponte_shell.py:235:        self._add_page("Base técnica", self._catalog_page())
+  app\ui\ponte_shell.py:236:        self._add_page("Importar dados", self._import_page())
+  app\ui\ponte_shell.py:237:        self._add_page("Análise de engenharia", self._analysis_page())
+  app\ui\ponte_shell.py:238:        self._add_page("Relatórios", self._reports_page())
+  app\ui\ponte_shell.py:239:
+  app\ui\ponte_shell.py:240:    def _catalog_page(self) -> QWidget:
+  app\ui\ponte_shell.py:241:        return TechnicalCatalogPage(self.store, self)
+  app\ui\ponte_shell.py:242:
+  app\ui\ponte_shell.py:243:    def create_backup(self):
+  app\ui\ponte_shell.py:244:        suggested = f"CIO-backup-{datetime.now():%Y%m%d-%H%M%S}.sqlite3"
+  app\ui\ponte_shell.py:245:        path, _ = QFileDialog.getSaveFileName(
+  app\ui\ponte_shell.py:246:            self, "Criar backup CIO", suggested, "Banco SQLite (*.sqlite3)"
+  app\ui\ponte_shell.py:247:        )
+  app\ui\ponte_shell.py:248:        if not path:
+  app\ui\ponte_shell.py:249:            return
+  app\ui\ponte_shell.py:250:        try:
+  app\ui\ponte_shell.py:251:            result = DatabaseBackupManager(self.store.path).create_backup(path)
+  app\ui\ponte_shell.py:252:            QMessageBox.information(
+  app\ui\ponte_shell.py:253:                self, "Backup concluído",
+  app\ui\ponte_shell.py:254:                f"Integridade: {result['integrity']}\nSHA-256: {result['sha256']}\n{result['path']}",
+  app\ui\ponte_shell.py:255:            )
+  app\ui\ponte_shell.py:256:        except Exception as exc:
+  app\ui\ponte_shell.py:257:            QMessageBox.critical(self, "Falha no backup", str(exc))
+  app\ui\ponte_shell.py:258:
+  app\ui\ponte_shell.py:259:    def verify_backup(self):
+  app\ui\ponte_shell.py:260:        path, _ = QFileDialog.getOpenFileName(
+  app\ui\ponte_shell.py:261:            self, "Verificar backup CIO", "", "Banco SQLite (*.sqlite3)"
+  app\ui\ponte_shell.py:262:        )
+  app\ui\ponte_shell.py:263:        if not path:
+  app\ui\ponte_shell.py:264:            return
+  app\ui\ponte_shell.py:265:        try:
+  app\ui\ponte_shell.py:266:            result = DatabaseBackupManager(self.store.path).verify_backup(path)
+  app\ui\ponte_shell.py:267:            QMessageBox.information(
+  app\ui\ponte_shell.py:268:                self, "Backup íntegro",
+  app\ui\ponte_shell.py:269:                f"Integridade: {result['integrity']}\nTabelas: {result['table_count']}\nSHA-256: {result['sha256']}",
+  app\ui\ponte_shell.py:1542:        return page
+  app\ui\ponte_shell.py:1543:
+> app\ui\ponte_shell.py:1544:    def _refresh_analysis_tables(self, *_):
+  app\ui\ponte_shell.py:1545:        if not hasattr(self, "analysis_dataset"):
+  app\ui\ponte_shell.py:1546:            return
+  app\ui\ponte_shell.py:1547:        previous_project_id = self.analysis_project.currentData()
+  app\ui\ponte_shell.py:1548:        self.analysis_project.blockSignals(True)
+  app\ui\ponte_shell.py:1549:        self.analysis_project.clear()
+  app\ui\ponte_shell.py:1550:        for project in self.store.list_projects():
+  app\ui\ponte_shell.py:1551:            self.analysis_project.addItem(project["name"], project["id"])
+  app\ui\ponte_shell.py:1552:        project_index = self.analysis_project.findData(previous_project_id)
+  app\ui\ponte_shell.py:1553:        if project_index >= 0:
+  app\ui\ponte_shell.py:1554:            self.analysis_project.setCurrentIndex(project_index)
+  app\ui\ponte_shell.py:1555:        self.analysis_project.blockSignals(False)
+  app\ui\ponte_shell.py:1556:        self.analysis_dataset.blockSignals(True)
+  app\ui\ponte_shell.py:1557:        self.analysis_dataset.clear()
+  app\ui\ponte_shell.py:1558:        project_id = self.analysis_project.currentData()
+  app\ui\ponte_shell.py:1559:        if project_id is not None:
+  app\ui\ponte_shell.py:1560:            for table in self.store.list_tables(project_id):
+  app\ui\ponte_shell.py:1561:                count = len(self.store.list_records(table["id"]))
+  app\ui\ponte_shell.py:1562:                self.analysis_dataset.addItem(f'{table["name"]} · {count} registros', table["id"])
+  app\ui\ponte_shell.py:1563:        self.analysis_dataset.blockSignals(False)
+  app\ui\ponte_shell.py:1564:        self._analysis_dataset_changed()
+  app\ui\ponte_shell.py:1565:
+  app\ui\ponte_shell.py:1566:    def _analysis_dataset_changed(self, *_):
+  app\ui\ponte_shell.py:1567:        if not hasattr(self, "analysis_dataset"):
+  app\ui\ponte_shell.py:1568:            return
+  app\ui\ponte_shell.py:1569:        table_id = self.analysis_dataset.currentData()
+  app\ui\ponte_shell.py:1570:        for field, minimum, maximum in self.analysis_filter_rows:
+  app\ui\ponte_shell.py:1571:            field.blockSignals(True)
+  app\ui\ponte_shell.py:1572:            field.clear()
+  app\ui\ponte_shell.py:1573:            field.addItem("Nulo (não aplicar)", None)
+  app\ui\ponte_shell.py:1574:        if table_id is None:
+  app\ui\ponte_shell.py:1575:            self.analysis_columns = []
+  app\ui\ponte_shell.py:1576:            self.analysis_records = []
+  app\ui\ponte_shell.py:1577:            self.analysis_filtered_records = []
+  app\ui\ponte_shell.py:1578:            self.analysis_count.setText("Esta coleção ainda não possui tabelas técnicas.")
+  app\ui\ponte_shell.py:1579:            self.analysis_results_count.setText("Nenhum conjunto selecionado.")
+  app\ui\ponte_shell.py:2193:        return page
+  app\ui\ponte_shell.py:2194:
+> app\ui\ponte_shell.py:2195:    def _refresh_import_collections(self):
+  app\ui\ponte_shell.py:2196:        combo = getattr(self, "manager_project_combo", None)
+  app\ui\ponte_shell.py:2197:        if combo is None:
+  app\ui\ponte_shell.py:2198:            return
+  app\ui\ponte_shell.py:2199:        previous = combo.currentData()
+  app\ui\ponte_shell.py:2200:        combo.blockSignals(True)
+  app\ui\ponte_shell.py:2201:        combo.clear()
+  app\ui\ponte_shell.py:2202:        for project in self.store.list_projects():
+  app\ui\ponte_shell.py:2203:            combo.addItem(project["name"], project["id"])
+  app\ui\ponte_shell.py:2204:        index = combo.findData(previous)
+  app\ui\ponte_shell.py:2205:        if index >= 0:
+  app\ui\ponte_shell.py:2206:            combo.setCurrentIndex(index)
+  app\ui\ponte_shell.py:2207:        combo.blockSignals(False)
+  app\ui\ponte_shell.py:2208:        self._refresh_table_manager()
+  app\ui\ponte_shell.py:2209:
+  app\ui\ponte_shell.py:2210:    def _toggle_table_manager(self, visible: bool):
+  app\ui\ponte_shell.py:2211:        self.table_manager_panel.setVisible(visible)
+  app\ui\ponte_shell.py:2212:        if visible:
+  app\ui\ponte_shell.py:2213:            self._refresh_table_manager()
+  app\ui\ponte_shell.py:2214:
+  app\ui\ponte_shell.py:2215:    def _refresh_table_manager(self, *args):
+  app\ui\ponte_shell.py:2216:        grid = getattr(self, "manager_tables_grid", None)
+  app\ui\ponte_shell.py:2217:        project_combo = getattr(self, "manager_project_combo", None)
+  app\ui\ponte_shell.py:2218:        if grid is None or project_combo is None:
+  app\ui\ponte_shell.py:2219:            return
+  app\ui\ponte_shell.py:2220:        grid.setRowCount(0)
+  app\ui\ponte_shell.py:2221:        project_id = project_combo.currentData()
+  app\ui\ponte_shell.py:2222:        if project_id is None:
+  app\ui\ponte_shell.py:2223:            return
+  app\ui\ponte_shell.py:2224:        for item in self.store.list_tables(project_id):
+  app\ui\ponte_shell.py:2225:            row = grid.rowCount()
+  app\ui\ponte_shell.py:2226:            grid.insertRow(row)
+  app\ui\ponte_shell.py:2227:            name_item = QTableWidgetItem(item["name"])
+  app\ui\ponte_shell.py:2228:            name_item.setData(Qt.ItemDataRole.UserRole, item["id"])
+  app\ui\ponte_shell.py:2229:            grid.setItem(row, 0, name_item)
+  app\ui\ponte_shell.py:2230:            grid.setItem(row, 1, QTableWidgetItem(
+
+
+
+
+=== CONSTRUCAO DA PAGINA DE CATALOGO ===
+"""Inline technical catalog editor used as the CIO main workspace."""
+
+import json
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence
+from PySide6.QtWidgets import (
+    QApplication, QAbstractItemView, QHBoxLayout, QInputDialog, QLabel,
+    QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
+    QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QFileDialog,
+    QHeaderView,
+)
+
+from app.workspace.exchange import SpreadsheetExchange
+from app.data.backup_manager import DatabaseBackupManager
+
+
+class SpreadsheetGrid(QTableWidget):
+    """Grid with keyboard navigation and tab-separated clipboard support."""
+
+    def keyPressEvent(self, event):
+        if event.matches(QKeySequence.StandardKey.Copy):
+            indexes = self.selectedIndexes()
+            if indexes:
+                min_row, max_row = min(i.row() for i in indexes), max(i.row() for i in indexes)
+                min_col, max_col = min(i.column() for i in indexes), max(i.column() for i in indexes)
+                QApplication.clipboard().setText("\n".join(
+                    "\t".join(
+                        self.item(row, col).text() if self.item(row, col) else ""
+                        for col in range(min_col, max_col + 1)
+                    ) for row in range(min_row, max_row + 1)
+                ))
+            return
+        if event.matches(QKeySequence.StandardKey.Paste):
+            text = QApplication.clipboard().text()
+            if text and self.currentRow() >= 0 and self.currentColumn() >= 0:
+                start_row, start_col = self.currentRow(), self.currentColumn()
+                for row_offset, line in enumerate(text.rstrip("\r\n").splitlines()):
+                    row = start_row + row_offset
+                    if row >= self.rowCount():
+                        self.setRowCount(row + 1)
+                    for col_offset, value in enumerate(line.split("\t")):
+                        col = start_col + col_offset
+                        if col >= self.columnCount():
+                            break
+                        item = self.item(row, col)
+                        if item is not None and not (item.flags() & Qt.ItemFlag.ItemIsEditable):
+                            continue
+                        if item is None:
+                            self.setItem(row, col, QTableWidgetItem(value))
+                        else:
+                            item.setText(value)
+            return
+        super().keyPressEvent(event)
+
+
+class TechnicalCatalogPage(QWidget):
+    """Table-first UI; project rows remain an internal legacy storage detail."""
+
+    def __init__(self, store, parent=None):
+        super().__init__(parent)
+        self.store = store
+        self.exchange = SpreadsheetExchange(store)
+        self.tables = []
+        self.columns = []
+        self.project_id = None
+        self.table_id = None
+        self.loading = False
+        self.dirty = False
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        toolbar = QHBoxLayout()
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Pesquisar registros na tabela atual...")
+        self.search.textChanged.connect(self.apply_filter)
+        toolbar.addWidget(self.search, 1)
+        layout.addLayout(toolbar)
+        for actions in (
+            (("Nova tabela", self.add_table), ("Renomear", self.rename_table), ("Excluir tabela", self.delete_table)),
+            (("Nova coluna", self.add_column), ("F" + chr(0x00f3) + "rmula", self.add_formula), ("Excluir coluna", self.delete_column), ("+ Linha", self.add_row), ("Excluir linha", self.delete_rows)),
+            (("Importar CSV", self.import_csv), ("Importar Excel", self.import_excel), ("Exportar CSV", self.export_csv), ("Exportar Excel", self.export_excel), ("Relacionar", self.manage_relation)),
+            (("Backup", self.create_backup), ("Verificar backup", self.verify_backup), ("Restaurar backup", self.restore_backup)),
+        ):
+            row = QHBoxLayout()
+            row.setSpacing(7)
+            for text, callback in actions:
+                button = QPushButton(text)
+                button.setObjectName("primaryAction" if text == "+ Linha" else "secondaryAction")
+                button.setMinimumWidth(button.sizeHint().width())
+                button.clicked.connect(callback)
+                row.addWidget(button)
+            row.addStretch(1)
+            layout.addLayout(row)
+
+        body = QHBoxLayout()
+        self.table_list = QListWidget()
+        self.table_list.setMinimumWidth(140)
+        self.table_list.setMaximumWidth(205)
+        self.table_list.currentRowChanged.connect(self.select_table)
+        body.addWidget(self.table_list)
+        self.grid = SpreadsheetGrid()
+        self.grid.setAlternatingRowColors(True)
+        self.grid.setSortingEnabled(True)
+        self.grid.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
+        self.grid.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        self.grid.horizontalHeader().setStretchLastSection(True)
+        self.grid.cellChanged.connect(self.cell_changed)
+        body.addWidget(self.grid, 1)
+        layout.addLayout(body, 1)
+
+        self.status = QLabel("Duplo clique ou digite para editar; Enter/Tab navega; Ctrl+C/V copia e cola intervalos.")
+        self.status.setObjectName("muted")
+        layout.addWidget(self.status)
+        self.refresh_tables()
+
+    def _notify_catalog_changed(self):
+        callback = getattr(self.parent(), "refresh_pages", None)
+        if callback:
+            callback()
+
+    def refresh_tables(self, selected_id=None):
+        current_id = selected_id if selected_id is not None else self.table_id
+        self.tables = []
+        for project in self.store.list_projects():
+            self.tables.extend({**table, "project_id": project["id"]} for table in self.store.list_tables(project["id"]))
+        self.table_list.blockSignals(True)
+        self.table_list.clear()
+        selected_index = -1
+        for index, table in enumerate(self.tables):
+            self.table_list.addItem(QListWidgetItem(table["name"]))
+            if table["id"] == current_id:
+                selected_index = index
+        self.table_list.blockSignals(False)
+        if selected_index < 0 and self.tables:
+            selected_index = 0
+        if selected_index >= 0:
+            self.table_list.setCurrentRow(selected_index)
+        else:
+            self.table_id = self.project_id = None
+            self.columns = []
+            self.grid.setRowCount(0)
+            self.grid.setColumnCount(0)
+            self.status.setText("Nenhuma tabela cadastrada. Crie uma tabela para iniciar.")
+
+    def select_table(self, index):
+        if index < 0 or index >= len(self.tables):
+            return
+        if self.dirty:
+            result = QMessageBox.question(
+                self, "EdiÃ§Ãµes pendentes",
+                "HÃ¡ valores invÃ¡lidos ou linhas incompletas. Descartar essas ediÃ§Ãµes?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if result != QMessageBox.StandardButton.Yes:
+                self.table_list.blockSignals(True)
+                self.table_list.setCurrentRow(next((i for i, t in enumerate(self.tables) if t["id"] == self.table_id), -1))
+                self.table_list.blockSignals(False)
+                return
+        table = self.tables[index]
+        self.dirty = False
+        self.table_id, self.project_id = table["id"], table["project_id"]
+        self.search.clear()
+        self.refresh_grid()
+
+    def refresh_grid(self):
+        if self.table_id is None:
+            return
+        self.columns = self.store.list_columns(self.table_id)
+        records = self.store.list_records(self.table_id)
+        self.loading = True
+        self.grid.clear()
+        self.grid.setColumnCount(len(self.columns) + 1)
+        self.grid.setHorizontalHeaderLabels(["ID"] + [f"{c['name']} Â· {c['data_type']}" for c in self.columns])
+        self.grid.setColumnHidden(0, True)
+        self.grid.setRowCount(len(records))
+        for row, record in enumerate(records):
+            self.grid.setItem(row, 0, QTableWidgetItem(str(record["id"])))
+            for col, schema in enumerate(self.columns, start=1):
+                value = record["values"].get(schema["name"])
+                item = QTableWidgetItem("" if value is None else str(value))
+                if schema.get("formula"):
+                    item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                    item.setToolTip(f"FÃ³rmula: {schema['formula']}")
+                self.grid.setItem(row, col, item)
+        self.loading = False
+        self.apply_filter()
+        self.status.setText(f"{len(records)} linha(s) Â· {len(self.columns)} coluna(s) Â· salvamento automÃ¡tico SQLite")
+
+    def apply_filter(self, *_):
+        query = self.search.text().strip().casefold()
+        for row in range(self.grid.rowCount()):
+            self.grid.setRowHidden(row, bool(query) and not any(
+                query in (self.grid.item(row, col).text().casefold() if self.grid.item(row, col) else "")
+                for col in range(1, self.grid.columnCount())
+            ))
+
+    @staticmethod
+    def parse_value(raw, data_type):
+        if raw == "":
+            return None
+        if data_type == "text":
+            return raw
+        if data_type == "integer":
+            return int(raw)
+        if data_type == "decimal":
+            return float(raw.replace(",", "."))
+        if data_type == "boolean":
+            normalized = raw.strip().casefold()
+            if normalized in {"true", "1", "sim", "yes"}:
+                return True
+            if normalized in {"false", "0", "nÃ£o", "nao", "no"}:
+                return False
+            raise ValueError("Use sim/nÃ£o ou verdadeiro/falso.")
+        if data_type == "json":
+            return json.loads(raw)
+        return raw
+
+    def cell_changed(self, row, col):
+        if self.loading or col <= 0 or col > len(self.columns):
+            return
+        try:
+            values = {}
+            for index, schema in enumerate(self.columns, start=1):
+                if schema.get("formula"):
+                    continue
+                item = self.grid.item(row, index)
+                values[schema["name"]] = self.parse_value(item.text() if item else "", schema["data_type"])
+            id_item = self.grid.item(row, 0)
+            if id_item is None or not id_item.text():
+                record_id = self.store.insert_record(self.table_id, values)
+                self.loading = True
+                self.grid.setItem(row, 0, QTableWidgetItem(str(record_id)))
+                self.loading = False
+            else:
+                self.store.update_record(int(id_item.text()), values)
+            self.dirty = False
+            self.status.setText("AlteraÃ§Ã£o salva no SQLite.")
+        except Exception as exc:
+            self.dirty = True
+            self.status.setText(f"EdiÃ§Ã£o pendente â€” {exc}")
+
+    def add_table(self):
+
+=== OPERACOES DE IMPORTACAO E EXPORTACAO ===
+"""Import/export adapters for generic workspace tables (CSV and Excel)."""
+
+from __future__ import annotations
+
+import csv
+from datetime import date, datetime
+from pathlib import Path
+
+from app.workspace.store import WorkspaceStore
+
+
+class SpreadsheetExchange:
+    def __init__(self, store: WorkspaceStore):
+        self.store = store
+
+    @staticmethod
+    def _infer_type(values):
+        present = [value for value in values if value is not None and value != ""]
+        if not present:
+            return "text"
+        if all(isinstance(v, bool) for v in present):
+            return "boolean"
+        if all(isinstance(v, datetime) for v in present):
+            return "datetime"
+        if all(isinstance(v, date) and not isinstance(v, datetime) for v in present):
+            return "date"
+        if all(isinstance(v, int) and not isinstance(v, bool) for v in present):
+            return "integer"
+        if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in present):
+            return "decimal"
+        return "text"
+
+    @staticmethod
+    def _detect_header_row(rows, scan_limit=25):
+        """Detect headers below sparse/grouped title rows in Excel sheets."""
+        if not rows:
+            return 0
+        first_count = sum(bool(value is not None and str(value).strip()) for value in rows[0])
+        best_index, best_count = 0, first_count
+        for index, row in enumerate(rows[1:scan_limit], start=1):
+            count = sum(bool(value is not None and str(value).strip()) for value in row)
+            if count > best_count:
+                best_index, best_count = index, count
+        return best_index if best_count >= first_count + 2 else 0
+    @staticmethod
+    def _unique_headers(headers):
+        result, counts = [], {}
+        for index, header in enumerate(headers, start=1):
+            name = str(header).strip() or f"Coluna {index}"
+            counts[name] = counts.get(name, 0) + 1
+            result.append(name if counts[name] == 1 else f"{name} ({counts[name]})")
+        return result
+
+    def _assert_table_name_available(self, project_id, name):
+        existing = {
+            table["name"].casefold() for table in self.store.list_tables(project_id)
+        }
+        if str(name).strip().casefold() in existing:
+            raise ValueError(
+                f"JÃ¡ existe uma tabela chamada '{name}' neste projeto. "
+                "Renomeie a tabela existente ou escolha outro nome para a importaÃ§Ã£o."
+            )
+
+    def _create_from_rows(self, project_id, name, headers, rows, description=""):
+        # Drop completely empty columns; keep unnamed columns that contain data.
+        headers = list(headers)
+        rows = [list(row) for row in rows]
+        width = max([len(headers)] + [len(row) for row in rows])
+        headers.extend([None] * (width - len(headers)))
+        rows = [row + [None] * (width - len(row)) for row in rows]
+        keep_indexes = [
+            index for index in range(width)
+            if (headers[index] is not None and str(headers[index]).strip())
+            or any(row[index] is not None and str(row[index]).strip() for row in rows)
+        ]
+        headers = [
+            headers[index] if headers[index] is not None and str(headers[index]).strip()
+            else f"Coluna {index + 1}"
+            for index in keep_indexes
+        ]
+        rows = [[row[index] for index in keep_indexes] for row in rows]
+        headers = self._unique_headers(headers)
+        self._assert_table_name_available(project_id, name)
+        table_id = self.store.create_table(project_id, name, description)
+        try:
+            inferred = []
+            for index, header in enumerate(headers):
+                values = [row[index] if index < len(row) else None for row in rows]
+                data_type = self._infer_type(values)
+                inferred.append(data_type)
+                self.store.add_column(table_id, header, data_type, position=index)
+            for row in rows:
+                values = {}
+                for index, header in enumerate(headers):
+                    value = row[index] if index < len(row) else None
+                    if isinstance(value, (datetime, date)):
+                        value = value.isoformat()
+                    elif value is not None and inferred[index] == "text" and not isinstance(value, str):
+                        value = str(value)
+                    values[header] = value
+                self.store.insert_record(table_id, values)
+            return table_id
+        except Exception:
+            self.store.delete_table(table_id)
+            raise
+
+    def preview_csv(self, path: str | Path, *, limit=10, encoding="utf-8-sig", delimiter=None):
+        path = Path(path)
+        with path.open("r", encoding=encoding, newline="") as stream:
+            sample = stream.read(8192)
+            stream.seek(0)
+            if delimiter is None:
+                try:
+                    delimiter = csv.Sniffer().sniff(sample).delimiter
+                except csv.Error:
+                    delimiter = ","
+            reader = csv.reader(stream, delimiter=delimiter)
+            rows = []
+            for index, row in enumerate(reader):
+                if index > max(0, int(limit)):
+                    break
+                rows.append(row)
+        return {"file_name": path.name, "rows": rows, "delimiter": delimiter}
+
+    def preview_xlsx(self, path: str | Path, *, limit=10):
+        from openpyxl import load_workbook
+
+        path = Path(path)
+        workbook = load_workbook(path, read_only=True, data_only=False)
+        try:
+            previews = []
+            for sheet in workbook.worksheets:
+                rows = [
+                    list(row) for row in sheet.iter_rows(
+                        max_row=max(1, int(limit) + 1), values_only=True
+                    )
+                ]
+                previews.append({"sheet_name": sheet.title, "rows": rows})
+            return {"file_name": path.name, "sheets": previews}
+        finally:
+            workbook.close()
+
+    def import_csv(self, project_id: int, path: str | Path, *, table_name=None,
+                   encoding="utf-8-sig", delimiter=None):
+        path = Path(path)
+        with path.open("r", encoding=encoding, newline="") as stream:
+            sample = stream.read(8192)
+            stream.seek(0)
+            if delimiter is None:
+                try:
+                    delimiter = csv.Sniffer().sniff(sample).delimiter
+                except csv.Error:
+                    delimiter = ","
+            rows = list(csv.reader(stream, delimiter=delimiter))
+        if not rows:
+            raise ValueError("O CSV estÃ¡ vazio.")
+        return self._create_from_rows(
+            project_id, table_name or path.stem, rows[0], rows[1:],
+            f"Importado de {path.name}",
+        )
+
+    def import_xlsx(self, project_id: int, path: str | Path, *, sheet_name=None, table_names=None):
+        from openpyxl import load_workbook
+
+        path = Path(path)
+        workbook = load_workbook(path, read_only=True, data_only=False)
+        try:
+            if sheet_name is not None and sheet_name not in workbook.sheetnames:
+                raise KeyError(f"Aba nÃ£o encontrada: {sheet_name}")
+            sheets = [workbook[sheet_name]] if sheet_name else list(workbook.worksheets)
+            created = []
+            try:
+                for sheet in sheets:
+                    rows = [list(row) for row in sheet.iter_rows(values_only=True)]
+                    while rows and not any(value is not None for value in rows[-1]):
+                        rows.pop()
+                    if not rows:
+                        continue
+                    header_index = self._detect_header_row(rows)
+                    created.append(self._create_from_rows(
+                        project_id, (table_names or {}).get(sheet.title, sheet.title),
+                        rows[header_index], rows[header_index + 1:],
+                        f"Importado de {path.name}, aba {sheet.title}",
+                    ))
+                return created
+            except Exception:
+                for table_id in created:
+                    self.store.delete_table(table_id)
+                raise
+        finally:
+            workbook.close()
+
+    def import_xls(self, project_id: int, path: str | Path, *, sheet_name=None, table_names=None):
+        import xlrd
+
+        path = Path(path)
+        workbook = xlrd.open_workbook(str(path), on_demand=True)
+        created = []
+        try:
+            names = workbook.sheet_names()
+            if sheet_name is not None and sheet_name not in names:
+                raise KeyError(f"Aba nÃ£o encontrada: {sheet_name}")
+            selected = [sheet_name] if sheet_name else names
+            try:
+                for name in selected:
+                    sheet = workbook.sheet_by_name(name)
+                    rows = []
+                    for row_index in range(sheet.nrows):
+                        row = []
+                        for cell in sheet.row(row_index):
+                            if cell.ctype == xlrd.XL_CELL_DATE:
+                                row.append(xlrd.xldate_as_datetime(cell.value, workbook.datemode).isoformat())
+                            elif cell.ctype == xlrd.XL_CELL_BOOLEAN:
+                                row.append(bool(cell.value))
+                            elif cell.ctype in (xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_BLANK):
+                                row.append(None)
+                            else:
+                                row.append(cell.value)
+                        rows.append(row)
+                    if rows:
+                        header_index = self._detect_header_row(rows)
+                        created.append(self._create_from_rows(
+                            project_id, (table_names or {}).get(name, name),
+                            rows[header_index], rows[header_index + 1:],
+                            f"Importado de {path.name}, aba {name}",
+                        ))
+                return created
+            except Exception:
+                for table_id in created:
+                    self.store.delete_table(table_id)
+                raise
+        finally:
+            workbook.release_resources()
+
+    def import_xlsb(self, project_id: int, path: str | Path, *, sheet_name=None, table_names=None):
+        from pyxlsb import open_workbook
+
+        path = Path(path)
+        created = []
+        with open_workbook(str(path)) as workbook:
+            if sheet_name is not None and sheet_name not in workbook.sheets:
+                raise KeyError(f"Aba nÃ£o encontrada: {sheet_name}")
+            selected = [sheet_name] if sheet_name else list(workbook.sheets)
+            try:
+                for name in selected:
+                    with workbook.get_sheet(name) as sheet:
+                        rows = [[cell.v for cell in row] for row in sheet.rows()]
+                    if rows:
+                        header_index = self._detect_header_row(rows)
+                        created.append(self._create_from_rows(
+                            project_id, (table_names or {}).get(name, name),
+                            rows[header_index], rows[header_index + 1:],
+                            f"Importado de {path.name}, aba {name}",
+                        ))
+                return created
+            except Exception:
+                for table_id in created:
+                    self.store.delete_table(table_id)
+                raise
+
+
+=== SERVICOS E PAGINAS LIGADOS A DOCUMENTOS ===
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:10: class DocumentLibraryDialog(QDialog):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:11: def __init__(self, document_index, parent=None):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:13: self.document_index = document_index
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:14: self.setWindowTitle("PONTE | Biblioteca documental")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:17: documents = document_index.list_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:18: layout.addWidget(QLabel(f"Documentos registrados localmente: {len(documents)}"))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:22: self.tree.setHeaderLabels(["Documento e conteúdo"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:30: for document in documents:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:32: f"{document['file_name']} — {document['status']} — "
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:33: f"{document['section_count']} seção(ões)"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:35: root.setData(0, Qt.ItemDataRole.UserRole, document["id"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:37: stored = document_index.get_document(document["id"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:54: value = self.document_index.get_document(value)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_scan_dialog.py:10: class DocumentScanDialog(QDialog):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_scan_dialog.py:13: self.setWindowTitle("PONTE | Resultado da análise documental")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:21: from app.documents.scanner import DocumentScanner
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:22: from app.documents.index import DocumentIndex
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:23: from app.ui.document_scan_dialog import DocumentScanDialog
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:24: from app.ui.document_library_dialog import DocumentLibraryDialog
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:111: class DocumentScanWorker(QThread):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:124: results = DocumentScanner().scan_many(
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:135: self.setWindowTitle("Gerenciador de Estruturas | Dados e Documentos")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:139: self.document_index = DocumentIndex()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:165: subtitle = QLabel("GESTÃO DE DADOS, PLANILHAS E DOCUMENTOS")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:180: actions_menu.addAction("Analisar documentos...", self.scan_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:181: actions_menu.addAction("Analisar pasta inteira...", self.scan_document_folder)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:182: actions_menu.addAction("Biblioteca documental", self.open_document_library)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:222: self.nav_documents = QPushButton("?   Biblioteca documental")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:223: self.nav_documents.setObjectName("nav")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:224: self.nav_documents.clicked.connect(self.open_document_library)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:226: side.addWidget(self.nav_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:296: self.scan_button = QPushButton("?  Analisar documentos")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:297: self.scan_button.clicked.connect(self.scan_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:387: "A interpretação técnica de Paf, Pap e Af depende da documentação da fonte."
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:552: def open_document_library(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:553: dialog = DocumentLibraryDialog(self.document_index, self)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:557: dialog = WorkspaceDialog(self.workspace_store, self.document_index, self)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:622: def scan_documents(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:625: "Selecionar documentos para análise",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:627: "Documentos suportados (*.pdf *.docx *.xlsx *.xlsm *.xls *.pptx *.csv *.txt *.md *.json *.xml *.dxf *.ifc *.png *.jpg *.jpeg *.tif *.tiff *.bmp);;Todos os arquivos (*.*)",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:630: self._start_document_scan(paths)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:632: def scan_document_folder(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:637: self._start_document_scan([folder])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:639: def _start_document_scan(self, paths):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:641: "Preparando a análise documental...",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:644: self.scan_progress.setWindowTitle("Análise documental")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:648: self.scan_worker = DocumentScanWorker(paths, self)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:649: self.scan_worker.progress.connect(self._update_document_progress)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:650: self.scan_worker.completed.connect(self._show_document_scan_results)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:654: def _update_document_progress(self, current, total, file_name):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:659: f"Analisando {file_name or 'documentos'} ({current}/{total})"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:664: def _show_document_scan_results(self, results):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:667: self.last_document_scan_results = results
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:671: self.document_index.index_result(result)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:674: self, "Catálogo documental",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:677: dialog = DocumentScanDialog(results, self)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:323: "Documentos": "Biblioteca documental",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:795: ("documents", "Documentos"), ("history", "Histórico"),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:957: self.bridge_tab_labels["documents"].setText("Não há vínculo documental por OAE registrado para esta linha.")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1800: "Gere documentos editáveis e PDF com tabelas e gráficos construídos a partir "
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1841: "GERAR DOCUMENTO",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1932: "docx": "Documento do Word (*.docx)",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1934: "pdf": "Documento PDF (*.pdf)",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1980: def _documents_page(self) -> QWidget:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1981: """Local document catalog with search, status filtering and source inspection."""
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1987: heading = QLabel("Repositório documental do empreendimento")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1997: self.document_rows = self.documents.list_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1998: self.document_metrics = self._metric_row([
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1999: MetricCard("Documentos indexados", str(len(self.document_rows)), "Catálogo local"),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2000: MetricCard("Extração concluída", str(sum(d.get("status") == "success" for d in self.document_rows)), "Leitura sem avisos"),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2001: MetricCard("Aguardando revisão", str(sum(d.get("status") in ("partial", "error", "unsupported") for d in self.document_rows)), "Exige conferência"),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2002: MetricCard("Versões", "Não apurado", "Versionamento documental ainda não integrado"),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2004: layout.addWidget(self.document_metrics)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2006: panel = Panel("Biblioteca de documentos", "Metadados disponíveis • versões e vínculo com OAEs ainda não integrados")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2008: self.document_search = QLineEdit()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2009: self.document_search.setPlaceholderText("Buscar nome, extensão ou caminho…")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2010: self.document_search.textChanged.connect(self._filter_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2011: toolbar.addWidget(self.document_search, 2)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2012: self.document_status_filter = QComboBox()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2013: self.document_status_filter.addItem("Todas as situações", "")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2014: self.document_type_filter = QComboBox()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2015: self.document_type_filter.addItem("Todos os formatos", "")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2016: for value in sorted({str(d.get("status") or "") for d in self.document_rows if d.get("status")}):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2017: self.document_status_filter.addItem(value, value)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2018: for value in sorted({str(d.get("extension") or "") for d in self.document_rows if d.get("extension")}):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2019: self.document_type_filter.addItem(value, value)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2020: self.document_status_filter.currentIndexChanged.connect(self._filter_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2021: self.document_type_filter.currentIndexChanged.connect(self._filter_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2022: toolbar.addWidget(self.document_status_filter)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2023: toolbar.addWidget(self.document_type_filter)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2024: add = QPushButton("+ Adicionar documento")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2026: add.clicked.connect(self.add_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2030: self.document_table = QTableWidget(len(self.document_rows), 5)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2031: self.document_table.setHorizontalHeaderLabels([
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2032: "Documento", "Categoria", "Vinculado a", "Tamanho", "Situação"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2034: self.document_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2035: self.document_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2036: self.document_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2037: self.document_table.verticalHeader().setVisible(False)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2038: self.document_table.horizontalHeader().setStretchLastSection(True)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2039: for row, doc in enumerate(self.document_rows):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2049: self.document_table.setItem(
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2052: self.document_table.itemSelectionChanged.connect(self._show_selected_document)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2053: panel.body.addWidget(self.document_table, 1)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2056: detail = Panel("Detalhes e rastreabilidade", "Selecione um documento para consultar a origem e os metadados")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2057: self.document_detail = QLabel(
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2058: "Nenhum documento selecionado. Use “Adicionar documento” para indexar arquivos locais."
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2060: self.document_detail.setObjectName("sectionIntro")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2061: self.document_detail.setWordWrap(True)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2062: detail.body.addWidget(self.document_detail)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2064: self.open_document_button = QPushButton("Abrir arquivo original")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2065: self.open_document_button.setObjectName("secondaryAction")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2066: self.open_document_button.setEnabled(False)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2067: self.open_document_button.clicked.connect(self.open_selected_document)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2068: actions.addWidget(self.open_document_button)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2073: if self.document_rows:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2074: self.document_table.selectRow(0)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2077: def _filter_documents(self, *_):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2078: if not hasattr(self, "document_table"):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2080: needle = self.document_search.text().strip().casefold()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2081: status = self.document_status_filter.currentData()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2082: extension = self.document_type_filter.currentData()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2083: for row, doc in enumerate(self.document_rows):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2089: self.document_table.setRowHidden(
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2093: def add_documents(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2095: self, "Adicionar documentos ao catálogo", "",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2096: "Documentos suportados (*.pdf *.doc *.docx *.ppt *.pptx *.rtf *.odt *.odp "
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2104: scanner = DocumentScanner()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2107: self.documents.index_result(result)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2108: self.refresh_document_page()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2117: QMessageBox.critical(self, "Falha ao indexar documentos", str(exc))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2119: def refresh_document_page(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2121: self.stack.removeWidget(self.pages["Documentos"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2122: self.pages["Documentos"].deleteLater()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2123: new_page = self._documents_page()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2124: self.pages["Documentos"] = new_page
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2128: def _selected_document(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2129: if not hasattr(self, "document_table"):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2131: selected = self.document_table.selectionModel().selectedRows()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2134: return self.document_rows[selected[0].row()]
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2136: def _show_selected_document(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2137: doc = self._selected_document()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2139: self.document_detail.setText("Nenhum documento selecionado.")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2140: self.open_document_button.setEnabled(False)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2142: full = self.documents.get_document(doc["id"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2164: self.document_detail.setText("\n".join(details))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2165: self.open_document_button.setEnabled(Path(full.get("path", "")).is_file())
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2167: def open_selected_document(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2168: doc = self._selected_document()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2171: full = self.documents.get_document(doc["id"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:3: The workspace keeps data editing, column filters and linked-document review in
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:4: one window. It uses the existing WorkspaceStore and document catalog; it does
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:22: from app.documents.index import DocumentIndex
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:97: self.documents = DocumentIndex()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:113: self._pdf_document = None
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:134: brand_row.addWidget(QLabel("DADOS, PLANILHAS E DOCUMENTOS"))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:175: ("Documentos +", self._link_document),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:261: doc_head.addWidget(QLabel("DOCUMENTOS DO PROJETO"))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:272: open_button.clicked.connect(self._open_document)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:275: scan_button.clicked.connect(self._scan_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:278: refresh_button.clicked.connect(self._refresh_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:282: self.document_tree = QTreeWidget()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:283: self.document_tree.setHeaderLabels(["Documento vinculado"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:284: self.document_tree.currentItemChanged.connect(self._document_selected)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:285: self.document_preview = QTextEdit()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:286: self.document_preview.setReadOnly(True)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:287: self.document_preview.setPlaceholderText("Selecione um documento para consultar o conteúdo extraído.")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:294: self.preview_stack.addWidget(self.document_preview)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:296: doc_body.addWidget(self.document_tree)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:335: self._refresh_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:353: self._refresh_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:920: def _scan_documents(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:922: QMessageBox.information(self, "Analisar documentos", "Selecione um projeto primeiro.")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:925: self, "Selecionar documentos para análise", "",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:926: "Documentos suportados (*.pdf *.doc *.docx *.ppt *.pptx *.rtf *.odt *.odp "
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:934: from app.ui.main_window import DocumentScanWorker
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:935: self._scan_worker = DocumentScanWorker(paths, self)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:937: "Preparando análise documental…", "Cancelar", 0, 0, self
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:939: self._scan_progress.setWindowTitle("Análise de documentos")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:947: QMessageBox.warning(self, "Análise documental", str(exc))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:964: document_id = self.documents.index_result(result)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:965: if self.store.link_document(self.project_id, document_id):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:969: self._refresh_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:971: f"{len(results)} arquivo(s) analisado(s) · {linked} novo(s) vínculo(s) documental(is)"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:979: QMessageBox.warning(self, "Análise documental", str(exc))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:986: def _refresh_documents(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:987: self.document_tree.clear()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:990: for document in self.store.list_project_documents(self.project_id):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:992: f"{document['file_name']} · {document['status']} · {document['extension']}"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:994: item.setData(0, Qt.ItemDataRole.UserRole, document["id"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:995: self.document_tree.addTopLevelItem(item)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:996: self.document_preview.setPlainText(
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:997: f"{self.document_tree.topLevelItemCount()} documento(s) vinculado(s) a este projeto."
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1000: def _document_selected(self, current, _previous):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1003: document_id = current.data(0, Qt.ItemDataRole.UserRole)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1004: document = self.documents.get_document(document_id)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1005: if not document:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1009: "arquivo": document["file_name"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1010: "caminho": document["path"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1011: "formato": document["extension"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1012: "status": document["status"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1013: "metadados": document["metadata"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1014: "avisos": document["warnings"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1015: "erros": document["errors"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1016: "conteudo_extraido": document["sections"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1018: self.document_preview.setPlainText(json.dumps(summary, ensure_ascii=False, indent=2, default=str))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1019: if document["extension"].casefold() == ".pdf" and Path(document["path"]).exists():
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1022: self._pdf_document = pdfium.PdfDocument(document["path"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1028: self.document_preview.setPlainText(
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1032: self.preview_stack.setCurrentWidget(self.document_preview)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1036: if self._pdf_document is not None:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1038: self._pdf_document.close()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1041: self._pdf_document = None
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1045: if self._pdf_document is None:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1049: page = self._pdf_document[self._pdf_page_index]
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1059: f"{self._pdf_page_index + 1} / {len(self._pdf_document)}"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1062: self.pdf_next.setEnabled(self._pdf_page_index + 1 < len(self._pdf_document))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1064: self.document_preview.setPlainText(f"Erro ao renderizar a página do PDF: {exc}")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1065: self.preview_stack.setCurrentWidget(self.document_preview)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1068: if self._pdf_document is not None and self._pdf_page_index > 0:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1073: if self._pdf_document is not None and self._pdf_page_index + 1 < len(self._pdf_document):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1077: def _link_document(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1080: available = self.documents.list_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1083: self, "Documentos", "Nenhum documento foi analisado ainda. Use o botão Analisar arquivos para iniciar a análise documental."
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1087: label, ok = QInputDialog.getItem(self, "Vincular documento", "Documento:", labels, 0, False)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1089: document = available[labels.index(label)]
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1090: self.store.link_document(self.project_id, document["id"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1091: self._refresh_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1093: def _open_document(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1094: item = self.document_tree.currentItem()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1097: document = self.documents.get_document(item.data(0, Qt.ItemDataRole.UserRole))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1098: if document and Path(document["path"]).exists():
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1099: QDesktopServices.openUrl(QUrl.fromLocalFile(document["path"]))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1100: elif document:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1101: QMessageBox.warning(self, "Arquivo não encontrado", document["path"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:19: def __init__(self, store, document_index=None, parent=None, *, catalog_mode=False):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:23: self.document_index = None if catalog_mode else document_index
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:79: ("Vincular documento", self._link_document),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:80: ("Documentos do projeto", self._show_project_documents),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:503: def _link_document(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:504: if self.project_id is None or self.document_index is None:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:506: documents = self.document_index.list_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:507: if not documents:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:509: self, "Documentos", "Analise ao menos um documento antes de vinculá-lo."
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:514: for item in documents
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:517: self, "Vincular documento", "Documento analisado:", labels, 0, False
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:521: document = documents[labels.index(label)]
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:523: self.store.link_document(self.project_id, document["id"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:524: self.status.setText(f"Documento vinculado: {document['file_name']}")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:526: QMessageBox.warning(self, "Vincular documento", str(exc))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:528: def _show_project_documents(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:531: documents = self.store.list_project_documents(self.project_id)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:532: if not documents:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:533: QMessageBox.information(self, "Documentos do projeto", "Nenhum documento vinculado.")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:537: for item in documents
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:539: QMessageBox.information(self, "Documentos do projeto", "\n".join(lines))
+
+=== METODOS PUBLICOS DO WORKSPACE STORE ===
+def __init__(self, path: str | Path = DEFAULT_STORE):
+def _connect(self):
+def _initialize(self):
+def _name(value: str, label: str) -> str:
+def _json(value: Any) -> str:
+def _decode(value: str | None, fallback=None):
+def _validate_value(name: str, data_type: str, value: Any, required: bool):
+def create_project(self, name: str, description: str = "", metadata=None) -> int:
+def list_projects(self):
+def update_project(self, project_id: int, *, name=None, description=None, metadata=None):
+def delete_project(self, project_id: int) -> bool:
+def create_table(self, project_id: int, name: str, description: str = "") -> int:
+def list_tables(self, project_id: int):
+def update_table(self, table_id: int, *, name=None, description=None) -> bool:
+def delete_table(self, table_id: int) -> bool:
+def replace_tables(self, replacements) -> None:
+def add_column(self, table_id: int, name: str, data_type="text", *,
+def list_columns(self, table_id: int):
+def rename_column(self, column_id: int, name: str) -> bool:
+def delete_column(self, column_id: int) -> bool:
+def _table_schema(self, db, table_id: int):
+def _normalize_values(self, columns, values: dict[str, Any], *, partial=False):
+def insert_record(self, table_id: int, values: dict[str, Any]) -> int:
+def update_record(self, record_id: int, values: dict[str, Any]) -> bool:
+def set_record_work_type(self, record_id: int, work_type: str | None) -> bool:
+def list_record_work_types(self, table_id: int) -> dict[int, str]:
+def delete_record(self, record_id: int) -> bool:
+def list_records(self, table_id: int, *, filters=None, sort_by=None,
+def create_relation(self, project_id: int, source_table_id: int,
+def list_relations(self, project_id: int):
+def link_document(self, project_id: int, document_id: int) -> bool:
+def list_project_documents(self, project_id: int):

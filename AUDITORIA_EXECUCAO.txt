@@ -1,0 +1,142 @@
+=== PONTO DE ENTRADA ===
+from app.application import main
+
+if __name__ == '__main__':
+    raise SystemExit(main())
+
+=== INICIALIZACAO DA APLICACAO ===
+import sys
+
+from PySide6.QtWidgets import QApplication
+
+from app.ui.ponte_shell import PonteMainWindow
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    app.setApplicationName("Cadastro Índice Obras")
+    app.setOrganizationName("Cadastro Índice Obras")
+    window = PonteMainWindow()
+    window.show()
+    return app.exec()
+
+=== REFERENCIAS AOS STORES E JANELAS ===
+C:\0000\luca toniolo\auditoria\ponte\app\application.py:5: from app.ui.ponte_shell import PonteMainWindow
+C:\0000\luca toniolo\auditoria\ponte\app\application.py:12: window = PonteMainWindow()
+C:\0000\luca toniolo\auditoria\ponte\app\data\repository.py:11: self.store = DatasetStore()
+C:\0000\luca toniolo\auditoria\ponte\app\data\repository.py:16: source_records = load_sql_database(sql_path)
+C:\0000\luca toniolo\auditoria\ponte\app\data\sql_loader.py:45: def load_sql_database(sql_path=DEFAULT_SQL, db_path=DEFAULT_DB):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:140: self.workspace_store = WorkspaceStore()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:116: class PonteMainWindow(QMainWindow):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:123: self.store = store or WorkspaceStore()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:291: self.store = WorkspaceStore(self.store.path)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:96: self.store = WorkspaceStore()
+
+=== CONFIGURACAO DE EMPACOTAMENTO ===
+# -*- mode: python ; coding: utf-8 -*-
+from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_all
+
+datas = [('database/ponte.sql.example', 'database')]
+binaries = []
+hiddenimports = []
+hiddenimports += collect_submodules('app')
+tmp_ret = collect_all('pypdf')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('pdfplumber')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('pyxlsb')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('docx')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('pptx')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('openpyxl')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('xlrd')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('ezdxf')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('pypdfium2')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('pypdfium2_raw')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('pytesseract')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('matplotlib')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('reportlab')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+
+
+a = Analysis(
+    ['main.py'],
+    pathex=[],
+    binaries=binaries,
+    datas=datas,
+    hiddenimports=hiddenimports,
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=[],
+    noarchive=False,
+    optimize=0,
+)
+pyz = PYZ(a.pure)
+
+exe = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name='PONTE',
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=True,
+    console=False,
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+)
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=True,
+    upx_exclude=[],
+    name='PONTE',
+)
+
+=== CONTEUDO DOS BANCOS DISTRIBUIDOS ===
+
+--- dist\data\registros.sqlite3 ---
+Tamanho: 73728 bytes
+Integridade: ok
+ponte_schema_version: 1 registros
+sqlite_sequence: 2 registros
+workspace_columns: 0 registros
+workspace_document_links: 0 registros
+workspace_projects: 1 registros
+workspace_record_classifications: 0 registros
+workspace_records: 0 registros
+workspace_relations: 0 registros
+workspace_tables: 1 registros
+
+--- dist\PONTE\data\registros.sqlite3 ---
+Tamanho: 90112 bytes
+Integridade: ok
+document_sections: 0 registros
+documents: 0 registros
+ponte_schema_version: 1 registros
+sqlite_sequence: 0 registros
+workspace_columns: 0 registros
+workspace_document_links: 0 registros
+workspace_projects: 0 registros
+workspace_record_classifications: 0 registros
+workspace_records: 0 registros
+workspace_relations: 0 registros
+workspace_tables: 0 registros

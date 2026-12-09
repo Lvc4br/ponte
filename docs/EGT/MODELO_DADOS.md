@@ -60,3 +60,11 @@ Definição corporativa de OAE; se ponte pode pertencer a mais de um contrato; r
 
 ## Auditoria
 Registrar identidade do usuário, instante UTC, operação, entidade, identificador, valores anteriores/posteriores ou diff seguro, origem da operação e correlação da requisição. Não copiar conteúdo sensível ou binário indiscriminadamente para logs.
+
+## Estado do domínio na branch `codex/phase0-ponte`
+
+- Foram recuperados `app/domain/bridges.py`, `indicators.py` e `indicator_catalog.py` da branch `feature/bridge-domain-foundation`, mantendo os módulos desacoplados de UI e persistência.
+- O modelo valida medidas finitas/positivas quando informadas, mantém valores desconhecidos como `None` e representa os indicadores legados como `draft`, sem fórmula aprovada.
+- Vão sem comprimento permanece desconhecido; nesse caso a soma dos vãos não é inferida. Coordenada parcial gera alerta para revisão sem descartar o valor informado.
+- Os testes de domínio cobrem spans não medidos e coordenadas parciais. Execução está pendente porque Python não está disponível neste ambiente.
+- **Ainda não entregue:** CRUD de empreendimento/OAE ligado à interface e ao SQLite, migração, unicidade de código por projeto, catálogos controlados, quantitativos persistentes, serialização/round-trip e trilha de auditoria. Não declarar cadastro técnico funcional até esses fluxos serem integrados e testados.

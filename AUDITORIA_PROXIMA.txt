@@ -1,0 +1,941 @@
+=== BRANCH E REMOTOS ===
+* codex/phase0-ponte 23c5009 Adiciona identifica+º+úo da vers+úo EGT 0.1.0
+  main               287bf7b [origin/main] Improve main window layout and responsive space distribution
+origin	https://github.com/Lvc4br/ponte.git (fetch)
+origin	https://github.com/Lvc4br/ponte.git (push)
+
+=== ALTERACOES DA INTERFACE PRINCIPAL ===
+diff --git a/app/ui/ponte_shell.py b/app/ui/ponte_shell.py
+index 5f136eb..68388b7 100644
+--- a/app/ui/ponte_shell.py
++++ b/app/ui/ponte_shell.py
+@@ -6,7 +6,9 @@ explicitly marked as not yet calculated.
+ """
+ from __future__ import annotations
+
++import json
+ import sqlite3
++from datetime import datetime
+ from pathlib import Path
+
+ from app.version import APP_VERSION
+@@ -21,8 +23,6 @@ from PySide6.QtWidgets import (
+     QFileDialog, QTabWidget,
+ )
+
+-from app.documents.index import DocumentIndex
+-from app.documents.scanner import DocumentScanner
+ from app.workspace.store import WorkspaceStore
+ from app.workspace.analysis import (
+     calculate_indicator_metrics,
+@@ -32,11 +32,14 @@ from app.workspace.analysis import (
+ from app.workspace.exchange import SpreadsheetExchange
+ from app.reports.exporter import export_report
+ from app.data.dataset_store import DEFAULT_STORE, DatasetStore
++from app.data.backup_manager import DatabaseBackupManager
+ from app.core.bridge_formatters import bridge_span_text
+ from app.core.models import BridgeRecord
++from app.ui.catalog_grid import TechnicalCatalogPage
+
+
+ NAV_ITEMS = [
++    ("Base t+®cnica", "Ôûª"),
+     ("Importar dados", "Ôçº"),
+     ("An+ílise de engenharia", "Ôîò"),
+     ("Relat+¦rios", "Ôûñ"),
+@@ -111,14 +114,13 @@ class FileDropFrame(QFrame):
+
+
+ class PonteMainWindow(QMainWindow):
+-    def __init__(self):
++    def __init__(self, store=None):
+         super().__init__()
+-        self.setWindowTitle("EGT | Engenharia ÔÇó Intelig+¬ncia")
++        self.setWindowTitle("Cadastro +ìndice Obras (CIO)")
+         self.resize(1440, 900)
+         self.setMinimumSize(1120, 720)
+
+-        self.store = WorkspaceStore()
+-        self.documents = DocumentIndex()
++        self.store = store or WorkspaceStore()
+         self.pages: dict[str, QWidget] = {}
+         self.nav_buttons: dict[str, QPushButton] = {}
+
+@@ -135,10 +137,10 @@ class PonteMainWindow(QMainWindow):
+         side.setContentsMargins(13, 22, 13, 16)
+         side.setSpacing(7)
+
+-        brand = QLabel("EGT")
++        brand = QLabel("CIO")
+         brand.setObjectName("brand")
+         side.addWidget(brand)
+-        tagline = QLabel("ENGENHARIA ÔÇó INTELIG+èNCIA")
++        tagline = QLabel("CADASTRO +ìNDICE OBRAS")
+         tagline.setObjectName("tagline")
+         side.addWidget(tagline)
+         line = QFrame()
+@@ -162,7 +164,7 @@ class PonteMainWindow(QMainWindow):
+         side_status.setObjectName("workspaceNote")
+         side_status.setWordWrap(True)
+         side.addWidget(side_status)
+-        version_label = QLabel(f"EGT | Vers+úo {APP_VERSION}")
++        version_label = QLabel(f"CIO | Vers+úo {APP_VERSION}")
+         version_label.setObjectName("workspaceNote")
+         side.addWidget(version_label)
+
+@@ -173,7 +175,7 @@ class PonteMainWindow(QMainWindow):
+         content_layout.setSpacing(18)
+
+         top = QHBoxLayout()
+-        self.breadcrumb = QLabel("Ponte  /  Vis+úo geral")
++        self.breadcrumb = QLabel("CIO  /  Base t+®cnica")
+         self.breadcrumb.setObjectName("breadcrumb")
+         top.addWidget(self.breadcrumb)
+         top.addStretch()
+@@ -182,7 +184,7 @@ class PonteMainWindow(QMainWindow):
+         top.addWidget(org)
+         content_layout.addLayout(top)
+
+-        self.page_title = QLabel("Painel operacional")
++        self.page_title = QLabel("Cat\u00e1logo t\u00e9cnico e econ\u00f4mico")
+         self.page_title.setObjectName("pageTitle")
+         content_layout.addWidget(self.page_title)
+         content_layout.addWidget(self.stack, 1)
+@@ -193,7 +195,7 @@ class PonteMainWindow(QMainWindow):
+         self.setStyleSheet(self._stylesheet())
+
+         self._build_pages()
+-        self.navigate("Importar dados")
++        self.navigate("Base t+®cnica")
+
+     def _stylesheet(self) -> str:
+         return """
+@@ -230,11 +232,72 @@ class PonteMainWindow(QMainWindow):
+         """
+
+     def _build_pages(self):
+-        # The current product scope exposes only data import and engineering analysis.
++        self._add_page("Base t+®cnica", self._catalog_page())
+         self._add_page("Importar dados", self._import_page())
+         self._add_page("An+ílise de engenharia", self._analysis_page())
+         self._add_page("Relat+¦rios", self._reports_page())
+
++    def _catalog_page(self) -> QWidget:
++        return TechnicalCatalogPage(self.store, self)
++
++    def create_backup(self):
++        suggested = f"CIO-backup-{datetime.now():%Y%m%d-%H%M%S}.sqlite3"
++        path, _ = QFileDialog.getSaveFileName(
++            self, "Criar backup CIO", suggested, "Banco SQLite (*.sqlite3)"
++        )
++        if not path:
++            return
++        try:
++            result = DatabaseBackupManager(self.store.path).create_backup(path)
++            QMessageBox.information(
++                self, "Backup conclu+¡do",
++                f"Integridade: {result['integrity']}\nSHA-256: {result['sha256']}\n{result['path']}",
++            )
++        except Exception as exc:
++            QMessageBox.critical(self, "Falha no backup", str(exc))
++
++    def verify_backup(self):
++        path, _ = QFileDialog.getOpenFileName(
++            self, "Verificar backup CIO", "", "Banco SQLite (*.sqlite3)"
++        )
++        if not path:
++            return
++        try:
++            result = DatabaseBackupManager(self.store.path).verify_backup(path)
++            QMessageBox.information(
++                self, "Backup +¡ntegro",
++                f"Integridade: {result['integrity']}\nTabelas: {result['table_count']}\nSHA-256: {result['sha256']}",
++            )
++        except Exception as exc:
++            QMessageBox.critical(self, "Backup inv+ílido", str(exc))
++
++    def restore_backup(self):
++        path, _ = QFileDialog.getOpenFileName(
++            self, "Selecionar backup CIO", "", "Banco SQLite (*.sqlite3)"
++        )
++        if not path:
++            return
++        answer = QMessageBox.warning(
++            self, "Confirmar restaura+º+úo",
++            "O cat+ílogo local ser+í substitu+¡do. O CIO criar+í um backup de seguran+ºa "
++            "antes de continuar. Deseja restaurar?",
++            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
++            QMessageBox.StandardButton.No,
++        )
++        if answer != QMessageBox.StandardButton.Yes:
++            return
++        try:
++            result = DatabaseBackupManager(self.store.path).restore(path)
++            self.store = WorkspaceStore(self.store.path)
++            self.refresh_pages()
++            safety = result.get("safety_backup")
++            QMessageBox.information(
++                self, "Restaura+º+úo conclu+¡da",
++                f"Integridade: {result['integrity']}\nBackup de seguran+ºa: {safety['path'] if safety else 'n+úo necess+írio'}",
++            )
++        except Exception as exc:
++            QMessageBox.critical(self, "Falha na restaura+º+úo", str(exc))
++
+     def _add_page(self, name: str, page: QWidget):
+         self.pages[name] = page
+         self.stack.addWidget(page)
+@@ -244,7 +307,14 @@ class PonteMainWindow(QMainWindow):
+         if page is None:
+             return
+         self.stack.setCurrentWidget(page)
++        if name.startswith("An"):
++            self._refresh_analysis_tables()
++        elif name == "Importar dados":
++            self._refresh_import_collections()
++        elif name.startswith("Rel"):
++            self._refresh_analysis_tables()
+         self.page_title.setText({
++            "Base t+®cnica": "Materiais, custos e dados t+®cnicos",
+             "Vis+úo geral": "Painel operacional",
+             "Projetos e obras": "Projetos e obras",
+             "Pontes e OAEs": "Cadastro t+®cnico de pontes e OAEs",
+@@ -253,7 +323,7 @@ class PonteMainWindow(QMainWindow):
+             "Documentos": "Biblioteca documental",
+             "Relat+¦rios": "Relat+¦rios e exporta+º+Áes",
+         }.get(name, name))
+-        self.breadcrumb.setText(f"Ponte  /  {name}")
++        self.breadcrumb.setText(f"CIO  /  {name}")
+         for title, button in self.nav_buttons.items():
+             button.setChecked(title == name)
+
+@@ -384,7 +454,7 @@ class PonteMainWindow(QMainWindow):
+         text = QVBoxLayout()
+         heading = QLabel("Acompanhe seus dados de engenharia")
+         heading.setStyleSheet("font-size:14pt;font-weight:700;color:#26384b;")
+-        sub = QLabel("Resumo atualizado a partir dos registros locais da EGT.")
++        sub = QLabel("Resumo atualizado a partir dos registros locais do CIO.")
+         sub.setObjectName("sectionIntro")
+         text.addWidget(heading)
+         text.addWidget(sub)
+@@ -951,7 +1021,7 @@ class PonteMainWindow(QMainWindow):
+         manager_intro.setStyleSheet("border:0;")
+         manager_layout.addWidget(manager_intro)
+         manager_project_row = QHBoxLayout()
+-        manager_project_row.addWidget(QLabel("Projeto"))
++        manager_project_row.addWidget(QLabel("Cole+º+úo t+®cnica"))
+         self.manager_project_combo = QComboBox()
+         for project in self.store.list_projects():
+             self.manager_project_combo.addItem(project["name"], project["id"])
+@@ -1121,26 +1191,23 @@ class PonteMainWindow(QMainWindow):
+         if not path:
+             return
+
+-        projects = self.store.list_projects()
+-        if not projects:
+-            name, accepted = QInputDialog.getText(
+-                self, "Projeto de destino", "N+úo h+í projetos cadastrados. Nome do novo projeto:"
+-            )
+-            if not accepted or not name.strip():
+-                return
++        collections = self.store.list_projects()
++        if not collections:
+             try:
+-                project_id = self.store.create_project(name.strip())
++                project_id = self.store.create_project("Base t+®cnica")
+             except Exception as exc:
+-                QMessageBox.warning(self, "Projeto", str(exc))
++                QMessageBox.warning(self, "Base t+®cnica", str(exc))
+                 return
++        elif len(collections) == 1:
++            project_id = collections[0]["id"]
+         else:
+-            labels = [f"{item['name']}  -À  ID {item['id']}" for item in projects]
++            labels = [f"{item['name']}  -À  ID {item['id']}" for item in collections]
+             selected, accepted = QInputDialog.getItem(
+-                self, "Projeto de destino", "Importar para:", labels, 0, False
++                self, "Cole+º+úo t+®cnica", "Selecionar cole+º+úo de destino:", labels, 0, False
+             )
+             if not accepted:
+                 return
+-            project_id = projects[labels.index(selected)]["id"]
++            project_id = collections[labels.index(selected)]["id"]
+
+         exchange = SpreadsheetExchange(self.store)
+         suffix = Path(path).suffix.casefold()
+@@ -1181,7 +1248,7 @@ class PonteMainWindow(QMainWindow):
+             choice.setWindowTitle("Tabelas com nomes existentes")
+             choice.setIcon(QMessageBox.Icon.Warning)
+             choice.setText(
+-                "O projeto j+í cont+®m tabela(s) com estes nomes:\n\n"
++                "A cole+º+úo t+®cnica j+í cont+®m tabela(s) com estes nomes:\n\n"
+                 f"{conflict_text}\n\n"
+                 "Escolha como deseja continuar. A substitui+º+úo s+¦ acontece depois "
+                 "que a nova planilha for importada com sucesso."
+@@ -1269,7 +1336,7 @@ class PonteMainWindow(QMainWindow):
+             return
+
+         self.refresh_pages()
+-        self.navigate("Importar dados")
++        self.navigate("Base t+®cnica")
+         QMessageBox.information(
+             self,
+             "Importa+º+úo conclu+¡da",
+@@ -1295,7 +1362,7 @@ class PonteMainWindow(QMainWindow):
+         scroll = QScrollArea()
+         scroll.setWidgetResizable(True)
+         scroll.setFrameShape(QFrame.Shape.NoFrame)
+-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
++        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+         content = QWidget()
+         layout = QVBoxLayout(content)
+         layout.setContentsMargins(0, 0, 10, 8)
+@@ -1315,7 +1382,7 @@ class PonteMainWindow(QMainWindow):
+
+         scope = Panel("CONJUNTO DE DADOS", "Sele+º+úo vinculada ao reposit+¦rio local")
+         selectors = QHBoxLayout()
+-        selectors.addWidget(QLabel("Projeto"))
++        selectors.addWidget(QLabel("Cole+º+úo t+®cnica"))
+         self.analysis_project = QComboBox()
+         for project in self.store.list_projects():
+             self.analysis_project.addItem(project["name"], project["id"])
+@@ -1332,8 +1399,8 @@ class PonteMainWindow(QMainWindow):
+             "Filtros por intervalo",
+             "Escolha uma coluna num+®rica e informe limites opcionais."
+         )
+-        filters.setMinimumWidth(320)
+-        filters.setMaximumWidth(390)
++        filters.setMinimumWidth(0)
++        filters.setMaximumWidth(460)
+         filters.body.setSpacing(10)
+         self.analysis_work_type_filter = QComboBox()
+         self.analysis_work_type_filter.addItem("Selecionar tipo de obra", None)
+@@ -1396,7 +1463,7 @@ class PonteMainWindow(QMainWindow):
+         self.analysis_count.setWordWrap(True)
+         filters.body.addWidget(self.analysis_count)
+         filters.body.addStretch(1)
+-        body.addWidget(filters, 0)
++        body.addWidget(filters, 1)
+
+         right = QVBoxLayout()
+         right.setSpacing(12)
+@@ -1415,36 +1482,8 @@ class PonteMainWindow(QMainWindow):
+         metric_grid = QGridLayout()
+         metric_grid.setHorizontalSpacing(10)
+         metric_grid.setVerticalSpacing(8)
++        self.analysis_metric_grid = metric_grid
+         self.analysis_indicator_cards = []
+-        indicator_definitions = [
+-            ("Paf", "kg/m-¦", "Paf_kg_m2", 2),
+-            ("Pap", "kg/m-¦", "Pap_kg_m2", 2),
+-            ("Ecm* -À em_m3_m2", "m-¦/m-¦ -À associa+º+úo provis+¦ria", "em_m3_m2", 3),
+-            ("Af", "m-¦/m-¦", "Af_m2_m2", 2),
+-            ("A+ºo total indicativo", "kg/m-¦", "a+ºo_total_indicativo_kg_m2", 2),
+-            ("A+ºo total indicativo", "kg/m-¦", "a+ºo_total_indicativo_kg_m3", 2),
+-        ]
+-        for index, (name, unit, field_name, decimals) in enumerate(indicator_definitions):
+-            card = QFrame()
+-            card.setMinimumHeight(82)
+-            card.setStyleSheet("QFrame {background:#f4f7fa;border:1px solid #e1e7ed;border-radius:6px;}")
+-            box = QVBoxLayout(card)
+-            box.setContentsMargins(9, 7, 9, 7)
+-            label = QLabel(name)
+-            label.setObjectName("mutedSmall")
+-            label.setWordWrap(True)
+-            value = QLabel("Selecione um tipo")
+-            value.setStyleSheet("font-size:12pt;font-weight:700;color:#294b67;")
+-            unit_label = QLabel(unit)
+-            unit_label.setObjectName("mutedSmall")
+-            count_label = QLabel("M+®dia n+úo calculada")
+-            count_label.setObjectName("mutedSmall")
+-            box.addWidget(label)
+-            box.addWidget(value)
+-            box.addWidget(unit_label)
+-            box.addWidget(count_label)
+-            metric_grid.addWidget(card, index // 3, index % 3)
+-            self.analysis_indicator_cards.append((value, field_name, decimals, count_label))
+         indicators.body.addLayout(metric_grid)
+         indicator_status = QLabel(
+             "M+®dias descritivas, n+úo taxas de refer+¬ncia de projeto. Valores ausentes n+úo entram "
+@@ -1481,7 +1520,7 @@ class PonteMainWindow(QMainWindow):
+         self.analysis_table.setMinimumHeight(350)
+         results.body.addWidget(self.analysis_table, 1)
+         right.addWidget(results, 1)
+-        body.addLayout(right, 1)
++        body.addLayout(right, 3)
+         layout.addLayout(body, 1)
+
+         note = QLabel(
+@@ -1505,6 +1544,15 @@ class PonteMainWindow(QMainWindow):
+     def _refresh_analysis_tables(self, *_):
+         if not hasattr(self, "analysis_dataset"):
+             return
++        previous_project_id = self.analysis_project.currentData()
++        self.analysis_project.blockSignals(True)
++        self.analysis_project.clear()
++        for project in self.store.list_projects():
++            self.analysis_project.addItem(project["name"], project["id"])
++        project_index = self.analysis_project.findData(previous_project_id)
++        if project_index >= 0:
++            self.analysis_project.setCurrentIndex(project_index)
++        self.analysis_project.blockSignals(False)
+         self.analysis_dataset.blockSignals(True)
+         self.analysis_dataset.clear()
+         project_id = self.analysis_project.currentData()
+@@ -1527,7 +1575,7 @@ class PonteMainWindow(QMainWindow):
+             self.analysis_columns = []
+             self.analysis_records = []
+             self.analysis_filtered_records = []
+-            self.analysis_count.setText("Este projeto ainda n+úo possui tabelas importadas.")
++            self.analysis_count.setText("Esta cole+º+úo ainda n+úo possui tabelas t+®cnicas.")
+             self.analysis_results_count.setText("Nenhum conjunto selecionado.")
+             self.analysis_total_label.setText("OBRAS NO RECORTE: 0")
+             self.analysis_table.clear()
+@@ -1553,6 +1601,7 @@ class PonteMainWindow(QMainWindow):
+                 and any(token in column["name"].casefold() for token in unit_tokens)
+             )
+         ]
++        self._build_analysis_indicator_cards(numeric)
+         for field, minimum, maximum in self.analysis_filter_rows:
+             for column in numeric:
+                 field.addItem(column["name"], column["name"])
+@@ -1670,6 +1719,48 @@ class PonteMainWindow(QMainWindow):
+         if len(selected) == 1:
+             self.analysis_table.selectRow(0)
+
++    def _build_analysis_indicator_cards(self, columns):
++        grid = getattr(self, "analysis_metric_grid", None)
++        if grid is None:
++            return
++        while grid.count():
++            item = grid.takeAt(0)
++            widget = item.widget()
++            if widget is not None:
++                widget.deleteLater()
++        self.analysis_indicator_cards = []
++        for index, column in enumerate(columns):
++            name = column["name"]
++            card = QFrame()
++            card.setMinimumHeight(82)
++            card.setStyleSheet("QFrame {background:#f4f7fa;border:1px solid #e1e7ed;border-radius:6px;}")
++            box = QVBoxLayout(card)
++            box.setContentsMargins(9, 7, 9, 7)
++            label = QLabel(name)
++            label.setObjectName("mutedSmall")
++            label.setWordWrap(True)
++            value = QLabel("Sem registros")
++            value.setStyleSheet("font-size:12pt;font-weight:700;color:#294b67;")
++            unit = QLabel("Unidade conforme o dado cadastrado")
++            unit.setObjectName("mutedSmall")
++            count = QLabel("M\u00e9dia n\u00e3o calculada")
++            count.setObjectName("mutedSmall")
++            box.addWidget(label)
++            box.addWidget(value)
++            box.addWidget(unit)
++            box.addWidget(count)
++            grid.addWidget(card, index // 2, index % 2)
++            decimals = 0 if column.get("data_type") == "integer" else 2
++            self.analysis_indicator_cards.append((value, name, decimals, count))
++        if not columns:
++            empty = QLabel("Nenhum campo num\u00e9rico cadastrado nesta tabela.")
++            empty.setObjectName("mutedSmall")
++            empty.setWordWrap(True)
++            grid.addWidget(empty, 0, 0)
++        grid.setColumnStretch(0, 1)
++        grid.setColumnStretch(1, 1)
++        self._update_analysis_indicators(getattr(self, "analysis_filtered_records", []))
++
+     def _update_analysis_indicators(self, records):
+         if not hasattr(self, "analysis_indicator_cards"):
+             return
+@@ -1716,7 +1807,7 @@ class PonteMainWindow(QMainWindow):
+
+         scope = Panel(
+             "ESCOPO DO RELAT+ôRIO",
+-            "A exporta+º+úo utiliza o mesmo projeto, conjunto e filtros ativos na An+ílise de engenharia."
++            "A exporta+º+úo utiliza a mesma cole+º+úo, tabela e filtros ativos na An+ílise de engenharia."
+         )
+         self.report_scope_label = QLabel("Nenhum conjunto selecionado.")
+         self.report_scope_label.setObjectName("mutedSmall")
+@@ -1766,7 +1857,7 @@ class PonteMainWindow(QMainWindow):
+         layout.addWidget(formats)
+
+         note = QLabel(
+-            "Os gr+íficos s+úo descritivos: pizza, barras, linhas e radar. O PONTE n+úo transforma "
++            "Os gr+íficos s+úo descritivos: pizza, barras, linhas e radar. O CIO n+úo transforma "
+             "automaticamente esses resultados em avalia+º+úo de seguran+ºa, diagn+¦stico estrutural "
+             "ou conclus+úo de engenharia."
+         )
+@@ -1811,7 +1902,7 @@ class PonteMainWindow(QMainWindow):
+             dataset = self.analysis_dataset.currentText() if hasattr(self, "analysis_dataset") else ""
+             count = len(getattr(self, "analysis_filtered_records", []))
+             self.report_scope_label.setText(
+-                f"Projeto: {project or 'ÔÇö'} -À Conjunto: {dataset or 'ÔÇö'} -À "
++                f"Cole+º+úo: {project or 'ÔÇö'} -À Tabela: {dataset or 'ÔÇö'} -À "
+                 f"Registros no recorte: {count}"
+             )
+
+@@ -1854,7 +1945,7 @@ class PonteMainWindow(QMainWindow):
+             self,
+             "Confirmar exporta+º+úo",
+             f"Ser+úo exportados {len(records)} registro(s).\n\n"
+-            f"Projeto: {project_name}\nConjunto: {table_name}\n"
++            f"Cole+º+úo t+®cnica: {project_name}\nTabela: {table_name}\n"
+             f"Formato: {extension.upper()}\n\n"
+             f"Recorte aplicado:\n{filters_note}\n\n"
+             "Deseja continuar?",
+@@ -2101,6 +2192,21 @@ class PonteMainWindow(QMainWindow):
+         layout.addStretch(1)
+         return page
+
++    def _refresh_import_collections(self):
++        combo = getattr(self, "manager_project_combo", None)
++        if combo is None:
++            return
++        previous = combo.currentData()
++        combo.blockSignals(True)
++        combo.clear()
++        for project in self.store.list_projects():
++            combo.addItem(project["name"], project["id"])
++        index = combo.findData(previous)
++        if index >= 0:
++            combo.setCurrentIndex(index)
++        combo.blockSignals(False)
++        self._refresh_table_manager()
++
+     def _toggle_table_manager(self, visible: bool):
+         self.table_manager_panel.setVisible(visible)
+         if visible:
+diff --git a/app/ui/workspace_dialog.py b/app/ui/workspace_dialog.py
+index e43c499..4555fac 100644
+--- a/app/ui/workspace_dialog.py
++++ b/app/ui/workspace_dialog.py
+@@ -1,6 +1,7 @@
+ """Basic desktop workspace for generic projects and editable data tables."""
+
+ import json
++from datetime import datetime
+ from pathlib import Path
+
+ from PySide6.QtCore import Qt
+@@ -11,24 +12,26 @@ from PySide6.QtWidgets import (
+ )
+
+ from app.workspace.exchange import SpreadsheetExchange
++from app.data.backup_manager import DatabaseBackupManager
+
+
+ class WorkspaceDialog(QDialog):
+-    def __init__(self, store, document_index=None, parent=None):
++    def __init__(self, store, document_index=None, parent=None, *, catalog_mode=False):
+         super().__init__(parent)
+         self.store = store
+-        self.document_index = document_index
++        self.catalog_mode = catalog_mode
++        self.document_index = None if catalog_mode else document_index
+         self.exchange = SpreadsheetExchange(store)
+         self.project_id = None
+         self.table_id = None
+         self.columns = []
+         self._loading = False
+-        self.setWindowTitle("PONTE | Espa+ºo de dados")
+-        self.resize(1150, 720)
++        self.setWindowTitle("PONTE | Base t+®cnica" if catalog_mode else "PONTE | Espa+ºo de dados")
++        self.resize(1240, 760)
+
+         root = QVBoxLayout(self)
+         project_row = QHBoxLayout()
+-        project_row.addWidget(QLabel("Projeto"))
++        project_row.addWidget(QLabel("Cole+º+úo t+®cnica" if catalog_mode else "Projeto"))
+         self.projects = QComboBox()
+         self.projects.currentIndexChanged.connect(self._project_changed)
+         project_row.addWidget(self.projects, 1)
+@@ -41,6 +44,13 @@ class WorkspaceDialog(QDialog):
+         delete_project = QPushButton("Excluir projeto")
+         delete_project.clicked.connect(self._delete_project)
+         project_row.addWidget(delete_project)
++        if catalog_mode:
++            self.add_project_button.hide()
++            rename_project.hide()
++            delete_project.hide()
++            self.projects.setToolTip(
++                "Agrupamento interno mantido para abrir tabelas j+í existentes; esta tela n+úo cria nem gerencia projetos."
++            )
+         root.addLayout(project_row)
+
+         table_row = QHBoxLayout()
+@@ -58,13 +68,17 @@ class WorkspaceDialog(QDialog):
+             ("Excluir coluna", self._delete_column),
+             ("Novo registro", self._add_record),
+             ("Excluir registro", self._delete_record),
++            ("Relacionar colunas", self._manage_relations),
+             ("Importar CSV", self._import_csv),
+             ("Importar Excel", self._import_xlsx),
+             ("Exportar CSV", self._export_csv),
+             ("Exportar Excel", self._export_xlsx),
+-            ("Vincular documento", self._link_document),
+-            ("Documentos do projeto", self._show_project_documents),
+         )
++        if not catalog_mode:
++            actions += (
++                ("Vincular documento", self._link_document),
++                ("Documentos do projeto", self._show_project_documents),
++            )
+         for index, (label, callback) in enumerate(actions):
+             button = QPushButton(label)
+             button.clicked.connect(callback)
+@@ -72,6 +86,19 @@ class WorkspaceDialog(QDialog):
+         root.addLayout(table_row)
+         root.addLayout(action_row)
+
++        if catalog_mode:
++            maintenance = QHBoxLayout()
++            for label, callback in (
++                ("Criar backup", self._create_backup),
++                ("Verificar backup", self._verify_backup),
++                ("Restaurar backup", self._restore_backup),
++            ):
++                button = QPushButton(label)
++                button.clicked.connect(callback)
++                maintenance.addWidget(button)
++            maintenance.addStretch(1)
++            root.addLayout(maintenance)
++
+         self.grid = QTableWidget()
+         self.grid.setAlternatingRowColors(True)
+         self.grid.setSortingEnabled(False)
+@@ -92,7 +119,8 @@ class WorkspaceDialog(QDialog):
+                 self.projects.setCurrentIndex(index)
+         self.projects.blockSignals(False)
+         if self.projects.count() == 0:
+-            self.project_id = self.store.create_project("Meu espa+ºo de dados")
++            default_name = "Base t+®cnica" if self.catalog_mode else "Meu espa+ºo de dados"
++            self.project_id = self.store.create_project(default_name)
+             self._refresh_projects(self.project_id)
+         else:
+             self._project_changed(self.projects.currentIndex())
+@@ -529,3 +557,130 @@ class WorkspaceDialog(QDialog):
+                 self.exchange.export_xlsx(self.table_id, path)
+             except Exception as exc:
+                 QMessageBox.warning(self, "Exporta+º+úo Excel", str(exc))
++
++    def _manage_relations(self):
++        if self.project_id is None or self.table_id is None:
++            QMessageBox.information(self, "Relacionamentos", "Selecione uma tabela primeiro.")
++            return
++        tables = self.store.list_tables(self.project_id)
++        source_columns = self.store.list_columns(self.table_id)
++        if not source_columns or not tables:
++            QMessageBox.information(
++                self, "Relacionamentos", "Crie tabelas e colunas antes de relacion+í-las."
++            )
++            return
++
++        source_name = next(
++            (item["name"] for item in tables if item["id"] == self.table_id), "Tabela"
++        )
++        source_labels = [f"{item['name']} -À {item['data_type']}" for item in source_columns]
++        source_label, accepted = QInputDialog.getItem(
++            self, "Relacionar colunas", f"Coluna de '{source_name}':", source_labels, 0, False
++        )
++        if not accepted:
++            return
++        source_column = source_columns[source_labels.index(source_label)]
++
++        table_labels = [f"{item['name']} -À ID {item['id']}" for item in tables]
++        target_table_label, accepted = QInputDialog.getItem(
++            self, "Relacionar colunas", "Tabela de destino:", table_labels, 0, False
++        )
++        if not accepted:
++            return
++        target_table = tables[table_labels.index(target_table_label)]
++        target_columns = self.store.list_columns(target_table["id"])
++        compatible = [
++            item for item in target_columns
++            if item["data_type"] == source_column["data_type"]
++        ]
++        if not compatible:
++            QMessageBox.warning(
++                self, "Relacionamentos", "A tabela selecionada n+úo possui coluna de tipo compat+¡vel."
++            )
++            return
++        target_labels = [f"{item['name']} -À {item['data_type']}" for item in compatible]
++        target_label, accepted = QInputDialog.getItem(
++            self, "Relacionar colunas", f"Coluna de '{target_table['name']}':",
++            target_labels, 0, False,
++        )
++        if not accepted:
++            return
++        target_column = compatible[target_labels.index(target_label)]
++        relation_types = ["many_to_one", "one_to_one", "one_to_many", "many_to_many"]
++        relation_type, accepted = QInputDialog.getItem(
++            self, "Relacionar colunas", "Cardinalidade:", relation_types, 0, False
++        )
++        if not accepted:
++            return
++        try:
++            self.store.create_relation(
++                self.project_id, self.table_id, source_column["id"],
++                target_table["id"], target_column["id"], relation_type,
++            )
++            relations = self.store.list_relations(self.project_id)
++            self.status.setText(
++                f"{len(relations)} relacionamento(s) nesta cole+º+úo t+®cnica."
++            )
++        except Exception as exc:
++            QMessageBox.warning(self, "Relacionamentos", str(exc))
++
++    def _create_backup(self):
++        default_name = f"PONTE-backup-{datetime.now():%Y%m%d-%H%M%S}.sqlite3"
++        path, _ = QFileDialog.getSaveFileName(
++            self, "Criar backup PONTE", default_name, "Banco SQLite (*.sqlite3)"
++        )
++        if not path:
++            return
++        try:
++            result = DatabaseBackupManager(self.store.path).create_backup(path)
++            QMessageBox.information(
++                self, "Backup conclu+¡do",
++                f"Backup +¡ntegro: {result['path']}\nSHA-256: {result['sha256']}",
++            )
++        except Exception as exc:
++            QMessageBox.critical(self, "Falha no backup", str(exc))
++
++    def _verify_backup(self):
++        path, _ = QFileDialog.getOpenFileName(
++            self, "Verificar backup PONTE", "", "Banco SQLite (*.sqlite3)"
++        )
++        if not path:
++            return
++        try:
++            result = DatabaseBackupManager(self.store.path).verify_backup(path)
++            QMessageBox.information(
++                self, "Backup +¡ntegro",
++                f"Integridade: {result['integrity']}\nTabelas: {result['table_count']}\n"
++                f"SHA-256: {result['sha256']}",
++            )
++        except Exception as exc:
++            QMessageBox.critical(self, "Backup inv+ílido", str(exc))
++
++    def _restore_backup(self):
++        path, _ = QFileDialog.getOpenFileName(
++            self, "Selecionar backup PONTE", "", "Banco SQLite (*.sqlite3)"
++        )
++        if not path:
++            return
++        answer = QMessageBox.warning(
++            self, "Confirmar restaura+º+úo",
++            "A restaura+º+úo substituir+í o cat+ílogo local. O PONTE criar+í um backup de seguran+ºa "
++            "do banco atual antes de continuar. Deseja restaurar?",
++            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
++            QMessageBox.StandardButton.No,
++        )
++        if answer != QMessageBox.StandardButton.Yes:
++            return
++        try:
++            result = DatabaseBackupManager(self.store.path).restore(path)
++            self.store = type(self.store)(self.store.path)
++            self.exchange = SpreadsheetExchange(self.store)
++            self._refresh_projects()
++            safety = result.get("safety_backup")
++            safety_path = safety["path"] if safety else "n+úo necess+írio"
++            QMessageBox.information(
++                self, "Restaura+º+úo conclu+¡da",
++                f"Integridade: {result['integrity']}\nBackup de seguran+ºa: {safety_path}",
++            )
++        except Exception as exc:
++            QMessageBox.critical(self, "Falha na restaura+º+úo", str(exc))
+
+=== ESTRUTURA DO ARMAZENAMENTO ===
+17: from app.workspace.formulas import FormulaEngine, FormulaError
+20: class WorkspaceStore:
+23: def __init__(self, path: str | Path = DEFAULT_STORE):
+28: def _connect(self):
+35: def _initialize(self):
+39: CREATE TABLE IF NOT EXISTS ponte_schema_version (
+43: CREATE TABLE IF NOT EXISTS workspace_projects (
+51: CREATE TABLE IF NOT EXISTS workspace_tables (
+53: project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+58: UNIQUE(project_id, name)
+60: CREATE TABLE IF NOT EXISTS workspace_columns (
+67: formula TEXT,
+72: CREATE TABLE IF NOT EXISTS workspace_records (
+81: CREATE TABLE IF NOT EXISTS workspace_record_classifications (
+86: CREATE TABLE IF NOT EXISTS workspace_relations (
+88: project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+97: CREATE TABLE IF NOT EXISTS workspace_document_links (
+98: project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+101: PRIMARY KEY(project_id, document_id)
+119: if "formula" not in column_names:
+120: db.execute("ALTER TABLE workspace_columns ADD COLUMN formula TEXT")
+127: def _name(value: str, label: str) -> str:
+136: def _json(value: Any) -> str:
+143: def _decode(value: str | None, fallback=None):
+147: def _validate_value(name: str, data_type: str, value: Any, required: bool):
+164: def create_project(self, name: str, description: str = "", metadata=None) -> int:
+169: "INSERT INTO workspace_projects(name, description, metadata_json) VALUES (?, ?, ?)",
+174: def list_projects(self):
+177: "SELECT * FROM workspace_projects ORDER BY name COLLATE NOCASE, id"
+185: def update_project(self, project_id: int, *, name=None, description=None, metadata=None):
+196: values.append(int(project_id))
+199: f"UPDATE workspace_projects SET {', '.join(fields)} WHERE id=?", values
+203: def delete_project(self, project_id: int) -> bool:
+205: cursor = db.execute("DELETE FROM workspace_projects WHERE id=?", (int(project_id),))
+208: def create_table(self, project_id: int, name: str, description: str = "") -> int:
+212: "INSERT INTO workspace_tables(project_id, name, description) VALUES (?, ?, ?)",
+213: (int(project_id), name, str(description)),
+217: def list_tables(self, project_id: int):
+220: "SELECT * FROM workspace_tables WHERE project_id=? ORDER BY name COLLATE NOCASE, id",
+221: (int(project_id),),
+225: def update_table(self, table_id: int, *, name=None, description=None) -> bool:
+240: def delete_table(self, table_id: int) -> bool:
+245: def replace_tables(self, replacements) -> None:
+254: "SELECT project_id FROM workspace_tables WHERE id=?",
+258: "SELECT project_id FROM workspace_tables WHERE id=?",
+263: if existing["project_id"] != staged["project_id"]:
+271: def add_column(self, table_id: int, name: str, data_type="text", *,
+272: required=False, default=None, position=None, formula=None) -> int:
+276: if formula is not None:
+279: if not isinstance(formula, str) or not formula.strip():
+284: if formula is not None:
+290: dependencies = FormulaEngine().dependencies(formula)
+295: FormulaEngine().evaluate(formula, {key: 2 for key in dependencies})
+305: (table_id, name, data_type, required, default_json, formula, position)
+308: None if default is None else self._json(default), formula, int(position)),
+312: def list_columns(self, table_id: int):
+321: "default": self._decode(r["default_json"]), "formula": r["formula"],
+325: def rename_column(self, column_id: int, name: str) -> bool:
+334: dependent_formulas = db.execute(
+335: "SELECT name, formula FROM workspace_columns WHERE table_id=? AND formula IS NOT NULL",
+338: for dependent in dependent_formulas:
+339: if old_name in FormulaEngine().dependencies(dependent["formula"]):
+361: def delete_column(self, column_id: int) -> bool:
+370: "SELECT name, formula FROM workspace_columns WHERE table_id=? AND formula IS NOT NULL",
+373: if name in FormulaEngine().dependencies(dependent["formula"]):
+390: def _table_schema(self, db, table_id: int):
+401: def _normalize_values(self, columns, values: dict[str, Any], *, partial=False):
+408: calculated = {name for name, column in schema.items() if column["formula"]}
+414: if column["formula"]:
+426: def insert_record(self, table_id: int, values: dict[str, Any]) -> int:
+436: def update_record(self, record_id: int, values: dict[str, Any]) -> bool:
+463: def set_record_work_type(self, record_id: int, work_type: str | None) -> bool:
+488: def list_record_work_types(self, table_id: int) -> dict[int, str]:
+499: def delete_record(self, record_id: int) -> bool:
+504: def list_records(self, table_id: int, *, filters=None, sort_by=None,
+523: formula_columns = [column for column in columns if column["formula"]]
+524: engine = FormulaEngine()
+527: def resolve(name):
+531: raise FormulaError(f"Dependência circular de fórmula: {name}")
+532: formula_column = next((c for c in formula_columns if c["name"] == name), None)
+533: if formula_column is None:
+538: for dependency in engine.dependencies(formula_column["formula"])
+540: value = engine.evaluate(formula_column["formula"], context)
+541: self._validate_value(name, formula_column["data_type"], value, False)
+545: for column in formula_columns:
+574: def create_relation(self, project_id: int, source_table_id: int,
+590: "SELECT id, project_id FROM workspace_tables WHERE id IN (?, ?)",
+599: if any(row["project_id"] != int(project_id) for row in tables):
+603: (project_id, source_table_id, source_column_id,
+606: (int(project_id), int(source_table_id), int(source_column_id),
+611: def list_relations(self, project_id: int):
+614: "SELECT * FROM workspace_relations WHERE project_id=? ORDER BY id",
+615: (int(project_id),),
+619: def link_document(self, project_id: int, document_id: int) -> bool:
+622: "INSERT OR IGNORE INTO workspace_document_links(project_id, document_id) VALUES (?, ?)",
+623: (int(project_id), int(document_id)),
+627: def list_project_documents(self, project_id: int):
+634: WHERE l.project_id=? ORDER BY d.file_name COLLATE NOCASE""",
+635: (int(project_id),),
+640: def _is_date(value: str) -> bool:
+648: def _is_datetime(value: str) -> bool:
+
+=== ESTRUTURA DA GRADE DE TABELAS ===
+14: from app.workspace.exchange import SpreadsheetExchange
+18: class SpreadsheetGrid(QTableWidget):
+21: def keyPressEvent(self, event):
+57: class TechnicalCatalogPage(QWidget):
+58: """Table-first UI; project rows remain an internal legacy storage detail."""
+60: def __init__(self, store, parent=None):
+63: self.exchange = SpreadsheetExchange(store)
+66: self.project_id = None
+118: def _notify_catalog_changed(self):
+123: def refresh_tables(self, selected_id=None):
+126: for project in self.store.list_projects():
+127: self.tables.extend({**table, "project_id": project["id"]} for table in self.store.list_tables(project["id"]))
+141: self.table_id = self.project_id = None
+147: def select_table(self, index):
+164: self.table_id, self.project_id = table["id"], table["project_id"]
+168: def refresh_grid(self):
+192: def apply_filter(self, *_):
+201: def parse_value(raw, data_type):
+221: def cell_changed(self, row, col):
+245: def add_table(self):
+250: project_id = self.ensure_internal_collection()
+251: table_id = self.store.create_table(project_id, name)
+257: def rename_table(self):
+270: def ensure_internal_collection(self):
+271: projects = self.store.list_projects()
+272: base = next((project for project in projects if project["name"].casefold() == "base t\u00e9cnica".casefold()), None)
+273: return base["id"] if base else self.store.create_project("Base t\u00e9cnica")
+275: def delete_table(self):
+284: def add_column(self):
+300: def add_formula(self):
+318: def delete_column(self):
+335: def add_row(self):
+353: def delete_rows(self):
+364: def import_csv(self):
+374: def import_excel(self):
+390: project_id = self.ensure_internal_collection()
+391: created = self.exchange.import_xls(project_id, path)
+393: project_id = self.ensure_internal_collection()
+394: created = self.exchange.import_xlsb(project_id, path)
+396: project_id = self.ensure_internal_collection()
+397: created = self.exchange.import_xlsx(project_id, path)
+402: def export_csv(self):
+412: def export_excel(self):
+422: def manage_relation(self):
+425: tables = self.store.list_tables(self.project_id)
+452: self.store.create_relation(self.project_id, self.table_id, source_column["id"], target["id"], compatible[target_labels.index(target_column)]["id"], relation_type)
+457: def create_backup(self):
+467: def verify_backup(self):
+476: def restore_backup(self):
+
+=== REFERENCIAS A PROJETOS NA PERSISTENCIA ===
+1: """Transactional SQLite store for projects, generic tables and records.
+43: CREATE TABLE IF NOT EXISTS workspace_projects (
+53: project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+58: UNIQUE(project_id, name)
+88: project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+98: project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+101: PRIMARY KEY(project_id, document_id)
+164: def create_project(self, name: str, description: str = "", metadata=None) -> int:
+169: "INSERT INTO workspace_projects(name, description, metadata_json) VALUES (?, ?, ?)",
+174: def list_projects(self):
+177: "SELECT * FROM workspace_projects ORDER BY name COLLATE NOCASE, id"
+185: def update_project(self, project_id: int, *, name=None, description=None, metadata=None):
+196: values.append(int(project_id))
+199: f"UPDATE workspace_projects SET {', '.join(fields)} WHERE id=?", values
+203: def delete_project(self, project_id: int) -> bool:
+205: cursor = db.execute("DELETE FROM workspace_projects WHERE id=?", (int(project_id),))
+208: def create_table(self, project_id: int, name: str, description: str = "") -> int:
+212: "INSERT INTO workspace_tables(project_id, name, description) VALUES (?, ?, ?)",
+213: (int(project_id), name, str(description)),
+217: def list_tables(self, project_id: int):
+220: "SELECT * FROM workspace_tables WHERE project_id=? ORDER BY name COLLATE NOCASE, id",
+221: (int(project_id),),
+254: "SELECT project_id FROM workspace_tables WHERE id=?",
+258: "SELECT project_id FROM workspace_tables WHERE id=?",
+263: if existing["project_id"] != staged["project_id"]:
+574: def create_relation(self, project_id: int, source_table_id: int,
+590: "SELECT id, project_id FROM workspace_tables WHERE id IN (?, ?)",
+599: if any(row["project_id"] != int(project_id) for row in tables):
+603: (project_id, source_table_id, source_column_id,
+606: (int(project_id), int(source_table_id), int(source_column_id),
+611: def list_relations(self, project_id: int):
+614: "SELECT * FROM workspace_relations WHERE project_id=? ORDER BY id",
+615: (int(project_id),),
+619: def link_document(self, project_id: int, document_id: int) -> bool:
+622: "INSERT OR IGNORE INTO workspace_document_links(project_id, document_id) VALUES (?, ?)",
+623: (int(project_id), int(document_id)),
+627: def list_project_documents(self, project_id: int):
+634: WHERE l.project_id=? ORDER BY d.file_name COLLATE NOCASE""",
+635: (int(project_id),),

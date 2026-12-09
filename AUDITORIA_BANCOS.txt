@@ -1,0 +1,270 @@
+=== CONFIGURACAO DO ARMAZENAMENTO ===
+import json
+import sqlite3
+from pathlib import Path
+
+from app.core.models import BridgeRecord
+from app.data.sql_loader import APP_DIR
+
+
+DEFAULT_STORE = APP_DIR / "data" / "registros.sqlite3"
+
+
+class DatasetStore:
+    """Persistent local dataset, independent from the original SQL source."""
+
+    def __init__(self, path=DEFAULT_STORE):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(self.path) as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS records (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    payload TEXT NOT NULL
+                )
+                """
+            )
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(records)")}
+            if "source_file" not in columns:
+                connection.execute("ALTER TABLE records ADD COLUMN source_file TEXT")
+            if "source_sheet" not in columns:
+                connection.execute("ALTER TABLE records ADD COLUMN source_sheet TEXT")
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS imported_excel_files (
+                    sha256 TEXT PRIMARY KEY,
+                    file_name TEXT NOT NULL,
+                    imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    record_count INTEGER NOT NULL
+                )
+                """
+            )
+
+    def count(self):
+        with sqlite3.connect(self.path) as connection:
+            return connection.execute("SELECT COUNT(*) FROM records").fetchone()[0]
+
+    def load(self):
+        with sqlite3.connect(self.path) as connection:
+            rows = connection.execute(
+                "SELECT id, payload, source_file, source_sheet FROM records ORDER BY id"
+            ).fetchall()
+        return [
+            BridgeRecord(json.loads(payload), row_id, source_file, source_sheet)
+            for row_id, payload, source_file, source_sheet in rows
+        ]
+
+    def initialize_if_empty(self, records):
+        if self.count():
+            return self.load()
+        self.append(records)
+        return self.load()
+
+    def append(self, records):
+        prepared = [
+            (json.dumps(record.values, ensure_ascii=False, default=str),)
+            for record in records
+        ]
+        if not prepared:
+            return 0
+        with sqlite3.connect(self.path) as connection:
+            connection.executemany(
+                "INSERT INTO records(payload) VALUES (?)", prepared
+            )
+        return len(prepared)
+
+    def has_imported_file(self, sha256):
+        """Return whether this exact Excel file was already imported."""
+        with sqlite3.connect(self.path) as connection:
+            row = connection.execute(
+                "SELECT 1 FROM imported_excel_files WHERE sha256 = ?",
+                (sha256,),
+            ).fetchone()
+        return row is not None
+
+    def append_imported_file(self, sha256, file_name, sheet_name, records):
+        """Atomically append records and register the source file fingerprint."""
+        prepared = [
+            (json.dumps(record.values, ensure_ascii=False, default=str),)
+            for record in records
+        ]
+        if not prepared:
+            raise ValueError("A planilha não contém registros para importar.")
+
+        try:
+            with sqlite3.connect(self.path) as connection:
+                connection.execute(
+                    """
+                    INSERT INTO imported_excel_files
+                        (sha256, file_name, record_count)
+                    VALUES (?, ?, ?)
+                    """,
+                    (sha256, file_name, len(prepared)),
+                )
+                connection.executemany(
+                    """INSERT INTO records(payload, source_file, source_sheet)
+                       VALUES (?, ?, ?)""",
+                    [(payload, file_name, sheet_name) for (payload,) in prepared],
+                )
+        except sqlite3.IntegrityError as exc:
+            if self.has_imported_file(sha256):
+                raise ValueError(
+                    f"O arquivo '{file_name}' já foi importado anteriormente. "
+                    "A inclusão foi bloqueada para evitar duplicidade."
+                ) from exc
+            raise
+        return len(prepared)
+
+    def delete(self, record_ids):
+        ids = list(dict.fromkeys(int(value) for value in record_ids))
+        if not ids:
+            return 0
+        placeholders = ",".join("?" for _ in ids)
+        with sqlite3.connect(self.path) as connection:
+            cursor = connection.execute(
+                f"DELETE FROM records WHERE id IN ({placeholders})", ids
+            )
+            return cursor.rowcount
+
+    def backup(self):
+        if not self.path.exists():
+            return None
+        destination = self.path.with_name(
+            f"{self.path.stem}.backup{self.path.suffix}"
+        )
+        with sqlite3.connect(self.path) as source, sqlite3.connect(destination) as target:
+            source.backup(target)
+        return destination
+
+=== CONFIGURACAO DO CARREGADOR SQL ===
+from pathlib import Path
+import sqlite3
+import sys
+
+from app.core.models import BridgeRecord
+
+
+def application_directory():
+    """Return the project directory or the folder containing the frozen executable."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parents[2]
+
+
+APP_DIR = application_directory()
+DEFAULT_SQL = APP_DIR / "database" / "ponte.sql"
+DEFAULT_DB = APP_DIR / "data" / "ponte.db"
+
+COLUMN_ALIASES = {
+    "vão_m": "vao_m",
+    "vão_min_m": "vao_min_m",
+    "vão_max_m": "vao_max_m",
+}
+
+
+def _find_source_table(connection):
+    tables = {
+        row[0].casefold(): row[0]
+        for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        )
+    }
+    for candidate in ("obras", "analise_oaes"):
+        if candidate in tables:
+            return tables[candidate]
+    raise ValueError(
+        "O script SQL precisa criar uma tabela chamada 'obras' ou 'analise_oaes'."
+    )
+
+
+def _quote_identifier(identifier):
+    return '"' + identifier.replace('"', '""') + '"'
+
+
+def load_sql_database(sql_path=DEFAULT_SQL, db_path=DEFAULT_DB):
+    """Execute a local SQL script and rebuild SQLite after validating its source table."""
+    sql_path = Path(sql_path)
+    db_path = Path(db_path)
+    if not sql_path.is_file():
+        raise FileNotFoundError(
+            f"Arquivo SQL não encontrado: {sql_path}\n"
+            "Coloque database/ponte.sql ao lado do aplicativo. "
+            "Use database/ponte.sql.example como modelo."
+        )
+    script = sql_path.read_text(encoding="utf-8-sig")
+    if not script.strip():
+        raise ValueError("O arquivo SQL está vazio.")
+
+    memory = sqlite3.connect(":memory:")
+    try:
+        memory.executescript(script)
+        table = _find_source_table(memory)
+        quoted_table = _quote_identifier(table)
+        columns = [
+            row[1] for row in memory.execute(
+                f"PRAGMA table_info({quoted_table})"
+            )
+        ]
+        folded = {name.casefold() for name in columns}
+        required_groups = {
+            "obra": {"obra"},
+            "largura": {"largura_m"},
+            "comprimento": {"compr_obra_m"},
+            "vão": {"vao_m", "vão_m", "vao_min_m", "vão_min_m"},
+        }
+        missing = [
+            label for label, alternatives in required_groups.items()
+            if not (folded & {name.casefold() for name in alternatives})
+        ]
+        missing = [label for label in missing if label != "vão"]
+        if missing:
+            raise ValueError(
+                f"Colunas obrigatórias ausentes na tabela {table}: "
+                + ", ".join(missing)
+            )
+
+        cursor = memory.execute(f"SELECT * FROM {quoted_table}")
+        names = [item[0] for item in cursor.description]
+        records = []
+        for index, row in enumerate(cursor.fetchall(), start=1):
+            values = dict(zip(names, row))
+            for source, canonical in COLUMN_ALIASES.items():
+                if canonical not in values and source in values:
+                    values[canonical] = values[source]
+            records.append(BridgeRecord(values, index))
+
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        target = sqlite3.connect(db_path)
+        try:
+            memory.backup(target)
+            target.commit()
+        finally:
+            target.close()
+        return records
+    except sqlite3.Error as exc:
+        raise ValueError(f"Erro ao executar o arquivo SQL: {exc}") from exc
+    finally:
+        memory.close()
+
+=== DEFINICAO DE APP_DIR E DEFAULT_STORE ===
+C:\0000\luca toniolo\auditoria\ponte\app\data\dataset_store.py:6: from app.data.sql_loader import APP_DIR
+C:\0000\luca toniolo\auditoria\ponte\app\data\dataset_store.py:9: DEFAULT_STORE = APP_DIR / "data" / "registros.sqlite3"
+C:\0000\luca toniolo\auditoria\ponte\app\data\dataset_store.py:15: def __init__(self, path=DEFAULT_STORE):
+C:\0000\luca toniolo\auditoria\ponte\app\data\sql_loader.py:15: APP_DIR = application_directory()
+C:\0000\luca toniolo\auditoria\ponte\app\data\sql_loader.py:16: DEFAULT_SQL = APP_DIR / "database" / "ponte.sql"
+C:\0000\luca toniolo\auditoria\ponte\app\data\sql_loader.py:17: DEFAULT_DB = APP_DIR / "data" / "ponte.db"
+C:\0000\luca toniolo\auditoria\ponte\app\data\sql_loader.py:45: def load_sql_database(sql_path=DEFAULT_SQL, db_path=DEFAULT_DB):
+C:\0000\luca toniolo\auditoria\ponte\app\documents\index.py:7: from app.data.dataset_store import DEFAULT_STORE
+C:\0000\luca toniolo\auditoria\ponte\app\documents\index.py:13: def __init__(self, path=DEFAULT_STORE):
+C:\0000\luca toniolo\auditoria\ponte\app\documents\review.py:13: from app.data.dataset_store import DEFAULT_STORE
+C:\0000\luca toniolo\auditoria\ponte\app\documents\review.py:23: def __init__(self, path: str | Path = DEFAULT_STORE):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:34: from app.data.dataset_store import DEFAULT_STORE, DatasetStore
+C:\0000\luca toniolo\auditoria\ponte\app\workspace\governance.py:16: from app.data.dataset_store import DEFAULT_STORE
+C:\0000\luca toniolo\auditoria\ponte\app\workspace\governance.py:37: def __init__(self, path: str | Path = DEFAULT_STORE):
+C:\0000\luca toniolo\auditoria\ponte\app\workspace\store.py:15: from app.data.dataset_store import DEFAULT_STORE
+C:\0000\luca toniolo\auditoria\ponte\app\workspace\store.py:23: def __init__(self, path: str | Path = DEFAULT_STORE):
+
+=== BANCOS ENCONTRADOS NO REPOSITORIO ===
+C:\0000\luca toniolo\auditoria\ponte\dist\data\registros.sqlite3 | 73728 bytes | 12/01/2026 13:06:13
+C:\0000\luca toniolo\auditoria\ponte\dist\PONTE\data\registros.sqlite3 | 90112 bytes | 11/30/2026 13:42:14

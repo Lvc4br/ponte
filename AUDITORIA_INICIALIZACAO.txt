@@ -1,0 +1,421 @@
+=== INICIALIZACAO DA JANELA PRINCIPAL ===
+                    event.acceptProposedAction()
+                    return
+        event.ignore()
+
+
+class PonteMainWindow(QMainWindow):
+    def __init__(self, store=None):
+        super().__init__()
+        self.setWindowTitle("Cadastro Índice Obras (CIO)")
+        self.resize(1440, 900)
+        self.setMinimumSize(1120, 720)
+
+        self.store = store or WorkspaceStore()
+        self.pages: dict[str, QWidget] = {}
+        self.nav_buttons: dict[str, QPushButton] = {}
+
+        root = QWidget()
+        root.setObjectName("root")
+        root_layout = QHBoxLayout(root)
+        root_layout.setContentsMargins(0, 0, 0, 0)
+        root_layout.setSpacing(0)
+
+        sidebar = QFrame()
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(218)
+        side = QVBoxLayout(sidebar)
+        side.setContentsMargins(13, 22, 13, 16)
+        side.setSpacing(7)
+
+        brand = QLabel("CIO")
+        brand.setObjectName("brand")
+        side.addWidget(brand)
+        tagline = QLabel("CADASTRO ÍNDICE OBRAS")
+        tagline.setObjectName("tagline")
+        side.addWidget(tagline)
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        line.setObjectName("sideLine")
+        side.addWidget(line)
+        side.addSpacing(8)
+
+        self.stack = QStackedWidget()
+        for title, symbol in NAV_ITEMS:
+            button = QPushButton(f"{symbol}   {title}")
+            button.setObjectName("navButton")
+            button.setCheckable(True)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.clicked.connect(lambda checked=False, name=title: self.navigate(name))
+            side.addWidget(button)
+            self.nav_buttons[title] = button
+
+        side.addStretch(1)
+        side_status = QLabel("WORKSPACE LOCAL\nDados armazenados neste dispositivo")
+        side_status.setObjectName("workspaceNote")
+        side_status.setWordWrap(True)
+        side.addWidget(side_status)
+        version_label = QLabel(f"CIO | Versão {APP_VERSION}")
+        version_label.setObjectName("workspaceNote")
+        side.addWidget(version_label)
+
+        content = QWidget()
+        content.setObjectName("content")
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(28, 18, 28, 22)
+        content_layout.setSpacing(18)
+
+        top = QHBoxLayout()
+        self.breadcrumb = QLabel("CIO  /  Base técnica")
+        self.breadcrumb.setObjectName("breadcrumb")
+        top.addWidget(self.breadcrumb)
+        top.addStretch()
+        org = QLabel("EGT Engenharia   •   ▾")
+        org.setObjectName("orgLabel")
+        top.addWidget(org)
+        content_layout.addLayout(top)
+
+        self.page_title = QLabel("Cat\u00e1logo t\u00e9cnico e econ\u00f4mico")
+        self.page_title.setObjectName("pageTitle")
+        content_layout.addWidget(self.page_title)
+        content_layout.addWidget(self.stack, 1)
+
+        root_layout.addWidget(sidebar)
+        root_layout.addWidget(content, 1)
+        self.setCentralWidget(root)
+        self.setStyleSheet(self._stylesheet())
+
+        self._build_pages()
+        self.navigate("Base técnica")
+
+    def _stylesheet(self) -> str:
+        return """
+        QWidget#root { background:#f3f6f9; color:#243447; font-family:'Segoe UI'; font-size:10pt; }
+        QFrame#sidebar { background:#14283f; }
+        QLabel#brand { color:#ffffff; font-size:25px; font-weight:800; letter-spacing:1px; }
+        QLabel#tagline { color:#9fb1c4; font-size:8pt; }
+        QFrame#sideLine { color:#33485e; background:#33485e; max-height:1px; }
+        QPushButton#navButton { text-align:left; color:#c6d2df; background:transparent;
+            border:0; border-radius:6px; padding:11px 10px; font-size:9pt; }
+        QPushButton#navButton:hover { background:#203a56; color:#ffffff; }
+        QPushButton#navButton:checked { background:#25435f; color:#ffffff; font-weight:700; }
+
+=== REINICIALIZACAO DO STORE ===
+        except Exception as exc:
+            QMessageBox.critical(self, "Backup inválido", str(exc))
+
+    def restore_backup(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Selecionar backup CIO", "", "Banco SQLite (*.sqlite3)"
+        )
+        if not path:
+            return
+        answer = QMessageBox.warning(
+            self, "Confirmar restauração",
+            "O catálogo local será substituído. O CIO criará um backup de segurança "
+            "antes de continuar. Deseja restaurar?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            result = DatabaseBackupManager(self.store.path).restore(path)
+            self.store = WorkspaceStore(self.store.path)
+            self.refresh_pages()
+            safety = result.get("safety_backup")
+            QMessageBox.information(
+                self, "Restauração concluída",
+                f"Integridade: {result['integrity']}\nBackup de segurança: {safety['path'] if safety else 'não necessário'}",
+            )
+        except Exception as exc:
+            QMessageBox.critical(self, "Falha na restauração", str(exc))
+
+    def _add_page(self, name: str, page: QWidget):
+        self.pages[name] = page
+        self.stack.addWidget(page)
+
+    def navigate(self, name: str):
+        page = self.pages.get(name)
+        if page is None:
+            return
+        self.stack.setCurrentWidget(page)
+        if name.startswith("An"):
+            self._refresh_analysis_tables()
+        elif name == "Importar dados":
+            self._refresh_import_collections()
+        elif name.startswith("Rel"):
+            self._refresh_analysis_tables()
+        self.page_title.setText({
+            "Base técnica": "Materiais, custos e dados técnicos",
+            "Visão geral": "Painel operacional",
+            "Projetos e obras": "Projetos e obras",
+            "Pontes e OAEs": "Cadastro técnico de pontes e OAEs",
+            "Importar dados": "Entrada e validação de planilhas",
+            "Análise de engenharia": "Filtros e indicadores",
+            "Documentos": "Biblioteca documental",
+            "Relatórios": "Relatórios e exportações",
+        }.get(name, name))
+
+=== INICIALIZACAO DO WORKSPACE STORE ===
+"""Transactional SQLite store for projects, generic tables and records.
+
+This store shares the existing local SQLite file but never rewrites legacy
+bridge records. Schema changes are additive and guarded by schema version.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any
+
+from app.data.dataset_store import DEFAULT_STORE
+from app.workspace.models import SUPPORTED_COLUMN_TYPES
+from app.workspace.formulas import FormulaEngine, FormulaError
+
+
+class WorkspaceStore:
+    SCHEMA_VERSION = 3
+
+    def __init__(self, path: str | Path = DEFAULT_STORE):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._initialize()
+
+    def _connect(self):
+        connection = sqlite3.connect(self.path, timeout=30)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA busy_timeout = 30000")
+        return connection
+
+    def _initialize(self):
+        with self._connect() as db:
+            db.execute("PRAGMA journal_mode = WAL")
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS ponte_schema_version (
+                    component TEXT PRIMARY KEY,
+                    version INTEGER NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS workspace_projects (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    description TEXT NOT NULL DEFAULT '',
+                    metadata_json TEXT NOT NULL DEFAULT '{}',
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS workspace_tables (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+                    name TEXT NOT NULL,
+                    description TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(project_id, name)
+                );
+                CREATE TABLE IF NOT EXISTS workspace_columns (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                    name TEXT NOT NULL,
+                    data_type TEXT NOT NULL,
+                    required INTEGER NOT NULL DEFAULT 0,
+                    default_json TEXT,
+                    formula TEXT,
+                    position INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(table_id, name)
+                );
+                CREATE TABLE IF NOT EXISTS workspace_records (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                    values_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE INDEX IF NOT EXISTS idx_workspace_records_table
+                    ON workspace_records(table_id, id);
+                CREATE TABLE IF NOT EXISTS workspace_record_classifications (
+                    record_id INTEGER PRIMARY KEY REFERENCES workspace_records(id) ON DELETE CASCADE,
+                    work_type TEXT NOT NULL,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS workspace_relations (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+                    source_table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                    source_column_id INTEGER NOT NULL REFERENCES workspace_columns(id) ON DELETE CASCADE,
+                    target_table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                    target_column_id INTEGER NOT NULL REFERENCES workspace_columns(id) ON DELETE CASCADE,
+                    relation_type TEXT NOT NULL DEFAULT 'many_to_one',
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(source_column_id, target_column_id)
+                );
+                CREATE TABLE IF NOT EXISTS workspace_document_links (
+                    project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+                    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+                    linked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY(project_id, document_id)
+                );
+            """)
+            row = db.execute(
+                "SELECT version FROM ponte_schema_version WHERE component='workspace'"
+            ).fetchone()
+            if row is None:
+                db.execute(
+                    "INSERT INTO ponte_schema_version(component, version) VALUES ('workspace', ?)",
+                    (self.SCHEMA_VERSION,),
+                )
+            elif row["version"] > self.SCHEMA_VERSION:
+                raise RuntimeError("O banco foi criado por uma versão mais recente do PONTE.")
+            elif row["version"] < self.SCHEMA_VERSION:
+                if row["version"] < 2:
+                    column_names = {
+                        item["name"] for item in db.execute("PRAGMA table_info(workspace_columns)")
+                    }
+                    if "formula" not in column_names:
+                        db.execute("ALTER TABLE workspace_columns ADD COLUMN formula TEXT")
+                db.execute(
+                    "UPDATE ponte_schema_version SET version=? WHERE component='workspace'",
+                    (self.SCHEMA_VERSION,),
+                )
+
+    @staticmethod
+    def _name(value: str, label: str) -> str:
+        name = str(value).strip()
+        if not name:
+            raise ValueError(f"{label} não pode ficar vazio.")
+        if len(name) > 120:
+            raise ValueError(f"{label} deve ter no máximo 120 caracteres.")
+        return name
+
+    @staticmethod
+    def _json(value: Any) -> str:
+        try:
+            return json.dumps(value, ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Valor não pode ser serializado em JSON: {exc}") from exc
+
+    @staticmethod
+    def _decode(value: str | None, fallback=None):
+        return fallback if value is None else json.loads(value)
+
+    @staticmethod
+    def _validate_value(name: str, data_type: str, value: Any, required: bool):
+        if value is None:
+            if required:
+                raise ValueError(f"A coluna obrigatória '{name}' não pode ficar vazia.")
+            return
+        valid = {
+            "text": lambda v: isinstance(v, str),
+            "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
+            "decimal": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
+            "boolean": lambda v: isinstance(v, bool),
+            "date": lambda v: isinstance(v, str) and _is_date(v),
+            "datetime": lambda v: isinstance(v, str) and _is_datetime(v),
+            "json": lambda v: True,
+        }[data_type]
+        if not valid(value):
+            raise ValueError(f"Valor inválido para '{name}' ({data_type}): {value!r}")
+
+    def create_project(self, name: str, description: str = "", metadata=None) -> int:
+        name = self._name(name, "Nome do projeto")
+        metadata_json = self._json(metadata or {})
+        with self._connect() as db:
+            cursor = db.execute(
+                "INSERT INTO workspace_projects(name, description, metadata_json) VALUES (?, ?, ?)",
+                (name, str(description), metadata_json),
+            )
+            return cursor.lastrowid
+
+    def list_projects(self):
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT * FROM workspace_projects ORDER BY name COLLATE NOCASE, id"
+            ).fetchall()
+        return [{
+            "id": r["id"], "name": r["name"], "description": r["description"],
+
+=== CRIACAO DA COLECAO INTERNA ===
+
+  app\ui\catalog_grid.py:54:        super().keyPressEvent(event)
+  app\ui\catalog_grid.py:55:
+  app\ui\catalog_grid.py:56:
+> app\ui\catalog_grid.py:57:class TechnicalCatalogPage(QWidget):
+  app\ui\catalog_grid.py:58:    """Table-first UI; project rows remain an internal legacy storage detail."""
+  app\ui\catalog_grid.py:59:
+  app\ui\catalog_grid.py:60:    def __init__(self, store, parent=None):
+  app\ui\catalog_grid.py:61:        super().__init__(parent)
+  app\ui\catalog_grid.py:62:        self.store = store
+  app\ui\catalog_grid.py:123:    def refresh_tables(self, selected_id=None):
+  app\ui\catalog_grid.py:124:        current_id = selected_id if selected_id is not None else self.table_id
+  app\ui\catalog_grid.py:125:        self.tables = []
+> app\ui\catalog_grid.py:126:        for project in self.store.list_projects():
+  app\ui\catalog_grid.py:127:            self.tables.extend({**table, "project_id": project["id"]} for table in self.store.list_tables(project["id"]))
+  app\ui\catalog_grid.py:128:        self.table_list.blockSignals(True)
+  app\ui\catalog_grid.py:129:        self.table_list.clear()
+  app\ui\catalog_grid.py:130:        selected_index = -1
+  app\ui\catalog_grid.py:131:        for index, table in enumerate(self.tables):
+  app\ui\catalog_grid.py:247:        if not accepted:
+  app\ui\catalog_grid.py:248:            return
+  app\ui\catalog_grid.py:249:        try:
+> app\ui\catalog_grid.py:250:            project_id = self.ensure_internal_collection()
+  app\ui\catalog_grid.py:251:            table_id = self.store.create_table(project_id, name)
+  app\ui\catalog_grid.py:252:            self.refresh_tables(table_id)
+  app\ui\catalog_grid.py:253:            self._notify_catalog_changed()
+  app\ui\catalog_grid.py:254:        except Exception as exc:
+  app\ui\catalog_grid.py:255:            QMessageBox.warning(self, "Tabela", str(exc))
+  app\ui\catalog_grid.py:267:            except Exception as exc:
+  app\ui\catalog_grid.py:268:                QMessageBox.warning(self, "Tabela", str(exc))
+  app\ui\catalog_grid.py:269:
+> app\ui\catalog_grid.py:270:    def ensure_internal_collection(self):
+> app\ui\catalog_grid.py:271:        projects = self.store.list_projects()
+  app\ui\catalog_grid.py:272:        base = next((project for project in projects if project["name"].casefold() == "base t\u00e9cnica".casefold()), None)
+> app\ui\catalog_grid.py:273:        return base["id"] if base else self.store.create_project("Base t\u00e9cnica")
+  app\ui\catalog_grid.py:274:
+  app\ui\catalog_grid.py:275:    def delete_table(self):
+  app\ui\catalog_grid.py:276:        if self.table_id is None:
+  app\ui\catalog_grid.py:277:            return
+  app\ui\catalog_grid.py:278:        if QMessageBox.question(self, "Excluir tabela", "A tabela e todos os seus registros ser�o exclu�dos. Continuar?") !=
+QMessageBox.StandardButton.Yes:
+  app\ui\catalog_grid.py:366:        if not path:
+  app\ui\catalog_grid.py:367:            return
+  app\ui\catalog_grid.py:368:        try:
+> app\ui\catalog_grid.py:369:            table_id = self.exchange.import_csv(self.ensure_internal_collection(), path)
+  app\ui\catalog_grid.py:370:            self.refresh_tables(table_id)
+  app\ui\catalog_grid.py:371:        except Exception as exc:
+  app\ui\catalog_grid.py:372:            QMessageBox.warning(self, "Importa��o CSV", str(exc))
+  app\ui\catalog_grid.py:373:
+  app\ui\catalog_grid.py:374:    def import_excel(self):
+  app\ui\catalog_grid.py:387:            if QMessageBox.question(self, "Pr�via do Excel", f"{preview['file_name']}\nAbas: {len(preview['sheets'])}\nImportar como
+tabelas?") != QMessageBox.StandardButton.Yes:
+  app\ui\catalog_grid.py:388:                return
+  app\ui\catalog_grid.py:389:            if ext == ".xls":
+> app\ui\catalog_grid.py:390:                project_id = self.ensure_internal_collection()
+  app\ui\catalog_grid.py:391:                created = self.exchange.import_xls(project_id, path)
+  app\ui\catalog_grid.py:392:            elif ext == ".xlsb":
+> app\ui\catalog_grid.py:393:                project_id = self.ensure_internal_collection()
+  app\ui\catalog_grid.py:394:                created = self.exchange.import_xlsb(project_id, path)
+  app\ui\catalog_grid.py:395:            else:
+> app\ui\catalog_grid.py:396:                project_id = self.ensure_internal_collection()
+  app\ui\catalog_grid.py:397:                created = self.exchange.import_xlsx(project_id, path)
+  app\ui\catalog_grid.py:398:            self.refresh_tables(created[0] if created else None)
+  app\ui\catalog_grid.py:399:        except Exception as exc:
+  app\ui\catalog_grid.py:400:            QMessageBox.warning(self, "Importa��o Excel", str(exc))
+  app\ui\catalog_grid.py:401:
+
+
+
+
+=== CAMINHOS RESOLVIDOS NO AMBIENTE ATUAL ===
+APP_DIR: C:\0000\luca toniolo\auditoria\ponte
+DEFAULT_STORE: C:\0000\luca toniolo\auditoria\ponte\data\registros.sqlite3
+DEFAULT_DB: C:\0000\luca toniolo\auditoria\ponte\data\ponte.db
+C:\0000\luca toniolo\auditoria\ponte\data\registros.sqlite3 | existe=False
+C:\0000\luca toniolo\auditoria\ponte\data\ponte.db | existe=False
+data\registros.sqlite3 | existe=False
+dist\data\registros.sqlite3 | existe=True
+dist\PONTE\data\registros.sqlite3 | existe=True

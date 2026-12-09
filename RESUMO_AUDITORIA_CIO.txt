@@ -1,0 +1,429 @@
+
+=== NAVEGACAO E PAGINAS ===
+41: NAV_ITEMS = [
+153: for title, symbol in NAV_ITEMS:
+235: self._add_page("Base técnica", self._catalog_page())
+236: self._add_page("Importar dados", self._import_page())
+237: self._add_page("Análise de engenharia", self._analysis_page())
+238: self._add_page("Relatórios", self._reports_page())
+241: return TechnicalCatalogPage(self.store, self)
+301: def _add_page(self, name: str, page: QWidget):
+
+=== FUNCOES DO CATALOGO ===
+def keyPressEvent(self, event):
+def __init__(self, store, parent=None):
+def _notify_catalog_changed(self):
+def refresh_tables(self, selected_id=None):
+def select_table(self, index):
+def refresh_grid(self):
+def apply_filter(self, *_):
+def parse_value(raw, data_type):
+def cell_changed(self, row, col):
+def add_table(self):
+def rename_table(self):
+def ensure_internal_collection(self):
+def delete_table(self):
+def add_column(self):
+def add_formula(self):
+def delete_column(self):
+def add_row(self):
+def delete_rows(self):
+def import_csv(self):
+def import_excel(self):
+def export_csv(self):
+def export_excel(self):
+def manage_relation(self):
+def create_backup(self):
+def verify_backup(self):
+def restore_backup(self):
+
+=== FUNCOES DO ARMAZENAMENTO ===
+def __init__(self, path: str | Path = DEFAULT_STORE):
+def _connect(self):
+def _initialize(self):
+def _name(value: str, label: str) -> str:
+def _json(value: Any) -> str:
+def _decode(value: str | None, fallback=None):
+def _validate_value(name: str, data_type: str, value: Any, required: bool):
+def create_project(self, name: str, description: str = "", metadata=None) -> int:
+def list_projects(self):
+def update_project(self, project_id: int, *, name=None, description=None, metadata=None):
+def delete_project(self, project_id: int) -> bool:
+def create_table(self, project_id: int, name: str, description: str = "") -> int:
+def list_tables(self, project_id: int):
+def update_table(self, table_id: int, *, name=None, description=None) -> bool:
+def delete_table(self, table_id: int) -> bool:
+def replace_tables(self, replacements) -> None:
+def add_column(self, table_id: int, name: str, data_type="text", *,
+def list_columns(self, table_id: int):
+def rename_column(self, column_id: int, name: str) -> bool:
+def delete_column(self, column_id: int) -> bool:
+def _table_schema(self, db, table_id: int):
+def _normalize_values(self, columns, values: dict[str, Any], *, partial=False):
+def insert_record(self, table_id: int, values: dict[str, Any]) -> int:
+def update_record(self, record_id: int, values: dict[str, Any]) -> bool:
+def set_record_work_type(self, record_id: int, work_type: str | None) -> bool:
+def list_record_work_types(self, table_id: int) -> dict[int, str]:
+def delete_record(self, record_id: int) -> bool:
+def list_records(self, table_id: int, *, filters=None, sort_by=None,
+def create_relation(self, project_id: int, source_table_id: int,
+def list_relations(self, project_id: int):
+def link_document(self, project_id: int, document_id: int) -> bool:
+def list_project_documents(self, project_id: int):
+
+=== FUNCOES DE IMPORTACAO E EXPORTACAO ===
+def __init__(self, store: WorkspaceStore):
+def _infer_type(values):
+def _detect_header_row(rows, scan_limit=25):
+def _unique_headers(headers):
+def _assert_table_name_available(self, project_id, name):
+def _create_from_rows(self, project_id, name, headers, rows, description=""):
+def preview_csv(self, path: str | Path, *, limit=10, encoding="utf-8-sig", delimiter=None):
+def preview_xlsx(self, path: str | Path, *, limit=10):
+def import_csv(self, project_id: int, path: str | Path, *, table_name=None,
+def import_xlsx(self, project_id: int, path: str | Path, *, sheet_name=None, table_names=None):
+def import_xls(self, project_id: int, path: str | Path, *, sheet_name=None, table_names=None):
+def import_xlsb(self, project_id: int, path: str | Path, *, sheet_name=None, table_names=None):
+def preview_xlsb(self, path: str | Path, *, limit=5):
+def preview_xls(self, path: str | Path, *, limit=5):
+def export_csv(self, table_id: int, path: str | Path):
+def export_xlsx(self, table_id: int, path: str | Path, *, sheet_name="Dados"):
+
+=== RECURSOS DE DOCUMENTOS NA INTERFACE ===
+C:\0000\luca toniolo\auditoria\ponte\app\ui\catalog_grid.py:382: preview = self.exchange.preview_xls(path, limit=3)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\catalog_grid.py:384: preview = self.exchange.preview_xlsb(path, limit=3)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\catalog_grid.py:386: preview = self.exchange.preview_xlsx(path, limit=3)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\catalog_grid.py:387: if QMessageBox.question(self, "Prévia do Excel", f"{preview['file_name']}\nAbas: {len(preview['sheets'])}\nImportar como tabelas?") != QMessageBox.StandardButton.Yes:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:10: class DocumentLibraryDialog(QDialog):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:11: def __init__(self, document_index, parent=None):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:13: self.document_index = document_index
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:14: self.setWindowTitle("PONTE | Biblioteca documental")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:17: documents = document_index.list_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:18: layout.addWidget(QLabel(f"Documentos registrados localmente: {len(documents)}"))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:22: self.tree.setHeaderLabels(["Documento e conteúdo"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:23: self.preview = QTextEdit()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:24: self.preview.setReadOnly(True)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:26: splitter.addWidget(self.preview)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:30: for document in documents:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:32: f"{document['file_name']} — {document['status']} — "
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:33: f"{document['section_count']} seção(ões)"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:35: root.setData(0, Qt.ItemDataRole.UserRole, document["id"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:37: stored = document_index.get_document(document["id"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:50: self.preview.clear()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:54: value = self.document_index.get_document(value)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_library_dialog.py:55: self.preview.setPlainText(
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_scan_dialog.py:10: class DocumentScanDialog(QDialog):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_scan_dialog.py:13: self.setWindowTitle("PONTE | Resultado da análise documental")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_scan_dialog.py:23: self.preview = QTextEdit()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_scan_dialog.py:24: self.preview.setReadOnly(True)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_scan_dialog.py:25: self.preview.setPlaceholderText("Selecione um arquivo ou seção para visualizar o conteúdo.")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_scan_dialog.py:27: splitter.addWidget(self.preview)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_scan_dialog.py:60: self.preview.clear()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\document_scan_dialog.py:63: self.preview.setPlainText(json.dumps(value, ensure_ascii=False, indent=2, default=str))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:21: from app.documents.scanner import DocumentScanner
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:22: from app.documents.index import DocumentIndex
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:23: from app.ui.document_scan_dialog import DocumentScanDialog
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:24: from app.ui.document_library_dialog import DocumentLibraryDialog
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:111: class DocumentScanWorker(QThread):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:124: results = DocumentScanner().scan_many(
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:135: self.setWindowTitle("Gerenciador de Estruturas | Dados e Documentos")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:139: self.document_index = DocumentIndex()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:165: subtitle = QLabel("GESTÃO DE DADOS, PLANILHAS E DOCUMENTOS")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:180: actions_menu.addAction("Analisar documentos...", self.scan_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:181: actions_menu.addAction("Analisar pasta inteira...", self.scan_document_folder)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:182: actions_menu.addAction("Biblioteca documental", self.open_document_library)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:222: self.nav_documents = QPushButton("?   Biblioteca documental")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:223: self.nav_documents.setObjectName("nav")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:224: self.nav_documents.clicked.connect(self.open_document_library)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:226: side.addWidget(self.nav_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:296: self.scan_button = QPushButton("?  Analisar documentos")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:297: self.scan_button.clicked.connect(self.scan_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:387: "A interpretação técnica de Paf, Pap e Af depende da documentação da fonte."
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:552: def open_document_library(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:553: dialog = DocumentLibraryDialog(self.document_index, self)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:557: dialog = WorkspaceDialog(self.workspace_store, self.document_index, self)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:622: def scan_documents(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:625: "Selecionar documentos para análise",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:627: "Documentos suportados (*.pdf *.docx *.xlsx *.xlsm *.xls *.pptx *.csv *.txt *.md *.json *.xml *.dxf *.ifc *.png *.jpg *.jpeg *.tif *.tiff *.bmp);;Todos os arquivos (*.*)",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:630: self._start_document_scan(paths)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:632: def scan_document_folder(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:637: self._start_document_scan([folder])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:639: def _start_document_scan(self, paths):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:641: "Preparando a análise documental...",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:644: self.scan_progress.setWindowTitle("Análise documental")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:648: self.scan_worker = DocumentScanWorker(paths, self)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:649: self.scan_worker.progress.connect(self._update_document_progress)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:650: self.scan_worker.completed.connect(self._show_document_scan_results)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:654: def _update_document_progress(self, current, total, file_name):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:659: f"Analisando {file_name or 'documentos'} ({current}/{total})"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:664: def _show_document_scan_results(self, results):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:667: self.last_document_scan_results = results
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:671: self.document_index.index_result(result)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:674: self, "Catálogo documental",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:677: dialog = DocumentScanDialog(results, self)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:718: preview = "\n".join(
+C:\0000\luca toniolo\auditoria\ponte\app\ui\main_window.py:733: f"Prévia das primeiras linhas:\n{preview}{more}\n\n"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:323: "Documentos": "Biblioteca documental",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:795: ("documents", "Documentos"), ("history", "Histórico"),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:957: self.bridge_tab_labels["documents"].setText("Não há vínculo documental por OAE registrado para esta linha.")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1182: """Preview a source file and resolve table-name conflicts before importing."""
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1216: preview = exchange.preview_csv(path, limit=5)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1217: rows = preview.get("rows", [])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1218: preview_text = "\n".join("  |  ".join(map(str, row[:6])) for row in rows[:6])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1221: preview = (
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1222: exchange.preview_xls(path, limit=5)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1224: else exchange.preview_xlsb(path, limit=5)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1226: preview_text = self._format_sheet_preview(preview.get("sheets", []))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1227: source_names = [item["sheet_name"] for item in preview.get("sheets", [])]
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1229: preview = exchange.preview_xlsx(path, limit=5)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1230: preview_text = self._format_sheet_preview(preview.get("sheets", []))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1231: source_names = [item["sheet_name"] for item in preview.get("sheets", [])]
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1294: f"Arquivo: {Path(path).name}\n\nPrévia das primeiras linhas:\n{preview_text[:5000]}\n\n"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1349: def _format_sheet_preview(sheets):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1800: "Gere documentos editáveis e PDF com tabelas e gráficos construídos a partir "
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1841: "GERAR DOCUMENTO",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1932: "docx": "Documento do Word (*.docx)",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1934: "pdf": "Documento PDF (*.pdf)",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1980: def _documents_page(self) -> QWidget:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1981: """Local document catalog with search, status filtering and source inspection."""
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1987: heading = QLabel("Repositório documental do empreendimento")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1997: self.document_rows = self.documents.list_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1998: self.document_metrics = self._metric_row([
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:1999: MetricCard("Documentos indexados", str(len(self.document_rows)), "Catálogo local"),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2000: MetricCard("Extração concluída", str(sum(d.get("status") == "success" for d in self.document_rows)), "Leitura sem avisos"),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2001: MetricCard("Aguardando revisão", str(sum(d.get("status") in ("partial", "error", "unsupported") for d in self.document_rows)), "Exige conferência"),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2002: MetricCard("Versões", "Não apurado", "Versionamento documental ainda não integrado"),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2004: layout.addWidget(self.document_metrics)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2006: panel = Panel("Biblioteca de documentos", "Metadados disponíveis • versões e vínculo com OAEs ainda não integrados")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2008: self.document_search = QLineEdit()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2009: self.document_search.setPlaceholderText("Buscar nome, extensão ou caminho…")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2010: self.document_search.textChanged.connect(self._filter_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2011: toolbar.addWidget(self.document_search, 2)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2012: self.document_status_filter = QComboBox()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2013: self.document_status_filter.addItem("Todas as situações", "")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2014: self.document_type_filter = QComboBox()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2015: self.document_type_filter.addItem("Todos os formatos", "")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2016: for value in sorted({str(d.get("status") or "") for d in self.document_rows if d.get("status")}):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2017: self.document_status_filter.addItem(value, value)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2018: for value in sorted({str(d.get("extension") or "") for d in self.document_rows if d.get("extension")}):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2019: self.document_type_filter.addItem(value, value)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2020: self.document_status_filter.currentIndexChanged.connect(self._filter_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2021: self.document_type_filter.currentIndexChanged.connect(self._filter_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2022: toolbar.addWidget(self.document_status_filter)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2023: toolbar.addWidget(self.document_type_filter)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2024: add = QPushButton("+ Adicionar documento")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2026: add.clicked.connect(self.add_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2030: self.document_table = QTableWidget(len(self.document_rows), 5)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2031: self.document_table.setHorizontalHeaderLabels([
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2032: "Documento", "Categoria", "Vinculado a", "Tamanho", "Situação"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2034: self.document_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2035: self.document_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2036: self.document_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2037: self.document_table.verticalHeader().setVisible(False)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2038: self.document_table.horizontalHeader().setStretchLastSection(True)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2039: for row, doc in enumerate(self.document_rows):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2049: self.document_table.setItem(
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2052: self.document_table.itemSelectionChanged.connect(self._show_selected_document)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2053: panel.body.addWidget(self.document_table, 1)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2056: detail = Panel("Detalhes e rastreabilidade", "Selecione um documento para consultar a origem e os metadados")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2057: self.document_detail = QLabel(
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2058: "Nenhum documento selecionado. Use “Adicionar documento” para indexar arquivos locais."
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2060: self.document_detail.setObjectName("sectionIntro")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2061: self.document_detail.setWordWrap(True)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2062: detail.body.addWidget(self.document_detail)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2064: self.open_document_button = QPushButton("Abrir arquivo original")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2065: self.open_document_button.setObjectName("secondaryAction")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2066: self.open_document_button.setEnabled(False)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2067: self.open_document_button.clicked.connect(self.open_selected_document)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2068: actions.addWidget(self.open_document_button)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2073: if self.document_rows:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2074: self.document_table.selectRow(0)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2077: def _filter_documents(self, *_):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2078: if not hasattr(self, "document_table"):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2080: needle = self.document_search.text().strip().casefold()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2081: status = self.document_status_filter.currentData()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2082: extension = self.document_type_filter.currentData()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2083: for row, doc in enumerate(self.document_rows):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2089: self.document_table.setRowHidden(
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2093: def add_documents(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2095: self, "Adicionar documentos ao catálogo", "",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2096: "Documentos suportados (*.pdf *.doc *.docx *.ppt *.pptx *.rtf *.odt *.odp "
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2104: scanner = DocumentScanner()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2105: results = scanner.scan_many(paths)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2107: self.documents.index_result(result)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2108: self.refresh_document_page()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2117: QMessageBox.critical(self, "Falha ao indexar documentos", str(exc))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2119: def refresh_document_page(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2121: self.stack.removeWidget(self.pages["Documentos"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2122: self.pages["Documentos"].deleteLater()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2123: new_page = self._documents_page()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2124: self.pages["Documentos"] = new_page
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2128: def _selected_document(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2129: if not hasattr(self, "document_table"):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2131: selected = self.document_table.selectionModel().selectedRows()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2134: return self.document_rows[selected[0].row()]
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2136: def _show_selected_document(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2137: doc = self._selected_document()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2139: self.document_detail.setText("Nenhum documento selecionado.")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2140: self.open_document_button.setEnabled(False)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2142: full = self.documents.get_document(doc["id"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2164: self.document_detail.setText("\n".join(details))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2165: self.open_document_button.setEnabled(Path(full.get("path", "")).is_file())
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2167: def open_selected_document(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2168: doc = self._selected_document()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\ponte_shell.py:2171: full = self.documents.get_document(doc["id"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:3: The workspace keeps data editing, column filters and linked-document review in
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:4: one window. It uses the existing WorkspaceStore and document catalog; it does
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:22: from app.documents.index import DocumentIndex
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:97: self.documents = DocumentIndex()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:113: self._pdf_document = None
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:134: brand_row.addWidget(QLabel("DADOS, PLANILHAS E DOCUMENTOS"))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:175: ("Documentos +", self._link_document),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:261: doc_head.addWidget(QLabel("DOCUMENTOS DO PROJETO"))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:272: open_button.clicked.connect(self._open_document)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:275: scan_button.clicked.connect(self._scan_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:278: refresh_button.clicked.connect(self._refresh_documents)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:282: self.document_tree = QTreeWidget()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:283: self.document_tree.setHeaderLabels(["Documento vinculado"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:284: self.document_tree.currentItemChanged.connect(self._document_selected)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:285: self.document_preview = QTextEdit()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:286: self.document_preview.setReadOnly(True)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:287: self.document_preview.setPlaceholderText("Selecione um documento para consultar o conteúdo extraído.")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:288: self.pdf_preview = QLabel("Pré-visualização de PDF")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:289: self.pdf_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:292: self.pdf_scroll.setWidget(self.pdf_preview)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:293: self.preview_stack = QStackedWidget()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:294: self.preview_stack.addWidget(self.document_preview)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:295: self.preview_stack.addWidget(self.pdf_scroll)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:296: doc_body.addWidget(self.document_tree)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:297: doc_body.addWidget(self.preview_stack)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:335: self._refresh_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:353: self._refresh_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:786: preview = self.exchange.preview_xls(path, limit=3)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:789: preview = self.exchange.preview_xlsb(path, limit=3)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:792: preview = self.exchange.preview_xlsx(path, limit=3)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:920: def _scan_documents(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:922: QMessageBox.information(self, "Analisar documentos", "Selecione um projeto primeiro.")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:925: self, "Selecionar documentos para análise", "",
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:926: "Documentos suportados (*.pdf *.doc *.docx *.ppt *.pptx *.rtf *.odt *.odp "
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:934: from app.ui.main_window import DocumentScanWorker
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:935: self._scan_worker = DocumentScanWorker(paths, self)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:937: "Preparando análise documental…", "Cancelar", 0, 0, self
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:939: self._scan_progress.setWindowTitle("Análise de documentos")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:947: QMessageBox.warning(self, "Análise documental", str(exc))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:964: document_id = self.documents.index_result(result)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:965: if self.store.link_document(self.project_id, document_id):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:969: self._refresh_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:971: f"{len(results)} arquivo(s) analisado(s) · {linked} novo(s) vínculo(s) documental(is)"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:979: QMessageBox.warning(self, "Análise documental", str(exc))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:986: def _refresh_documents(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:987: self.document_tree.clear()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:990: for document in self.store.list_project_documents(self.project_id):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:992: f"{document['file_name']} · {document['status']} · {document['extension']}"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:994: item.setData(0, Qt.ItemDataRole.UserRole, document["id"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:995: self.document_tree.addTopLevelItem(item)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:996: self.document_preview.setPlainText(
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:997: f"{self.document_tree.topLevelItemCount()} documento(s) vinculado(s) a este projeto."
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1000: def _document_selected(self, current, _previous):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1003: document_id = current.data(0, Qt.ItemDataRole.UserRole)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1004: document = self.documents.get_document(document_id)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1005: if not document:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1007: self._close_pdf_preview()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1009: "arquivo": document["file_name"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1010: "caminho": document["path"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1011: "formato": document["extension"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1012: "status": document["status"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1013: "metadados": document["metadata"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1014: "avisos": document["warnings"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1015: "erros": document["errors"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1016: "conteudo_extraido": document["sections"],
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1018: self.document_preview.setPlainText(json.dumps(summary, ensure_ascii=False, indent=2, default=str))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1019: if document["extension"].casefold() == ".pdf" and Path(document["path"]).exists():
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1022: self._pdf_document = pdfium.PdfDocument(document["path"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1025: self.preview_stack.setCurrentWidget(self.pdf_scroll)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1028: self.document_preview.setPlainText(
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1032: self.preview_stack.setCurrentWidget(self.document_preview)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1035: def _close_pdf_preview(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1036: if self._pdf_document is not None:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1038: self._pdf_document.close()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1041: self._pdf_document = None
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1045: if self._pdf_document is None:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1049: page = self._pdf_document[self._pdf_page_index]
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1057: self.pdf_preview.setPixmap(pixmap)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1059: f"{self._pdf_page_index + 1} / {len(self._pdf_document)}"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1062: self.pdf_next.setEnabled(self._pdf_page_index + 1 < len(self._pdf_document))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1064: self.document_preview.setPlainText(f"Erro ao renderizar a página do PDF: {exc}")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1065: self.preview_stack.setCurrentWidget(self.document_preview)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1068: if self._pdf_document is not None and self._pdf_page_index > 0:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1073: if self._pdf_document is not None and self._pdf_page_index + 1 < len(self._pdf_document):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1077: def _link_document(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1080: available = self.documents.list_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1083: self, "Documentos", "Nenhum documento foi analisado ainda. Use o botão Analisar arquivos para iniciar a análise documental."
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1087: label, ok = QInputDialog.getItem(self, "Vincular documento", "Documento:", labels, 0, False)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1089: document = available[labels.index(label)]
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1090: self.store.link_document(self.project_id, document["id"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1091: self._refresh_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1093: def _open_document(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1094: item = self.document_tree.currentItem()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1097: document = self.documents.get_document(item.data(0, Qt.ItemDataRole.UserRole))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1098: if document and Path(document["path"]).exists():
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1099: QDesktopServices.openUrl(QUrl.fromLocalFile(document["path"]))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1100: elif document:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\spreadsheet_window.py:1101: QMessageBox.warning(self, "Arquivo não encontrado", document["path"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:19: def __init__(self, store, document_index=None, parent=None, *, catalog_mode=False):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:23: self.document_index = None if catalog_mode else document_index
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:79: ("Vincular documento", self._link_document),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:80: ("Documentos do projeto", self._show_project_documents),
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:443: preview = self.exchange.preview_csv(path, limit=5)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:444: sample = "\n".join(" | ".join(str(value) for value in row) for row in preview["rows"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:447: f"Arquivo: {preview['file_name']}\nSeparador: {preview['delimiter']!r}\n\n"
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:469: preview = self.exchange.preview_xls(path, limit=4)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:471: preview = self.exchange.preview_xlsb(path, limit=4)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:473: preview = self.exchange.preview_xlsx(path, limit=4)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:475: for sheet in preview["sheets"]:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:483: f"Arquivo: {preview['file_name']}\n\n" +
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:503: def _link_document(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:504: if self.project_id is None or self.document_index is None:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:506: documents = self.document_index.list_documents()
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:507: if not documents:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:509: self, "Documentos", "Analise ao menos um documento antes de vinculá-lo."
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:514: for item in documents
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:517: self, "Vincular documento", "Documento analisado:", labels, 0, False
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:521: document = documents[labels.index(label)]
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:523: self.store.link_document(self.project_id, document["id"])
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:524: self.status.setText(f"Documento vinculado: {document['file_name']}")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:526: QMessageBox.warning(self, "Vincular documento", str(exc))
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:528: def _show_project_documents(self):
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:531: documents = self.store.list_project_documents(self.project_id)
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:532: if not documents:
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:533: QMessageBox.information(self, "Documentos do projeto", "Nenhum documento vinculado.")
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:537: for item in documents
+C:\0000\luca toniolo\auditoria\ponte\app\ui\workspace_dialog.py:539: QMessageBox.information(self, "Documentos do projeto", "\n".join(lines))
+
+=== TESTES RELACIONADOS ===
+C:\0000\luca toniolo\auditoria\ponte\tests\test_analytics.py | 2 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_backup_manager.py | 25 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_bridge_domain.py | 7 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_bridge_types.py | 6 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_catalog_dialog.py | 50 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_cio_grid.py | 57 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_document_index.py | 16 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_document_review.py | 8 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_document_scanner.py | 41 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_engineering_analysis.py | 2 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_engineering_dashboard.py | 1 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_excel_duplicate_guard.py | 16 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_excel_importer.py | 12 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_indicator_catalog.py | 5 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_matching.py | 3 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_ponte_shell.py | 1 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_report_exporter.py | 18 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_spreadsheet_window_logic.py | 1 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_sql_loader.py | 8 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_technical_filters_and_excel_headers.py | 3 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_validation.py | 4 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_workspace.py | 164 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_workspace_batch_edit.py | 25 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_workspace_deletion_and_import_headers.py | 36 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_workspace_governance.py | 13 ocorrencias
+C:\0000\luca toniolo\auditoria\ponte\tests\test_workspace_technical_filters.py | 2 ocorrencias
