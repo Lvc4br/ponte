@@ -67,27 +67,30 @@ jobs:
           Stop-Process -Id $process.Id -Force
           "CIO.exe permaneceu ativo por 12 segundos: inicializacao basica aprovada."
 
-      - name: Measure executable
+      - name: Measure executable and enforce 97 MB limit
         id: measure
         shell: pwsh
         run: |
           $file = Get-Item "dist-light/CIO.exe"
-          $mb = [math]::Round($file.Length / 1MB, 2)
+          $limit = 97000000
+          $mb = [math]::Round($file.Length / 1000000, 2)
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
           "size_mb=$mb" >> $env:GITHUB_OUTPUT
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
           "## CIO Windows x64" >> $env:GITHUB_STEP_SUMMARY
           "- Executable: CIO.exe" >> $env:GITHUB_STEP_SUMMARY
-          "- Size: **$mb MB**" >> $env:GITHUB_STEP_SUMMARY
-          "- Target: 97 MB" >> $env:GITHUB_STEP_SUMMARY
-          if ($mb -le 97) {
-            "- Result: target achieved" >> $env:GITHUB_STEP_SUMMARY
-          } else {
-            "- Result: target not yet achieved; further measured optimization required" >> $env:GITHUB_STEP_SUMMARY
+          "- Size: **$mb MB** ($($file.Length) bytes)" >> $env:GITHUB_STEP_SUMMARY
+          "- Limit: 97,00 MB (97.000.000 bytes)" >> $env:GITHUB_STEP_SUMMARY
+          "- SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
+          if ($file.Length -gt $limit) {
+            throw "CIO.exe excedeu o limite: $($file.Length) > $limit bytes."
           }
+          "- Result: **target achieved**" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
-          name: CIO-Windows-x64-light-${{ github.run_number }}
+          name: CIO-Windows-x64-light-\${{ github.run_number }}
           path: dist-light/CIO.exe
           if-no-files-found: error
           retention-days: 14
