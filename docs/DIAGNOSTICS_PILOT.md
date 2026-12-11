@@ -1,7 +1,7 @@
 # Piloto CIO + Diagnostics
 
 **Branch:** `feature/cio-diagnostics-pilot`  
-**Estado:** adaptador opcional implementado; testes automatizados aprovados em seis combinações Windows/Ubuntu e Python 3.11–3.13. Build do CIO.exe ainda em execução na última consulta; integração com DLL real permanece pendente.
+**Estado:** adaptador opcional implementado; testes automatizados aprovados em seis combinações Windows/Ubuntu e Python 3.11–3.13. Build do CIO.exe concluído e artefato publicado (111.495.036 bytes); integração com DLL real permanece pendente.
 
 ## Objetivo
 
@@ -44,6 +44,6 @@ Depois de o pacote nativo ser produzido e validado pelo CI:
 ## Estado de CI — 11/12/2026
 
 - Testes automatizados: [run 48836756402](https://github.com/Lvc4br/ponte/actions/runs/48836756402), seis combinações Windows/Ubuntu + Python 3.11/3.12/3.13 aprovadas.
-- Build Windows: [run 48836756405](https://github.com/Lvc4br/ponte/actions/runs/48836756405). Na última consulta, dependências, sintaxe e testes passaram; etapa de geração do CIO.exe ainda estava em execução.
+- Build Windows: [run 48836756405](https://github.com/Lvc4br/ponte/actions/runs/48836756405). Build concluído com sucesso: CIO.exe 111.495.036 bytes, SHA-256 `3c2b325293e7f3c79c8e5e9c2a282742a1cb026c5035cf58132fb355256984df`; artefato [CIO-Windows-Python313](https://github.com/Lvc4br/ponte/actions/runs/48836756405/artifacts/16552710307). Esse build não inclui a DLL Diagnostics.
 - O teste com DLL nativa dentro do CIO.exe ainda não foi realizado.
 - Relatório detalhado: [REPORT_DIAGNOSTICS_PILOT_2026-12-11.md](REPORT_DIAGNOSTICS_PILOT_2026-12-11.md).
