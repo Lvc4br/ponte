@@ -108,3 +108,30 @@ Foi acrescentado ao workflow Windows o passo `Verificar DLL dentro do bundle PyI
 ### Limite ainda aberto
 
 A inspeção do arquivo comprova a presença da DLL no bundle, e o teste nativo separado comprova a carga da DLL e persistência do journal. **Ainda não foi executado o CIO.exe empacotado com a DLL no mesmo processo**, portanto a inicialização/extração pelo bootloader PyInstaller e o fluxo completo executável → Runtime → journal → Inspector continuam pendentes. Também faltam medições de CPU, RAM, latência e teste em máquinas EGT/Windows 7.
+
+
+## 10. Aditivo — smoke test do CIO.exe empacotado aprovado (11/12/2026)
+
+O workflow [48845717947](https://github.com/Lvc4br/ponte/actions/runs/48845717947) concluiu com **success** em todas as etapas:
+- download da DLL/Inspector do SDK validado e conferência SHA-256;
+- testes automatizados e build do executável;
+- inspeção do arquivo PyInstaller com `pyi-archive_viewer`, encontrando `diagnostics\\diagnostics_runtime.dll` dentro do CIO.exe;
+- execução do CIO.exe empacotado em modo headless `--diagnostics-self-test`;
+- verificação do journal produzido pelo próprio CIO.exe usando `diag_inspect.exe`;
+- publicação do artefato Windows.
+
+O log confirma:
+- sequência 1: evento 1 (início);
+- sequência 2: evento 6 (encerramento);
+- `Validated records: 2`.
+
+A matriz de testes [48845717965](https://github.com/Lvc4br/ponte/actions/runs/48845717965) concluiu **6/6 combinações aprovadas**: Windows e Ubuntu com Python 3.11, 3.12 e 3.13.
+
+### Artefato verificado
+- Artifact ID: `16557071386`
+- Nome: `CIO-Windows-Python313`
+- ZIP: 110.870.353 bytes; SHA-256 `4acbd43db1edc6a837063303dc18f61d051eb0e3592597ace8a428f16bf0f7cb`.
+- `CIO.exe`: 111.615.619 bytes; SHA-256 `a59c650e67193fd2abbd9eb553e4612ed480f61b52671bbbf6f2cd7ca9e4b60b`.
+- O ZIP foi baixado e inspecionado; contém o executável único.
+
+**Conclusão atualizada:** a integração do SDK dentro do CIO.exe e o fluxo automatizado executável → DLL Diagnostics → journal → Inspector estão aprovados em CI. Isso não equivale a teste interativo manual em uma estação EGT, nem comprova Windows 7, hardware antigo, ausência de impacto de CPU/RAM ou tolerância a falhas físicas. O CIO permanece piloto, e o PR #17 continua Draft.
