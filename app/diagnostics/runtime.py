@@ -171,13 +171,13 @@ class DiagnosticsRuntime:
         except (OSError, AttributeError, TypeError, ValueError):
             return False
 
-    def close(self) -> None:
+    def close(self, timeout_ms: int = 250) -> None:
         """Bounded shutdown; a failed Diagnostics shutdown never affects CIO."""
         if not self._available or self._library is None:
             return
         try:
             self.emit_lifecycle(DIAG_EVENT_APP_SHUTDOWN)
-            self._library.diag_shutdown(ctypes.byref(self._handle), 250)
+            self._library.diag_shutdown(ctypes.byref(self._handle), max(0, int(timeout_ms)))
         except (OSError, AttributeError, TypeError, ValueError):
             pass
         finally:
