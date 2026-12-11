@@ -46,6 +46,24 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0
+      - name: Baixar Diagnostics Runtime SDK x64 validado (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $directory = "vendor/diagnostics"
+          New-Item -ItemType Directory -Force -Path $directory | Out-Null
+          $base = "https://github.com/Lvc4br/Diagnostics/releases/download/runtime-v0.1.0-experimental-ci2"
+          Invoke-WebRequest "$base/diagnostics_runtime.dll" -OutFile "$directory/diagnostics_runtime.dll"
+          Invoke-WebRequest "$base/diag_inspect.exe" -OutFile "$directory/diag_inspect.exe"
+          $dllHash = (Get-FileHash "$directory/diagnostics_runtime.dll" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $inspectorHash = (Get-FileHash "$directory/diag_inspect.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($dllHash -ne "02c26299a5350c65399b4d7e244946fe589aa93911e7bf57e53e8f00e75665f7") {
+            throw "Diagnostics Runtime DLL SHA-256 mismatch: $dllHash"
+          }
+          if ($inspectorHash -ne "66be577e98257ea8c1e23e6faccc5ec290987c072017e01e1c5f4b01b8fa33dd") {
+            throw "Diagnostics Inspector SHA-256 mismatch: $inspectorHash"
+          }
+          Get-Item "$directory/diagnostics_runtime.dll", "$directory/diag_inspect.exe" | Select-Object Name, Length
       - name: Instalar dependências de teste
         run: |
           python -m pip install --upgrade pip
