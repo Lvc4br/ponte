@@ -35,7 +35,7 @@ if not exist "%BUILD_ROOT%\spec" mkdir "%BUILD_ROOT%\spec"
 set "DIAG_PYI_ARGS="
 if exist "vendor\diagnostics\diagnostics_runtime.dll" (
     echo Diagnostics Runtime encontrado; incluindo no CIO.exe.
-    set "DIAG_PYI_ARGS=--add-binary=%CD%\vendor\diagnostics\diagnostics_runtime.dll;diagnostics"
+    set "DIAG_PYI_ARGS=--add-binary ""%CD%\vendor\diagnostics\diagnostics_runtime.dll;diagnostics"""
 ) else (
     echo Diagnostics Runtime ausente; CIO sera gerado sem o modulo nativo opcional.
 )
