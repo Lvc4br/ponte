@@ -60,3 +60,16 @@ A DLL ainda não foi copiada para este branch em `vendor/diagnostics/`; por isso
 ## 7. Limites
 
 O piloto não representa integração de produção. Supervisor, IPC, autenticação entre processos, criptografia, Manager, transmissão, retenção e validação em hardware EGT ainda não existem ou não foram validados. O PR permanece draft e não foi mesclado.
+
+
+## 8. Aditivo — build Windows concluído
+
+Após a redação inicial, o workflow [48836756405](https://github.com/Lvc4br/ponte/actions/runs/48836756405) terminou com sucesso. O executável foi gerado, verificado e publicado:
+
+- [Artefato CIO-Windows-Python313](https://github.com/Lvc4br/ponte/actions/runs/48836756405/artifacts/16552710307).
+- `CIO.exe`: 111.495.036 bytes.
+- SHA-256 do executável: `3c2b325293e7f3c79c8e5e9c2a282742a1cb026c5035cf58132fb355256984df`.
+- SHA-256 do ZIP Actions: `d9e7acef5dfb20324a1773a3680646943ddb6e4de360c57f59a85375bf42720b`.
+- ZIP foi baixado e inspecionado; contém `CIO.exe`.
+
+O build foi gerado **sem a DLL Diagnostics**, pois ela ainda não está em `vendor/diagnostics/`. Assim, o artefato comprova o pacote CIO autônomo, não a integração nativa. Também não houve execução interativa do executável no ambiente de CI: o workflow validou build, presença do arquivo e publicação.
