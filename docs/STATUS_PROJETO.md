@@ -80,3 +80,18 @@ Relatório: [REPORT_DIAGNOSTICS_PILOT_2026-12-11.md](REPORT_DIAGNOSTICS_PILOT_20
 - [ ] Validar em hardware EGT e versões antigas de Windows compatíveis.
 
 O teste DLL→journal→Inspector foi feito pelo processo de teste Python, não pelo CIO.exe empacotado. Portanto, a integração do pacote foi comprovada estruturalmente, mas a execução ponta a ponta do executável ainda não.
+
+
+## Atualização final — Diagnostics no CIO.exe empacotado (11/12/2026)
+
+- [x] DLL Diagnostics incluída no bundle PyInstaller e localizada por `pyi-archive_viewer`.
+- [x] CIO.exe empacotado executado em modo headless pelo workflow Windows.
+- [x] Journal produzido pelo CIO.exe validado com Inspector: exatamente dois registros, eventos 1 (início) e 6 (encerramento).
+- [x] Build Windows e publicação do artefato aprovados: [run 48845717947](https://github.com/Lvc4br/ponte/actions/runs/48845717947), artefato [CIO-Windows-Python313](https://github.com/Lvc4br/ponte/actions/runs/48845717947/artifacts/16557071386).
+- [x] Testes automatizados aprovados em 6/6 combinações Windows/Ubuntu e Python 3.11/3.12/3.13: [run 48845717965](https://github.com/Lvc4br/ponte/actions/runs/48845717965).
+- [x] CIO.exe: 111.615.619 bytes; SHA-256 `a59c650e67193fd2abbd9eb553e4612ed480f61b52671bbbf6f2cd7ca9e4b60b`.
+- [ ] Teste interativo manual em uma estação EGT.
+- [ ] Medições de CPU, RAM, latência e impacto operacional.
+- [ ] Testes em hardware EGT e versões antigas do Windows.
+
+O piloto automatizado está fechado no CI; a validação em ambiente real da EGT continua pendente. O PR #17 permanece Draft e não foi mesclado.
