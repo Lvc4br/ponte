@@ -69,6 +69,19 @@ jobs:
         shell: cmd
         run: build\build_windows.bat
 
+      - name: Verificar DLL dentro do bundle PyInstaller
+        shell: pwsh
+        run: |
+          $listing = & pyi-archive_viewer -l -r dist/CIO.exe 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            throw "Nao foi possivel inspecionar o arquivo PyInstaller."
+          }
+          $listing | Set-Content -Encoding utf8 build/pyinstaller-archive.txt
+          $listing | Select-String -Pattern "diagnostics_runtime\\.dll"
+          if (-not ($listing | Select-String -Quiet -Pattern "diagnostics_runtime\\.dll")) {
+            throw "A DLL Diagnostics nao foi encontrada dentro do CIO.exe."
+          }
+
       - name: Verificar arquivos do pacote
         shell: pwsh
         run: |
