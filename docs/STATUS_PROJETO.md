@@ -64,3 +64,19 @@ Não existe leitura integral de qualquer formato. RVT/RFA não têm leitor diret
 - [ ] Testar falha/ausência do Runtime sem interromper o CIO.
 
 Relatório: [REPORT_DIAGNOSTICS_PILOT_2026-12-11.md](REPORT_DIAGNOSTICS_PILOT_2026-12-11.md). O PR #17 permanece draft e não foi mesclado.
+
+
+## Atualização Diagnostics — 11/12/2026
+
+- [x] SDK Windows x64 versionado em prerelease e consumido pelo CI do CIO com verificação SHA-256.
+- [x] Teste nativo DLL → journal → Inspector aprovado nos três jobs Windows (Python 3.11/3.12/3.13); matriz completa 6/6 (run [48839192471](https://github.com/Lvc4br/ponte/actions/runs/48839192471)).
+- [x] Build Windows com DLL incluída no bundle PyInstaller concluído (run [48839192516](https://github.com/Lvc4br/ponte/actions/runs/48839192516)).
+- [x] Artefato baixado e inspecionado: [CIO-Windows-Python313](https://github.com/Lvc4br/ponte/actions/runs/48839192516/artifacts/16553197688); CIO.exe 111.613.691 bytes; SHA-256 `db8d2c931bd9dbbb22026e82ec62c05f3cae3665978c36e5beeedf4c9a5e6d05`.
+- [x] Referência interna da DLL encontrada no arquivo PE após inspeção do artefato.
+- [ ] Confirmar presença da DLL via `pyi-archive_viewer` no CI seguinte (verificação automatizada recém-adicionada).
+- [ ] Executar o CIO.exe empacotado no Windows e confirmar que o bootloader extrai/carrega a DLL e que o journal é inspecionável.
+- [ ] Medir CPU, RAM, latência e impacto no tamanho em ambiente representativo.
+- [ ] Testar falha/ausência do Runtime sem interromper o CIO.
+- [ ] Validar em hardware EGT e versões antigas de Windows compatíveis.
+
+O teste DLL→journal→Inspector foi feito pelo processo de teste Python, não pelo CIO.exe empacotado. Portanto, a integração do pacote foi comprovada estruturalmente, mas a execução ponta a ponta do executável ainda não.
