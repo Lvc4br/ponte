@@ -7,6 +7,7 @@ on:
       - main
       - "feature/**"
       - "rebuild/**"
+      - "codex/phase0-ponte"
   pull_request:
     branches:
       - main
