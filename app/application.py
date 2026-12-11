@@ -18,7 +18,9 @@ def _run_diagnostics_self_test(storage_directory: str) -> int:
         diagnostics.close()
         return 11
 
-    diagnostics.close()
+    # CI runs on shared hosted storage; allow a longer but still bounded
+    # flush window before checking the durable journal.
+    diagnostics.close(timeout_ms=5000)
     journal = Path(storage_directory) / "events.bin"
     if not journal.is_file() or journal.stat().st_size < 2 * 72:
         return 12
