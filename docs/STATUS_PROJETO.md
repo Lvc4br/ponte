@@ -57,7 +57,7 @@ Não existe leitura integral de qualquer formato. RVT/RFA não têm leitor diret
 - [x] CIO inicializa sem falhar quando a biblioteca nativa está ausente ou incompatível.
 - [x] Eventos atualmente limitados a início e encerramento; sem conteúdo de engenharia ou dados pessoais.
 - [x] Testes automatizados aprovados em seis combinações Windows/Ubuntu e Python 3.11, 3.12 e 3.13 (run [48836756402](https://github.com/Lvc4br/ponte/actions/runs/48836756402)).
-- [ ] Build Windows do CIO.exe concluído e artefato inspecionado. Na última consulta, etapa de geração ainda estava em execução (run [48836756405](https://github.com/Lvc4br/ponte/actions/runs/48836756405)).
+- [x] Build Windows do CIO.exe concluído e artefato inspecionado: 111.495.036 bytes; SHA-256 `3c2b325293e7f3c79c8e5e9c2a282742a1cb026c5035cf58132fb355256984df` (run [48836756405](https://github.com/Lvc4br/ponte/actions/runs/48836756405)). O build não inclui a DLL Diagnostics.
 - [ ] DLL Diagnostics 0.1.0 validada adicionada em `vendor/diagnostics/`.
 - [ ] Executar CIO.exe com DLL incluída e confirmar journal via `diag_inspect`.
 - [ ] Medir acréscimo de tamanho, CPU, RAM e latência.
