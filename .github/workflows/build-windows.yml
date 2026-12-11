@@ -82,6 +82,34 @@ jobs:
             throw "A DLL Diagnostics nao foi encontrada dentro do CIO.exe."
           }
 
+      - name: Executar CIO.exe empacotado em modo smoke Diagnostics
+        shell: pwsh
+        run: |
+          $journalDir = Join-Path $env:RUNNER_TEMP "cio-diagnostics-smoke"
+          New-Item -ItemType Directory -Force -Path $journalDir | Out-Null
+          & dist/CIO.exe --diagnostics-self-test $journalDir
+          if ($LASTEXITCODE -ne 0) {
+            throw "CIO.exe nao conseguiu carregar/inicializar o Diagnostics Runtime. Exit code: $LASTEXITCODE"
+          }
+          $journal = Join-Path $journalDir "events.bin"
+          if (!(Test-Path $journal)) {
+            throw "CIO.exe nao produziu o journal Diagnostics."
+          }
+          $inspection = & vendor/diagnostics/diag_inspect.exe $journal 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            throw "Diagnostics Inspector rejeitou o journal produzido pelo CIO.exe."
+          }
+          $inspection
+          if (-not ($inspection | Select-String -Quiet -Pattern "event=1")) {
+            throw "Evento de inicio do CIO nao encontrado no journal."
+          }
+          if (-not ($inspection | Select-String -Quiet -Pattern "event=6")) {
+            throw "Evento de encerramento do CIO nao encontrado no journal."
+          }
+          if (-not ($inspection | Select-String -Quiet -Pattern "Validated records: 2")) {
+            throw "O journal nao contem exatamente os dois eventos esperados."
+          }
+
       - name: Verificar arquivos do pacote
         shell: pwsh
         run: |
