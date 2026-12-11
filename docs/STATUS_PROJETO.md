@@ -49,3 +49,18 @@ Não existe leitura integral de qualquer formato. RVT/RFA não têm leitor diret
 - A migração genérica usa tabelas novas e não deve apagar registros legados.
 - Fazer backup de `data/registros.sqlite3` antes da atualização do PC.
 - Não atualizar o PC até o CI e o pacote Windows serem verificados.
+
+
+## Integração piloto Diagnostics — 11/12/2026
+
+- [x] Adaptador opcional `ctypes` criado no branch `feature/cio-diagnostics-pilot`.
+- [x] CIO inicializa sem falhar quando a biblioteca nativa está ausente ou incompatível.
+- [x] Eventos atualmente limitados a início e encerramento; sem conteúdo de engenharia ou dados pessoais.
+- [x] Testes automatizados aprovados em seis combinações Windows/Ubuntu e Python 3.11, 3.12 e 3.13 (run [48836756402](https://github.com/Lvc4br/ponte/actions/runs/48836756402)).
+- [ ] Build Windows do CIO.exe concluído e artefato inspecionado. Na última consulta, etapa de geração ainda estava em execução (run [48836756405](https://github.com/Lvc4br/ponte/actions/runs/48836756405)).
+- [ ] DLL Diagnostics 0.1.0 validada adicionada em `vendor/diagnostics/`.
+- [ ] Executar CIO.exe com DLL incluída e confirmar journal via `diag_inspect`.
+- [ ] Medir acréscimo de tamanho, CPU, RAM e latência.
+- [ ] Testar falha/ausência do Runtime sem interromper o CIO.
+
+Relatório: [REPORT_DIAGNOSTICS_PILOT_2026-12-11.md](REPORT_DIAGNOSTICS_PILOT_2026-12-11.md). O PR #17 permanece draft e não foi mesclado.
