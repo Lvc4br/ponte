@@ -47,3 +47,16 @@ Depois de o pacote nativo ser produzido e validado pelo CI:
 - Build Windows: [run 48836756405](https://github.com/Lvc4br/ponte/actions/runs/48836756405). Build concluído com sucesso: CIO.exe 111.495.036 bytes, SHA-256 `3c2b325293e7f3c79c8e5e9c2a282742a1cb026c5035cf58132fb355256984df`; artefato [CIO-Windows-Python313](https://github.com/Lvc4br/ponte/actions/runs/48836756405/artifacts/16552710307). Esse build não inclui a DLL Diagnostics.
 - O teste com DLL nativa dentro do CIO.exe ainda não foi realizado.
 - Relatório detalhado: [REPORT_DIAGNOSTICS_PILOT_2026-12-11.md](REPORT_DIAGNOSTICS_PILOT_2026-12-11.md).
+
+
+## Atualização — SDK incluído no bundle (11/12/2026)
+
+O CI agora baixa a prerelease versionada [Diagnostics Runtime 0.1.0 experimental — Windows x64](https://github.com/Lvc4br/Diagnostics/releases/tag/runtime-v0.1.0-experimental-ci2), confere os hashes da DLL e do Inspector e os utiliza nos testes/build.
+
+- Testes [48839192471](https://github.com/Lvc4br/ponte/actions/runs/48839192471): 6/6 jobs aprovados; o teste nativo carregou a DLL em Windows e confirmou dois eventos persistidos com o Inspector.
+- Build [48839192516](https://github.com/Lvc4br/ponte/actions/runs/48839192516): concluído com sucesso; artefato [CIO-Windows-Python313](https://github.com/Lvc4br/ponte/actions/runs/48839192516/artifacts/16553197688).
+- CIO.exe: 111.613.691 bytes; SHA-256 `db8d2c931bd9dbbb22026e82ec62c05f3cae3665978c36e5beeedf4c9a5e6d05`.
+- ZIP do artefato: 110.868.388 bytes; SHA-256 `e828c9e198bd268ffe3ba90552661e4b43254a72d89263d2fc6c914636c60dfc`.
+- A inspeção do binário confirmou a referência `diagnostics\\diagnostics_runtime.dll` dentro do bundle. Um novo passo de CI foi adicionado para validar isso diretamente com `pyi-archive_viewer`.
+
+**Não confundir:** a DLL dentro do bundle e o teste nativo isolado já foram comprovados; ainda falta executar o CIO.exe empacotado no Windows e confirmar a carga da DLL pelo bootloader PyInstaller, seguido de inspeção do journal.
