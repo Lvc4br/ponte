@@ -77,8 +77,8 @@ jobs:
             throw "Nao foi possivel inspecionar o arquivo PyInstaller."
           }
           $listing | Set-Content -Encoding utf8 build/pyinstaller-archive.txt
-          $listing | Select-String -Pattern "diagnostics_runtime\\.dll"
-          if (-not ($listing | Select-String -Quiet -Pattern "diagnostics_runtime\\.dll")) {
+          $listing | Select-String -SimpleMatch "diagnostics_runtime.dll"
+          if (-not ($listing | Select-String -Quiet -SimpleMatch "diagnostics_runtime.dll")) {
             throw "A DLL Diagnostics nao foi encontrada dentro do CIO.exe."
           }
 
