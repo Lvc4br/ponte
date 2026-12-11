@@ -1,0 +1,62 @@
+# Relatório — integração piloto do Diagnostics no CIO
+
+**Data:** 11/12/2026  
+**Branch:** `feature/cio-diagnostics-pilot`  
+**Pull request:** [#17 — integração Diagnostics](https://github.com/Lvc4br/ponte/pull/17)  
+**SDK consumido:** Diagnostics Runtime 0.1.0 experimental
+
+## 1. Objetivo
+
+Validar o CIO como primeiro consumidor real do Diagnostics, mantendo separação entre observabilidade e dados de engenharia. O Runtime não deve controlar o ciclo de vida do CIO nem bloquear suas operações.
+
+## 2. Implementação presente no branch
+
+- Adaptador opcional `app/diagnostics/runtime.py` por Python `ctypes`.
+- Verificação da versão ABI antes da inicialização.
+- Emissão restrita a eventos numéricos de início e encerramento.
+- Diretório de dados de diagnóstico separado do banco e das tabelas do CIO.
+- Se a DLL não existir, for incompatível ou não inicializar, o CIO continua sem Diagnostics.
+- Encerramento com timeout limitado.
+- Script de build inclui a DLL quando disponibilizada em `vendor/diagnostics/diagnostics_runtime.dll`.
+- Testes verificam o modo sem DLL e rejeição de códigos fora do escopo do adaptador.
+
+Não são registrados nomes de funcionários, nomes de máquinas, caminhos, conteúdo de tabelas, valores de engenharia, planilhas, documentos, dados pessoais ou mensagens livres.
+
+## 3. Resultado dos testes automatizados
+
+Workflow [48836756402](https://github.com/Lvc4br/ponte/actions/runs/48836756402): **success** em todas as seis combinações:
+- Ubuntu + Python 3.11, 3.12 e 3.13.
+- Windows + Python 3.11, 3.12 e 3.13.
+
+A aprovação confirma os testes automatizados do branch, não a integração nativa ponta a ponta com a DLL.
+
+## 4. Build do executável
+
+Workflow [48836756405](https://github.com/Lvc4br/ponte/actions/runs/48836756405): na última consulta, instalação de dependências, verificação de sintaxe e testes haviam passado. O passo de geração do `CIO.exe` ainda estava em execução; verificação de arquivos e upload do artefato ainda não haviam começado.
+
+Portanto, o estado não deve ser descrito como “CIO.exe final validado”. A conclusão exige:
+1. build terminar com sucesso;
+2. artefato ser publicado e baixado/inspecionado;
+3. executar o CIO com a DLL nativa dentro do bundle;
+4. confirmar eventos usando o Inspector;
+5. comprovar que ausência/falha do Runtime não interrompe o CIO.
+
+## 5. Estado do pacote SDK
+
+O SDK foi aprovado em CI Windows x64 e Ubuntu x64 no workflow Diagnostics [48836710127](https://github.com/Lvc4br/Diagnostics/actions/runs/48836710127). Os ZIPs foram gerados e inspecionados. A DLL Windows x64 tem 248.320 bytes.
+
+A DLL ainda não foi copiada para este branch em `vendor/diagnostics/`; por isso, o CI do CIO ainda não comprova o executável com a DLL incluída. A incorporação deve usar o artefato oficial e seu hash registrado no relatório do Diagnostics, não uma DLL local sem procedência.
+
+## 6. Próximas ações
+
+1. Aguardar conclusão do build do CIO e inspecionar o artefato.
+2. Adicionar a DLL validada a `vendor/diagnostics/` no branch de integração.
+3. Ajustar o empacotamento para incluir também os recursos necessários ao carregamento da DLL.
+4. Executar teste real CIO → Runtime → journal → Inspector.
+5. Medir tamanho adicional, RAM, CPU e latência.
+6. Expandir os eventos apenas para códigos de operação estáveis, sem conteúdo de engenharia.
+7. Só integrar Supervisor depois de especificar e validar IPC e confirmação de persistência independente.
+
+## 7. Limites
+
+O piloto não representa integração de produção. Supervisor, IPC, autenticação entre processos, criptografia, Manager, transmissão, retenção e validação em hardware EGT ainda não existem ou não foram validados. O PR permanece draft e não foi mesclado.
