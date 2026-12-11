@@ -87,9 +87,9 @@ jobs:
         run: |
           $journalDir = Join-Path $env:RUNNER_TEMP "cio-diagnostics-smoke"
           New-Item -ItemType Directory -Force -Path $journalDir | Out-Null
-          & dist/CIO.exe --diagnostics-self-test $journalDir
-          if ($LASTEXITCODE -ne 0) {
-            throw "CIO.exe nao conseguiu carregar/inicializar o Diagnostics Runtime. Exit code: $LASTEXITCODE"
+          $process = Start-Process -FilePath (Resolve-Path "dist/CIO.exe") -ArgumentList @("--diagnostics-self-test", $journalDir) -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            throw "CIO.exe nao conseguiu concluir o smoke Diagnostics. Exit code: $($process.ExitCode)"
           }
           $journal = Join-Path $journalDir "events.bin"
           if (!(Test-Path $journal)) {
