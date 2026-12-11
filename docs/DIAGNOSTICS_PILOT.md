@@ -1,7 +1,7 @@
 # Piloto CIO + Diagnostics
 
 **Branch:** `feature/cio-diagnostics-pilot`  
-**Estado:** adaptador opcional implementado; testes automatizados aprovados em seis combinações Windows/Ubuntu e Python 3.11–3.13. Build do CIO.exe concluído e artefato publicado (111.495.036 bytes); integração com DLL real permanece pendente.
+**Estado:** adaptador opcional implementado; testes automatizados aprovados em seis combinações Windows/Ubuntu e Python 3.11–3.13. O CIO.exe empacotado com a DLL Diagnostics passou pelo smoke test headless e pelo Inspector no CI; artefato atualizado publicado (111.615.619 bytes). Teste manual em estação EGT e medições de recursos continuam pendentes.
 
 ## Objetivo
 
@@ -20,7 +20,7 @@ CIO é o primeiro consumidor piloto do Diagnostics. A integração usa a ABI C p
 
 O consumidor nativo Windows deve ser compilado x64 para combinar com o CIO x64. Coloque `diagnostics_runtime.dll` em `vendor/diagnostics/` antes do build. O script de build adiciona a DLL ao bundle PyInstaller quando ela estiver presente; sem ela, o CIO é compilado normalmente e a integração permanece desativada.
 
-O SDK Diagnostics 0.1.0 passou no CI Windows x64 e Ubuntu x64, e os ZIPs foram inspecionados. O hash da DLL e os hashes dos pacotes estão no [relatório do Diagnostics](https://github.com/Lvc4br/Diagnostics/blob/feature/reusable-sdk-package/docs/REPORT_2026-12-11_SDK_CIO_STATUS.md). A DLL ainda não foi copiada para este branch em `vendor/diagnostics/`; não copiar DLL de build desconhecido.
+O SDK Diagnostics 0.1.0 passou no CI Windows x64 e Ubuntu x64. O workflow baixa a DLL e o Inspector do artefato versionado e confere seus SHA-256 antes do build. A inclusão no bundle e a execução do CIO.exe empacotado foram aprovadas no workflow 48845717947.
 
 ## Eventos e privacidade
 
@@ -34,11 +34,11 @@ Não há conexão de rede nem envio automático.
 
 ## Próxima etapa do piloto
 
-Depois de o pacote nativo ser produzido e validado pelo CI:
-1. executar CIO com a DLL empacotada e confirmar os eventos no Inspector;
+Próximas etapas:
+1. testar manualmente o CIO.exe em uma estação EGT representativa;
 2. adicionar códigos de operação estáveis para importação/exportação sem registrar conteúdo ou nomes de arquivos;
 3. testar encerramento forçado, Runtime ausente, journal indisponível e impacto de CPU/memória/latência;
-4. integrar Supervisor somente depois de existir protocolo IPC validado.
+4. avaliar integração com Supervisor somente depois de revisar o protocolo e seus limites.
 
 
 ## Estado de CI — 11/12/2026
@@ -60,3 +60,16 @@ O CI agora baixa a prerelease versionada [Diagnostics Runtime 0.1.0 experimental
 - A inspeção do binário confirmou a referência `diagnostics\\diagnostics_runtime.dll` dentro do bundle. Um novo passo de CI foi adicionado para validar isso diretamente com `pyi-archive_viewer`.
 
 **Não confundir:** a DLL dentro do bundle e o teste nativo isolado já foram comprovados; ainda falta executar o CIO.exe empacotado no Windows e confirmar a carga da DLL pelo bootloader PyInstaller, seguido de inspeção do journal.
+
+
+## Atualização — smoke test do CIO.exe empacotado (11/12/2026)
+
+- Build e empacotamento [48845717947](https://github.com/Lvc4br/ponte/actions/runs/48845717947): **success**.
+- Testes [48845717965](https://github.com/Lvc4br/ponte/actions/runs/48845717965): **6/6** Windows/Ubuntu × Python 3.11/3.12/3.13.
+- `pyi-archive_viewer` confirmou a DLL no bundle.
+- O CIO.exe empacotado foi executado em modo headless e o Inspector validou exatamente dois registros: evento 1 (início) e evento 6 (encerramento).
+- Artefato [CIO-Windows-Python313](https://github.com/Lvc4br/ponte/actions/runs/48845717947/artifacts/16557071386), ID `16557071386`.
+- CIO.exe: 111.615.619 bytes; SHA-256 `a59c650e67193fd2abbd9eb553e4612ed480f61b52671bbbf6f2cd7ca9e4b60b`.
+- ZIP: 110.870.353 bytes; SHA-256 `4acbd43db1edc6a837063303dc18f61d051eb0e3592597ace8a428f16bf0f7cb`.
+
+O teste CI fecha o fluxo de empacotamento e execução headless, mas não substitui teste interativo em hardware EGT, medição de CPU/RAM/latência ou teste de compatibilidade com Windows antigo.
