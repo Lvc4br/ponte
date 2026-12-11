@@ -1,7 +1,7 @@
 # Piloto CIO + Diagnostics
 
 **Branch:** `feature/cio-diagnostics-pilot`  
-**Estado:** integração inicial por adaptador; Runtime nativo ainda não está empacotado no repositório CIO.
+**Estado:** adaptador opcional implementado; testes automatizados aprovados em seis combinações Windows/Ubuntu e Python 3.11–3.13. Build do CIO.exe ainda em execução na última consulta; integração com DLL real permanece pendente.
 
 ## Objetivo
 
@@ -20,7 +20,7 @@ CIO é o primeiro consumidor piloto do Diagnostics. A integração usa a ABI C p
 
 O consumidor nativo Windows deve ser compilado x64 para combinar com o CIO x64. Coloque `diagnostics_runtime.dll` em `vendor/diagnostics/` antes do build. O script de build adiciona a DLL ao bundle PyInstaller quando ela estiver presente; sem ela, o CIO é compilado normalmente e a integração permanece desativada.
 
-O binário não é versionado neste repositório enquanto o pacote experimental do Diagnostics não tiver CI concluído e uma versão/artefato rastreável. Não copiar DLL de build desconhecido.
+O SDK Diagnostics 0.1.0 passou no CI Windows x64 e Ubuntu x64, e os ZIPs foram inspecionados. O hash da DLL e os hashes dos pacotes estão no [relatório do Diagnostics](https://github.com/Lvc4br/Diagnostics/blob/feature/reusable-sdk-package/docs/REPORT_2026-12-11_SDK_CIO_STATUS.md). A DLL ainda não foi copiada para este branch em `vendor/diagnostics/`; não copiar DLL de build desconhecido.
 
 ## Eventos e privacidade
 
@@ -39,3 +39,11 @@ Depois de o pacote nativo ser produzido e validado pelo CI:
 2. adicionar códigos de operação estáveis para importação/exportação sem registrar conteúdo ou nomes de arquivos;
 3. testar encerramento forçado, Runtime ausente, journal indisponível e impacto de CPU/memória/latência;
 4. integrar Supervisor somente depois de existir protocolo IPC validado.
+
+
+## Estado de CI — 11/12/2026
+
+- Testes automatizados: [run 48836756402](https://github.com/Lvc4br/ponte/actions/runs/48836756402), seis combinações Windows/Ubuntu + Python 3.11/3.12/3.13 aprovadas.
+- Build Windows: [run 48836756405](https://github.com/Lvc4br/ponte/actions/runs/48836756405). Na última consulta, dependências, sintaxe e testes passaram; etapa de geração do CIO.exe ainda estava em execução.
+- O teste com DLL nativa dentro do CIO.exe ainda não foi realizado.
+- Relatório detalhado: [REPORT_DIAGNOSTICS_PILOT_2026-12-11.md](REPORT_DIAGNOSTICS_PILOT_2026-12-11.md).
