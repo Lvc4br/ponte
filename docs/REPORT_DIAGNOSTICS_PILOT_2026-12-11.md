@@ -73,3 +73,38 @@ Após a redação inicial, o workflow [48836756405](https://github.com/Lvc4br/po
 - ZIP foi baixado e inspecionado; contém `CIO.exe`.
 
 O build foi gerado **sem a DLL Diagnostics**, pois ela ainda não está em `vendor/diagnostics/`. Assim, o artefato comprova o pacote CIO autônomo, não a integração nativa. Também não houve execução interativa do executável no ambiente de CI: o workflow validou build, presença do arquivo e publicação.
+
+
+## 9. Aditivo — SDK nativo incluído no CIO.exe (11/12/2026)
+
+O SDK foi disponibilizado por release versionada do Diagnostics:
+[runtime-v0.1.0-experimental-ci2](https://github.com/Lvc4br/Diagnostics/releases/tag/runtime-v0.1.0-experimental-ci2).
+O workflow do CIO baixa a DLL e o Inspector e verifica os SHA-256 antes de executar os testes e gerar o pacote.
+
+### Testes com DLL real
+
+Workflow [48839192471](https://github.com/Lvc4br/ponte/actions/runs/48839192471): **6/6 jobs aprovados**, Windows e Ubuntu com Python 3.11, 3.12 e 3.13. Nos três jobs Windows, o teste nativo:
+- carregou a DLL com `ctypes`;
+- conferiu a versão da ABI;
+- inicializou o Runtime;
+- emitiu evento de início e encerramento;
+- verificou o journal com `diag_inspect.exe`, confirmando dois registros válidos (eventos 1 e 6).
+
+### Build com SDK incluído
+
+Workflow [48839192516](https://github.com/Lvc4br/ponte/actions/runs/48839192516): **success**. O build incluiu a DLL na distribuição PyInstaller e publicou o artefato [CIO-Windows-Python313](https://github.com/Lvc4br/ponte/actions/runs/48839192516/artifacts/16553197688).
+
+- `CIO.exe`: 111.613.691 bytes.
+- SHA-256 do executável: `db8d2c931bd9dbbb22026e82ec62c05f3cae3665978c36e5beeedf4c9a5e6d05`.
+- ZIP do artefato: 110.868.388 bytes.
+- SHA-256 do ZIP: `e828c9e198bd268ffe3ba90552661e4b43254a72d89263d2fc6c914636c60dfc`.
+- Comparação com o build anterior sem DLL (111.495.036 bytes): aumento de 118.655 bytes no executável.
+- O ZIP foi baixado e inspecionado. A imagem PE contém a referência interna `diagnostics\\diagnostics_runtime.dll`, consistente com a inclusão do binário no arquivo PyInstaller.
+
+### Verificação adicional do bundle
+
+Foi acrescentado ao workflow Windows o passo `Verificar DLL dentro do bundle PyInstaller`, que usa `pyi-archive_viewer` e falha se `diagnostics_runtime.dll` não estiver dentro do CIO.exe. Essa checagem será confirmada pela execução CI seguinte.
+
+### Limite ainda aberto
+
+A inspeção do arquivo comprova a presença da DLL no bundle, e o teste nativo separado comprova a carga da DLL e persistência do journal. **Ainda não foi executado o CIO.exe empacotado com a DLL no mesmo processo**, portanto a inicialização/extração pelo bootloader PyInstaller e o fluxo completo executável → Runtime → journal → Inspector continuam pendentes. Também faltam medições de CPU, RAM, latência e teste em máquinas EGT/Windows 7.
