@@ -23,6 +23,8 @@ permissions:
 
 jobs:
   tests:
+    env:
+      QT_QPA_PLATFORM: offscreen
     name: Testes - ${{ matrix.os }} / Python ${{ matrix.python-version }}
     runs-on: ${{ matrix.os }}
     strategy:
