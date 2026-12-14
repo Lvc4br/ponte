@@ -1,4 +1,3 @@
-
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0.."
@@ -33,6 +32,14 @@ if exist "%OUTPUT_ROOT%\CIO.exe" (
 if not exist "%OUTPUT_ROOT%" mkdir "%OUTPUT_ROOT%"
 if not exist "%BUILD_ROOT%\spec" mkdir "%BUILD_ROOT%\spec"
 
+set "DIAG_PYI_ARGS="
+if exist "vendor\diagnostics\diagnostics_runtime.dll" (
+    echo Diagnostics Runtime encontrado; incluindo no CIO.exe.
+    set "DIAG_PYI_ARGS=--add-binary ""%CD%\vendor\diagnostics\diagnostics_runtime.dll;diagnostics"""
+) else (
+    echo Diagnostics Runtime ausente; CIO sera gerado sem o modulo nativo opcional.
+)
+
 echo.
 echo [1/4] Instalando dependencias declaradas...
 %PYTHON% -m pip install -r requirements.txt
@@ -65,6 +72,7 @@ echo [4/4] Gerando CIO.exe de arquivo unico...
     --collect-all pyxlsb --collect-all docx --collect-all pptx ^
     --collect-all openpyxl --collect-all xlrd --collect-all matplotlib --collect-all reportlab ^
     --add-data "%CD%\database\ponte.sql.example;database" ^
+    %DIAG_PYI_ARGS% ^
     --exclude-module PySide6.QtOpenGL ^
     --exclude-module PySide6.QtOpenGLWidgets ^
     main.py

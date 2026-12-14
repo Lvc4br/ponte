@@ -78,6 +78,9 @@ Para gerar o executável, execute `build/build_windows.bat`. O pipeline do GitHu
 
 ## Documentação
 
+- [Relatório do piloto Diagnostics — 11/12/2026](docs/REPORT_DIAGNOSTICS_PILOT_2026-12-11.md)
+- [Integração Diagnostics no CIO](docs/DIAGNOSTICS_PILOT.md)
+
 - [Arquitetura](docs/ARQUITETURA_GERENCIADOR_UNIVERSAL.md)
 - [Instalação Windows](docs/INSTALACAO_WINDOWS.md)
 - [Plano de testes de usuário](docs/PLANO_TESTES_USUARIO.md)
