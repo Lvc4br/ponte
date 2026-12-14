@@ -2,13 +2,15 @@
 setlocal EnableExtensions
 cd /d "%~dp0.."
 
-if exist ".venv\Scripts\python.exe" (
-    set "PYTHON=.venv\Scripts\python.exe"
+if defined PONTE_PYTHON (
+    set "PYTHON_EXE=%PONTE_PYTHON%"
+) else if exist ".venv\Scripts\python.exe" (
+    set "PYTHON_EXE=%CD%\.venv\Scripts\python.exe"
 ) else (
-    set "PYTHON=python"
+    set "PYTHON_EXE=python"
 )
 
-%PYTHON% --version >nul 2>&1
+"%PYTHON_EXE%" --version >nul 2>&1
 if errorlevel 1 (
     echo ERRO: Python nao encontrado. Instale Python 3.11+ ou crie .venv.
     exit /b 1
@@ -42,7 +44,7 @@ if exist "vendor\diagnostics\diagnostics_runtime.dll" (
 
 echo.
 echo [1/4] Instalando dependencias declaradas...
-%PYTHON% -m pip install -r requirements.txt
+"%PYTHON_EXE%" -m pip install -r requirements.txt
 if errorlevel 1 (
     echo ERRO: falha ao instalar dependencias.
     exit /b 1
@@ -50,7 +52,7 @@ if errorlevel 1 (
 
 echo.
 echo [2/4] Verificando sintaxe...
-%PYTHON% -m compileall -q app tests main.py
+"%PYTHON_EXE%" -m compileall -q app tests main.py
 if errorlevel 1 (
     echo ERRO: falha na verificacao de sintaxe.
     exit /b 1
@@ -58,7 +60,7 @@ if errorlevel 1 (
 
 echo.
 echo [3/4] Executando testes...
-%PYTHON% -m pytest -q
+"%PYTHON_EXE%" -m pytest -q
 if errorlevel 1 (
     echo ERRO: os testes falharam. O executavel nao sera gerado.
     exit /b 1
@@ -67,7 +69,7 @@ if errorlevel 1 (
 echo.
 echo [4/4] Gerando CIO.exe de arquivo unico...
 
-%PYTHON% -m PyInstaller --noconfirm --clean --onefile --windowed --name CIO ^
+"%PYTHON_EXE%" -m PyInstaller --noconfirm --clean --onefile --windowed --name CIO ^
     --distpath "%OUTPUT_ROOT%" --workpath "%BUILD_ROOT%" --specpath "%BUILD_ROOT%\spec" ^
     --collect-all pyxlsb --collect-all docx --collect-all pptx ^
     --collect-all openpyxl --collect-all xlrd --collect-all matplotlib --collect-all reportlab ^
