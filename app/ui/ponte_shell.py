@@ -1684,28 +1684,43 @@ class PonteMainWindow(QMainWindow):
             label.setObjectName("mutedSmall")
             label.setWordWrap(True)
 
-            value = QLabel("Indicador cadastrado")
-            value.setStyleSheet("font-size:12pt;font-weight:700;color:#294b67;")
+            value = QLabel("Sem dados")
+            value.setObjectName("indicatorValue")
 
             unit = QLabel(unit_text)
             unit.setObjectName("mutedSmall")
 
-            count = QLabel("Catálogo fixo do projeto")
+            count = QLabel("0 valores numéricos válidos")
             count.setObjectName("mutedSmall")
 
             box.addWidget(label)
             box.addWidget(value)
             box.addWidget(unit)
             box.addWidget(count)
-            grid.addWidget(card, index // 2, index % 2)
-            self.analysis_indicator_cards.append((value, field_name, 2, count))
+            grid.addWidget(card, index // 3, index % 3)
+            self.analysis_indicator_cards.append((value, field_name, unit_text, count))
 
-        grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(1, 1)
+        for column in range(3):
+            grid.setColumnStretch(column, 1)
 
     def _update_analysis_indicators(self, records=None):
-        # Indicadores sao metadados fixos; filtros e importacoes nao os alteram.
-        return
+        """Show descriptive means of stored values for the fixed indicator fields."""
+        records = records or []
+        for value_label, field_name, unit_text, count_label in self.analysis_indicator_cards:
+            values = [
+                self._analysis_number((record.get("values") or {}).get(field_name))
+                for record in records
+            ]
+            valid = [number for number in values if number is not None]
+            if not valid:
+                value_label.setText("Sem dados")
+                count_label.setText("0 valores numéricos válidos")
+                continue
+
+            average = sum(valid) / len(valid)
+            formatted = f"{average:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+            value_label.setText(formatted)
+            count_label.setText(f"Média descritiva · n={len(valid)}")
 
     def _reports_page(self) -> QWidget:
         """Create editable reports from the exact records shown in engineering analysis."""
