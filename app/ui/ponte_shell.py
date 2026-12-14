@@ -51,10 +51,7 @@ class MetricCard(QFrame):
     def __init__(self, title: str, value: str, note: str, accent: str = "#2f80b7"):
         super().__init__()
         self.setObjectName("metricCard")
-        self.setStyleSheet(
-            f"QFrame#metricCard {{ background:#ffffff; border:1px solid #e1e7ed; "
-            f"border-left:4px solid {accent}; border-radius:8px; }}"
-        )
+        self.setProperty("accent", accent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 13, 16, 13)
         label = QLabel(title)
@@ -446,7 +443,7 @@ class PonteMainWindow(QMainWindow):
         intro = QHBoxLayout()
         text = QVBoxLayout()
         heading = QLabel("Acompanhe seus dados de engenharia")
-        heading.setStyleSheet("font-size:14pt;font-weight:700;color:#26384b;")
+        heading.setObjectName("sectionHeading")
         sub = QLabel("Resumo atualizado a partir dos registros locais do CIO.")
         sub.setObjectName("sectionIntro")
         text.addWidget(heading)
@@ -490,7 +487,7 @@ class PonteMainWindow(QMainWindow):
             for stamp, project_name, table_name, record_id in events[:5]:
                 line = QHBoxLayout()
                 label = QLabel(f"Registro #{record_id} • {table_name} / {project_name}")
-                label.setStyleSheet("color:#46586b;")
+                label.setObjectName("bodyLabel")
                 date_label = QLabel(stamp or "Data indisponível")
                 date_label.setObjectName("mutedSmall")
                 line.addWidget(label, 1)
@@ -519,7 +516,7 @@ class PonteMainWindow(QMainWindow):
         ]:
             line = QHBoxLayout()
             item_label = QLabel("•  " + label)
-            item_label.setStyleSheet("color:#46586b;")
+            item_label.setObjectName("bodyLabel")
             value = QLabel("Não apurado" if count is None else f"{count} registros")
             value.setObjectName("muted")
             line.addWidget(item_label, 1)
@@ -537,11 +534,11 @@ class PonteMainWindow(QMainWindow):
             ("Gerar relatório", "Resultados e evidências", "Relatórios"),
         ]:
             card = QFrame()
-            card.setStyleSheet("QFrame {background:#f7f9fb;border:1px solid #e4eaf0;border-radius:7px;}")
+            card.setObjectName("softCard")
             box = QVBoxLayout(card)
             box.setContentsMargins(13, 12, 13, 12)
             name = QLabel(title)
-            name.setStyleSheet("font-weight:700;color:#34485c;")
+            name.setObjectName("cardTitle")
             desc = QLabel(detail)
             desc.setObjectName("mutedSmall")
             link = QPushButton("Abrir módulo →")
@@ -977,7 +974,7 @@ class PonteMainWindow(QMainWindow):
 
         heading = QLabel("Importar tabela de engenharia")
         heading.setMinimumHeight(32)
-        heading.setStyleSheet("font-size:16pt;font-weight:700;color:#26384b;")
+        heading.setObjectName("sectionHeadingLarge")
         subtitle = QLabel(
             "Traga planilhas existentes para a EGT mantendo a origem e a rastreabilidade."
         )
@@ -998,20 +995,18 @@ class PonteMainWindow(QMainWindow):
 
         self.table_manager_panel = QFrame()
         self.table_manager_panel.setObjectName("tableManagerPanel")
-        self.table_manager_panel.setStyleSheet(
-            "QFrame#tableManagerPanel {background:#ffffff;border:1px solid #dce5ed;border-radius:8px;}"
-        )
+        self.table_manager_panel.setObjectName("tableManagerPanel")
         manager_layout = QVBoxLayout(self.table_manager_panel)
         manager_layout.setContentsMargins(14, 12, 14, 12)
         manager_layout.setSpacing(9)
         manager_heading = QLabel("Gerenciamento de tabelas")
-        manager_heading.setStyleSheet("font-size:12pt;font-weight:700;color:#26384b;border:0;")
+        manager_heading.setObjectName("panelTitle")
         manager_layout.addWidget(manager_heading)
         manager_intro = QLabel(
             "Gerencie as tabelas deste projeto sem sair da tela de importação."
         )
         manager_intro.setObjectName("muted")
-        manager_intro.setStyleSheet("border:0;")
+        manager_intro.setObjectName("muted")
         manager_layout.addWidget(manager_intro)
         manager_project_row = QHBoxLayout()
         manager_project_row.addWidget(QLabel("Coleção técnica"))
@@ -1038,10 +1033,7 @@ class PonteMainWindow(QMainWindow):
         rename_managed = QPushButton("Renomear selecionada")
         rename_managed.clicked.connect(self._rename_managed_table)
         delete_managed = QPushButton("Excluir selecionada")
-        delete_managed.setStyleSheet(
-            "QPushButton {color:#a12d2d;border:1px solid #d8a4a4;padding:7px 12px;}"
-            "QPushButton:hover {background:#fff0f0;}"
-        )
+        delete_managed.setObjectName("dangerAction")
         delete_managed.clicked.connect(self._delete_managed_table)
         manager_actions.addWidget(rename_managed)
         manager_actions.addWidget(delete_managed)
@@ -1054,9 +1046,7 @@ class PonteMainWindow(QMainWindow):
         drop_area = FileDropFrame(self.select_import_file)
         drop_area.setObjectName("importDropArea")
         drop_area.setMinimumHeight(154)
-        drop_area.setStyleSheet(
-            "QFrame#importDropArea {background:#ffffff;border:1px dashed #8fb4d0;"
-            "border-radius:8px;}"        )
+        drop_area.setObjectName("importDropArea")
         drop_layout = QVBoxLayout(drop_area)
         drop_layout.setContentsMargins(22, 17, 22, 17)
         drop_layout.setSpacing(8)
@@ -1065,7 +1055,7 @@ class PonteMainWindow(QMainWindow):
         drop_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         drop_title.setMinimumHeight(30)
         drop_title.setWordWrap(True)
-        drop_title.setStyleSheet("font-size:12pt;font-weight:700;color:#294b67;border:0;")
+        drop_title.setObjectName("dropTitle")
         drop_detail = QLabel(
             ".xlsx  •  .xls  •  .csv  |  O arquivo original será preservado"
         )
@@ -1073,7 +1063,7 @@ class PonteMainWindow(QMainWindow):
         drop_detail.setMinimumHeight(24)
         drop_detail.setWordWrap(True)
         drop_detail.setObjectName("muted")
-        drop_detail.setStyleSheet("border:0;")
+        drop_detail.setObjectName("muted")
         choose = QPushButton("Selecionar arquivo")
         choose.setObjectName("primaryAction")
         choose.setMinimumHeight(42)
@@ -1103,9 +1093,7 @@ class PonteMainWindow(QMainWindow):
         for index, (number, title, detail, status) in enumerate(step_data):
             row = QFrame()
             row.setObjectName("importStepRow")
-            row.setStyleSheet(
-                "QFrame#importStepRow {background:transparent;border:0;}"
-            )
+            row.setObjectName("importStepRow")
             row_layout = QHBoxLayout(row)
             row_layout.setContentsMargins(2, 7, 2, 7)
             row_layout.setSpacing(14)
@@ -1113,24 +1101,19 @@ class PonteMainWindow(QMainWindow):
             number_label = QLabel(number)
             number_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             number_label.setFixedSize(34, 34)
-            number_label.setStyleSheet(
-                "background:#eaf3fa;color:#287db5;border-radius:17px;"
-                "font-size:9pt;font-weight:700;border:0;"
-            )
+            number_label.setObjectName("stepNumber")
 
             text_column = QVBoxLayout()
             text_column.setContentsMargins(0, 0, 0, 0)
             text_column.setSpacing(3)
             title_label = QLabel(title)
             title_label.setMinimumHeight(23)
-            title_label.setStyleSheet(
-                "font-size:10pt;font-weight:700;color:#34485c;border:0;"
-            )
+            title_label.setObjectName("stepTitle")
             detail_label = QLabel(detail)
             detail_label.setMinimumHeight(21)
             detail_label.setWordWrap(True)
             detail_label.setObjectName("mutedSmall")
-            detail_label.setStyleSheet("border:0;")
+            detail_label.setObjectName("mutedSmall")
             text_column.addWidget(title_label)
             text_column.addWidget(detail_label)
 
@@ -1140,7 +1123,7 @@ class PonteMainWindow(QMainWindow):
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             )
             status_label.setObjectName("mutedSmall")
-            status_label.setStyleSheet("border:0;")
+            status_label.setObjectName("mutedSmall")
 
             row_layout.addWidget(number_label, 0, Qt.AlignmentFlag.AlignVCenter)
             row_layout.addLayout(text_column, 1)
@@ -1151,7 +1134,7 @@ class PonteMainWindow(QMainWindow):
                 separator = QFrame()
                 separator.setFrameShape(QFrame.Shape.HLine)
                 separator.setFixedHeight(1)
-                separator.setStyleSheet("background:#edf1f5;border:0;")
+                separator.setObjectName("subtleSeparator")
                 steps.body.addWidget(separator)
 
         layout.addWidget(steps)
@@ -1161,9 +1144,7 @@ class PonteMainWindow(QMainWindow):
         )
         integrity.setMinimumHeight(42)
         integrity.setWordWrap(True)
-        integrity.setStyleSheet(
-            "background:#fff5e5;color:#93621f;padding:11px 14px;border-radius:6px;"
-        )
+        integrity.setObjectName("methodNote")
         layout.addWidget(integrity)
         layout.addStretch(1)
 
@@ -1673,9 +1654,7 @@ class PonteMainWindow(QMainWindow):
         for index, (name, unit_text, field_name) in enumerate(ENGINEERING_INDICATORS):
             card = QFrame()
             card.setMinimumHeight(82)
-            card.setStyleSheet(
-                "QFrame {background:#f4f7fa;border:1px solid #e1e7ed;border-radius:6px;}"
-            )
+            card.setObjectName("indicatorCard")
 
             box = QVBoxLayout(card)
             box.setContentsMargins(9, 7, 9, 7)
@@ -1730,7 +1709,7 @@ class PonteMainWindow(QMainWindow):
         layout.setSpacing(14)
 
         heading = QLabel("Relatórios e exportações")
-        heading.setStyleSheet("font-size:14pt;font-weight:700;color:#26384b;")
+        heading.setObjectName("sectionHeading")
         subtitle = QLabel(
             "Gere documentos editáveis e PDF com tabelas e gráficos construídos a partir "
             "dos registros reais exibidos na Análise de engenharia."
@@ -1797,7 +1776,7 @@ class PonteMainWindow(QMainWindow):
             "ou conclusão de engenharia."
         )
         note.setWordWrap(True)
-        note.setStyleSheet("background:#fff5e5;color:#93621f;padding:11px;border-radius:6px;")
+        note.setObjectName("methodNote")
         layout.addWidget(note)
         layout.addStretch(1)
         self._refresh_report_fields()
@@ -2117,7 +2096,7 @@ class PonteMainWindow(QMainWindow):
         panel = Panel(title, description)
         note = QLabel("Estado da integração: módulo em construção. Esta tela não usa números fictícios nem declara cálculos como validados.")
         note.setWordWrap(True)
-        note.setStyleSheet("background:#f4f7fa;color:#607286;padding:14px;border-radius:6px;")
+        note.setObjectName("infoNote")
         panel.body.addWidget(note)
         button = QPushButton(action)
         button.setObjectName("primaryAction")
