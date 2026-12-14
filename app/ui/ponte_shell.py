@@ -13,7 +13,7 @@ from pathlib import Path
 
 from app.version import APP_VERSION
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QUrl, QSettings
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView, QFrame, QGridLayout, QHBoxLayout, QInputDialog,
@@ -36,6 +36,7 @@ from app.data.backup_manager import DatabaseBackupManager
 from app.core.bridge_formatters import bridge_span_text
 from app.core.models import BridgeRecord
 from app.ui.catalog_grid import TechnicalCatalogPage
+from app.ui.theme import build_stylesheet
 
 
 NAV_ITEMS = [
@@ -121,6 +122,10 @@ class PonteMainWindow(QMainWindow):
         self.setMinimumSize(1120, 720)
 
         self.store = store or WorkspaceStore()
+        self.settings = QSettings("EGT", "CIO")
+        self.theme = str(self.settings.value("appearance/theme", "light")).casefold()
+        if self.theme not in {"light", "dark"}:
+            self.theme = "light"
         self.pages: dict[str, QWidget] = {}
         self.nav_buttons: dict[str, QPushButton] = {}
 
@@ -179,7 +184,12 @@ class PonteMainWindow(QMainWindow):
         self.breadcrumb.setObjectName("breadcrumb")
         top.addWidget(self.breadcrumb)
         top.addStretch()
-        org = QLabel("EGT Engenharia   •   ▾")
+        self.theme_button = QPushButton()
+        self.theme_button.setObjectName("themeToggle")
+        self.theme_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.theme_button.clicked.connect(self.toggle_theme)
+        top.addWidget(self.theme_button)
+        org = QLabel("EGT Engenharia")
         org.setObjectName("orgLabel")
         top.addWidget(org)
         content_layout.addLayout(top)
@@ -193,43 +203,25 @@ class PonteMainWindow(QMainWindow):
         root_layout.addWidget(content, 1)
         self.setCentralWidget(root)
         self.setStyleSheet(self._stylesheet())
+        self._update_theme_control()
 
         self._build_pages()
         self.navigate("Importar dados")
 
     def _stylesheet(self) -> str:
-        return """
-        QWidget#root { background:#f3f6f9; color:#243447; font-family:'Segoe UI'; font-size:10pt; }
-        QFrame#sidebar { background:#14283f; }
-        QLabel#brand { color:#ffffff; font-size:25px; font-weight:800; letter-spacing:1px; }
-        QLabel#tagline { color:#9fb1c4; font-size:8pt; }
-        QFrame#sideLine { color:#33485e; background:#33485e; max-height:1px; }
-        QPushButton#navButton { text-align:left; color:#c6d2df; background:transparent;
-            border:0; border-radius:6px; padding:11px 10px; font-size:9pt; }
-        QPushButton#navButton:hover { background:#203a56; color:#ffffff; }
-        QPushButton#navButton:checked { background:#25435f; color:#ffffff; font-weight:700; }
-        QLabel#workspaceNote { color:#91a5ba; font-size:8pt; border-top:1px solid #33485e; padding-top:14px; }
-        QWidget#content { background:#f3f6f9; }
-        QLabel#breadcrumb, QLabel#muted, QLabel#orgLabel { color:#748396; }
-        QLabel#orgLabel { font-size:9pt; }
-        QLabel#pageTitle { color:#1e3044; font-size:17pt; font-weight:700; }
-        QLabel#sectionIntro { color:#66778a; font-size:10pt; }
-        QLabel#metricValue { color:#26384b; font-size:24px; font-weight:750; padding:3px 0; }
-        QLabel#mutedSmall { color:#8492a2; font-size:8pt; }
-        QFrame#panel { background:#ffffff; border:1px solid #e1e7ed; border-radius:8px; }
-        QLabel#panelTitle { color:#26384b; font-size:11pt; font-weight:700; }
-        QPushButton#primaryAction { background:#287db5; color:#ffffff; border:0; border-radius:6px;
-            padding:10px 15px; font-weight:650; }
-        QPushButton#primaryAction:hover { background:#216b9c; }
-        QPushButton#secondaryAction { background:#ffffff; color:#2d6f9f; border:1px solid #d7e0e8;
-            border-radius:6px; padding:9px 13px; }
-        QPushButton#secondaryAction:hover { background:#edf4f9; }
-        QTableWidget { background:#ffffff; alternate-background-color:#f7f9fb; color:#2b3c4e;
-            border:0; gridline-color:#e6ebf0; selection-background-color:#e5f0f8;
-            selection-color:#20364a; }
-        QHeaderView::section { background:#eaf0f5; color:#42566b; border:0;
-            padding:9px 7px; font-weight:700; }
-        """
+        return build_stylesheet(self.theme)
+
+    def _update_theme_control(self):
+        if hasattr(self, "theme_button"):
+            self.theme_button.setText(
+                "☀  Tema claro" if self.theme == "dark" else "☾  Tema escuro"
+            )
+
+    def toggle_theme(self):
+        self.theme = "dark" if self.theme == "light" else "light"
+        self.settings.setValue("appearance/theme", self.theme)
+        self.setStyleSheet(self._stylesheet())
+        self._update_theme_control()
 
     def _build_pages(self):
         self._add_page("Tabelas de engenharia", self._catalog_page())
