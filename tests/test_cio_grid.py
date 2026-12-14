@@ -1,6 +1,6 @@
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QComboBox, QTableWidgetItem, QPushButton, QScrollArea
+from PySide6.QtWidgets import QApplication, QComboBox, QTableWidgetItem, QPushButton, QScrollArea, QLabel
 
 from app.ui.catalog_grid import TechnicalCatalogPage
 from app.ui.ponte_shell import PonteMainWindow
@@ -163,8 +163,9 @@ def test_required_window_resolutions_keep_analysis_inside_view(tmp_path):
         app.processEvents()
 
         scroll = window.pages[analysis_name].findChild(QScrollArea)
-        assert scroll is not None
-        assert scroll.horizontalScrollBarPolicy().name == "ScrollBarAlwaysOff"
+        assert scroll is None
+        assert window.analysis_table.horizontalScrollBarPolicy().name == "ScrollBarAsNeeded"
+        assert window.analysis_table.verticalScrollBarPolicy().name == "ScrollBarAsNeeded"
 
     window.close()
 
@@ -199,6 +200,15 @@ def test_shell_imports_csv_without_preview(monkeypatch, tmp_path):
     tables = store.list_tables(projects[0]["id"])
     assert len(tables) == 1
     assert tables[0]["name"] == "materiais"
+
+    # The catalog page must be rebuilt after an import performed after startup.
+    catalog = window.pages["Tabelas de engenharia"]
+    assert catalog.table_list.count() == 1
+    assert catalog.table_list.currentItem().text() == "materiais"
+    assert any(
+        label.text() == "LOGOTIPO OFICIAL NÃO CONFIGURADO"
+        for label in window.findChildren(QLabel)
+    )
 
     records = store.list_records(tables[0]["id"])
     assert [record["values"]["Material"] for record in records] == [
