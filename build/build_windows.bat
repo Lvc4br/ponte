@@ -90,7 +90,7 @@ if not exist "%OUTPUT_ROOT%\CIO.exe" (
 echo.
 echo BUILD CONCLUIDO.
 echo Executavel: "%OUTPUT_ROOT%\CIO.exe"
-echo Versao: 0.3.0
+echo Versao: 0.3.1
 
 certutil -hashfile "%OUTPUT_ROOT%\CIO.exe" SHA256
 
