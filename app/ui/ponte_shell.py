@@ -145,6 +145,10 @@ class PonteMainWindow(QMainWindow):
         tagline = QLabel("ENGENHARIA • INTELIGÊNCIA")
         tagline.setObjectName("tagline")
         side.addWidget(tagline)
+        logo_status = QLabel("LOGOTIPO OFICIAL NÃO CONFIGURADO")
+        logo_status.setObjectName("workspaceNote")
+        logo_status.setWordWrap(True)
+        side.addWidget(logo_status)
         line = QFrame()
         line.setFrameShape(QFrame.Shape.HLine)
         line.setObjectName("sideLine")
@@ -1280,19 +1284,38 @@ class PonteMainWindow(QMainWindow):
             QMessageBox.critical(self, "Falha na importação", str(exc))
             return
 
-        # Open the exact collection/table that has just been imported.
-        # The analysis page and importer share the same WorkspaceStore.
+        # Verify imported tables before refreshing views or reporting success.
+        imported_details = []
+        current_tables = {item["id"]: item for item in self.store.list_tables(project_id)}
+        for table_id in created:
+            table = current_tables.get(table_id)
+            if table is None:
+                QMessageBox.critical(
+                    self, "Importação incompleta",
+                    "O arquivo foi processado, mas uma das tabelas não foi localizada "
+                    "no catálogo local. A importação não será apresentada como concluída.",
+                )
+                return
+            record_count = len(self.store.list_records(table_id))
+            column_count = len(self.store.list_columns(table_id))
+            imported_details.append(
+                f"• {table['name']}: {record_count} registros · {column_count} colunas"
+            )
+
+        # Keep the exact imported table selected after rebuilding catalog and analysis.
         if created:
             self._preferred_analysis_project_id = project_id
             self._preferred_analysis_table_id = created[-1]
         self.refresh_pages()
         self.navigate("Análise de engenharia")
+        details = "\n".join(imported_details) if imported_details else "Nenhuma tabela foi criada."
         QMessageBox.information(
             self,
             "Importação concluída",
-            f"{len(created)} tabela(s) criada(s) no projeto selecionado.\n"
-            "Os dados foram gravados no workspace local.\n"
-            "O arquivo de origem permaneceu no local original.",
+            f"{len(created)} tabela(s) importada(s) para a coleção selecionada:\n\n"
+            f"{details}\n\n"
+            "Os dados foram gravados no workspace local e o arquivo de origem foi preservado.\n\n"
+            "Identidade visual: o logotipo oficial da EGT ainda não foi fornecido/configurado.",
         )
 
     def _analysis_page(self) -> QWidget:
@@ -1313,13 +1336,9 @@ class PonteMainWindow(QMainWindow):
         filters.body.setContentsMargins(12, 9, 12, 9)
         filters.body.setSpacing(6)
 
-        selectors = QGridLayout()
+        selectors = QVBoxLayout()
         selectors.setContentsMargins(0, 0, 0, 0)
-        selectors.setHorizontalSpacing(8)
-        selectors.setVerticalSpacing(3)
-        selectors.addWidget(QLabel("Coleção técnica"), 0, 0)
-        selectors.addWidget(QLabel("Tabela importada"), 0, 1)
-        selectors.addWidget(QLabel("Tipo de obra"), 0, 2)
+        selectors.setSpacing(3)
 
         self.analysis_project = QComboBox()
         for project in self.store.list_projects():
@@ -1329,21 +1348,22 @@ class PonteMainWindow(QMainWindow):
         self.analysis_work_type_filter.addItem("Todos os tipos", None)
         for work_type in self.store.WORK_TYPES:
             self.analysis_work_type_filter.addItem(work_type, work_type)
-        for widget in (self.analysis_project, self.analysis_dataset, self.analysis_work_type_filter):
+        for label_text, widget in (
+            ("Coleção técnica", self.analysis_project),
+            ("Tabela importada", self.analysis_dataset),
+            ("Tipo de obra", self.analysis_work_type_filter),
+        ):
+            label = QLabel(label_text)
+            label.setObjectName("mutedSmall")
             widget.setMinimumHeight(30)
-        selectors.addWidget(self.analysis_project, 1, 0)
-        selectors.addWidget(self.analysis_dataset, 1, 1)
-        selectors.addWidget(self.analysis_work_type_filter, 1, 2)
-        selectors.setColumnStretch(0, 1)
-        selectors.setColumnStretch(1, 2)
-        selectors.setColumnStretch(2, 1)
+            selectors.addWidget(label)
+            selectors.addWidget(widget)
         filters.body.addLayout(selectors)
 
-        # Four compact filters in a two-by-two grid preserve filtering power
-        # without pushing the result grid below the visible window.
+        # Keep each numeric range on its own row in the narrow side panel.
         filter_grid = QGridLayout()
         filter_grid.setContentsMargins(0, 0, 0, 0)
-        filter_grid.setHorizontalSpacing(8)
+        filter_grid.setHorizontalSpacing(5)
         filter_grid.setVerticalSpacing(5)
         self.analysis_filter_rows = []
         for index in range(4):
@@ -1359,14 +1379,13 @@ class PonteMainWindow(QMainWindow):
             maximum.setPlaceholderText("Máx.")
             maximum.setMinimumWidth(0)
             maximum.setMinimumHeight(29)
-            row = index // 2
-            col = (index % 2) * 3
-            filter_grid.addWidget(field, row, col)
-            filter_grid.addWidget(minimum, row, col + 1)
-            filter_grid.addWidget(maximum, row, col + 2)
-            filter_grid.setColumnStretch(col, 2)
-            filter_grid.setColumnStretch(col + 1, 1)
-            filter_grid.setColumnStretch(col + 2, 1)
+            filter_grid.addWidget(field, index, 0, 1, 2)
+            filter_grid.addWidget(minimum, index, 2)
+            filter_grid.addWidget(maximum, index, 3)
+            filter_grid.setColumnStretch(0, 2)
+            filter_grid.setColumnStretch(1, 1)
+            filter_grid.setColumnStretch(2, 1)
+            filter_grid.setColumnStretch(3, 1)
             self.analysis_filter_rows.append((field, minimum, maximum))
         filters.body.addLayout(filter_grid)
 
@@ -1390,7 +1409,8 @@ class PonteMainWindow(QMainWindow):
         self.analysis_count = QLabel("Selecione uma tabela para consultar os registros.")
         self.analysis_count.setObjectName("mutedSmall")
         filters.body.addWidget(self.analysis_count)
-        layout.addWidget(filters)
+        filters.setMinimumWidth(290)
+        filters.setMaximumWidth(330)
 
         results = Panel("DADOS ENCONTRADOS")
         results.body.setContentsMargins(10, 8, 10, 9)
@@ -1416,7 +1436,17 @@ class PonteMainWindow(QMainWindow):
         self.analysis_table.horizontalHeader().setStretchLastSection(True)
         self.analysis_table.setMinimumHeight(90)
         results.body.addWidget(self.analysis_table, 1)
-        layout.addWidget(results, 1)
+
+        # Filters stay in a compact left rail; the data grid receives the width.
+        self.analysis_workspace = QWidget()
+        workspace_layout = QHBoxLayout(self.analysis_workspace)
+        workspace_layout.setContentsMargins(0, 0, 0, 0)
+        workspace_layout.setSpacing(9)
+        self.analysis_filters_panel = filters
+        self.analysis_results_panel = results
+        workspace_layout.addWidget(filters, 0)
+        workspace_layout.addWidget(results, 1)
+        layout.addWidget(self.analysis_workspace, 1)
 
         summary = Panel("RESUMO ESTATÍSTICO")
         summary.body.setContentsMargins(10, 7, 10, 8)
@@ -2197,6 +2227,7 @@ class PonteMainWindow(QMainWindow):
             "Importar dados",
         )
         builders = {
+            "Tabelas de engenharia": self._catalog_page,
             "Importar dados": self._import_page,
             "Análise de engenharia": self._analysis_page,
         }
