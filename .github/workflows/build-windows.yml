@@ -30,6 +30,18 @@ jobs:
       - name: Baixar codigo
         uses: actions/checkout@v4
 
+      - name: Validar sintaxe do runner de teste local
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            "scripts/test-diagnostics-pilot.ps1", [ref]$tokens, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | Format-List | Out-String | Write-Error
+          }
+
       - name: Baixar Diagnostics Runtime SDK x64 validado
         shell: pwsh
         run: |
