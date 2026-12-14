@@ -114,7 +114,7 @@ class FileDropFrame(QFrame):
 class PonteMainWindow(QMainWindow):
     def __init__(self, store=None):
         super().__init__()
-        self.setWindowTitle("Cadastro Índice Obras (CIO)")
+        self.setWindowTitle("CIO — EGT Engenharia")
         self.resize(1440, 900)
         self.setMinimumSize(1120, 720)
 
@@ -139,10 +139,10 @@ class PonteMainWindow(QMainWindow):
         side.setContentsMargins(13, 22, 13, 16)
         side.setSpacing(7)
 
-        brand = QLabel("CIO")
+        brand = QLabel("EGT")
         brand.setObjectName("brand")
         side.addWidget(brand)
-        tagline = QLabel("CADASTRO ÍNDICE OBRAS")
+        tagline = QLabel("ENGENHARIA • INTELIGÊNCIA")
         tagline.setObjectName("tagline")
         side.addWidget(tagline)
         line = QFrame()
@@ -177,7 +177,7 @@ class PonteMainWindow(QMainWindow):
         content_layout.setSpacing(18)
 
         top = QHBoxLayout()
-        self.breadcrumb = QLabel("CIO  /  Base técnica")
+        self.breadcrumb = QLabel("CIO  /  Tabelas de engenharia")
         self.breadcrumb.setObjectName("breadcrumb")
         top.addWidget(self.breadcrumb)
         top.addStretch()
