@@ -18,8 +18,10 @@ Este roteiro valida o Runtime nativo dentro do CIO em Windows x64. Nesta fase, o
 ## Teste pelo VS Code
 
 1. Abra a pasta do repositório CIO no VS Code.
-2. Abra Terminal → New Terminal (PowerShell).
-3. Execute:
+2. Selecione Terminal → Run Task → **CIO: testar Diagnostics (build + smoke)**.
+3. Aguarde o build e o teste terminarem. O VS Code abrirá o terminal de resultados.
+
+Alternativamente, abra Terminal → New Terminal (PowerShell) e execute:
 
     powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-diagnostics-pilot.ps1 -Build
 
