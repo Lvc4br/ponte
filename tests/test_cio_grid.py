@@ -65,6 +65,7 @@ def test_table_sidebar_lists_legacy_tables_without_project_controls(tmp_path):
     _, store, table, page = _page(tmp_path)
     assert page.table_id == table
     assert page.table_list.currentItem().text() == "Índices"
+    assert page.table_title.text() == "Índices"
     assert not page.findChildren(QComboBox)
     page.close()
 
@@ -101,11 +102,15 @@ def test_catalog_data_appears_in_analysis_import_manager_and_reports(tmp_path):
     cards = {card[1]: card[0].text() for card in window.analysis_indicator_cards}
 
     assert len(cards) == 6
-    assert set(cards.values()) == {"Indicador cadastrado"}
+    assert cards["Paf_kg_m2"] == "20,00"
     assert all(
-        count.text() == "Catálogo fixo do projeto"
-        for _, _, _, count in window.analysis_indicator_cards
+        cards[field] == "Sem dados"
+        for field in ("Pap_kg_m2", "em_m3_m2", "Af_m2_m2")
     )
+    assert next(
+        count.text() for _, field, _, count in window.analysis_indicator_cards
+        if field == "Paf_kg_m2"
+    ) == "Média descritiva · n=3"
 
     field, minimum, maximum = window.analysis_filter_rows[0]
     field.setCurrentIndex(field.findData("span_m"))
@@ -120,11 +125,11 @@ def test_catalog_data_appears_in_analysis_import_manager_and_reports(tmp_path):
         for card in window.analysis_indicator_cards
     }
     assert len(filtered_cards) == 6
-    assert set(filtered_cards.values()) == {"Indicador cadastrado"}
-    assert all(
-        count.text() == "Catálogo fixo do projeto"
-        for _, _, _, count in window.analysis_indicator_cards
-    )
+    assert filtered_cards["Paf_kg_m2"] == "10,00"
+    assert next(
+        count.text() for _, field, _, count in window.analysis_indicator_cards
+        if field == "Paf_kg_m2"
+    ) == "Média descritiva · n=1"
 
     window._clear_analysis_filters()
 

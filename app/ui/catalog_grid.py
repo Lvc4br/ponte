@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
     QApplication, QAbstractItemView, QHBoxLayout, QInputDialog, QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QFileDialog,
-    QHeaderView,
+    QHeaderView, QMenu,
 )
 
 from app.workspace.exchange import SpreadsheetExchange
@@ -70,32 +70,71 @@ class TechnicalCatalogPage(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+
+        heading = QHBoxLayout()
+        heading.setSpacing(12)
+        title_column = QVBoxLayout()
+        title_column.setSpacing(2)
+        self.table_title = QLabel("Selecione uma tabela")
+        self.table_title.setObjectName("catalogTitle")
+        self.table_meta = QLabel("A base técnica será exibida nesta área.")
+        self.table_meta.setObjectName("mutedSmall")
+        title_column.addWidget(self.table_title)
+        title_column.addWidget(self.table_meta)
+        heading.addLayout(title_column, 1)
+
+        new_table_button = QPushButton("Nova tabela")
+        new_table_button.setObjectName("primaryAction")
+        new_table_button.clicked.connect(self.add_table)
+        heading.addWidget(new_table_button)
+        layout.addLayout(heading)
+
         toolbar = QHBoxLayout()
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Pesquisar registros na tabela atual...")
+        self.search.setPlaceholderText("Pesquisar nos registros da tabela selecionada…")
         self.search.textChanged.connect(self.apply_filter)
         toolbar.addWidget(self.search, 1)
-        layout.addLayout(toolbar)
-        for actions in (
-            (("Nova tabela", self.add_table), ("Renomear", self.rename_table), ("Excluir tabela", self.delete_table)),
-            (("Nova coluna", self.add_column), ("F" + chr(0x00f3) + "rmula", self.add_formula), ("Excluir coluna", self.delete_column), ("+ Linha", self.add_row), ("Excluir linha", self.delete_rows)),
-            (("Importar CSV", self.import_csv), ("Importar Excel", self.import_excel), ("Exportar CSV", self.export_csv), ("Exportar Excel", self.export_excel), ("Relacionar", self.manage_relation)),
-            (("Backup", self.create_backup), ("Verificar backup", self.verify_backup), ("Restaurar backup", self.restore_backup)),
+
+        add_row_button = QPushButton("Nova linha")
+        add_row_button.setObjectName("secondaryAction")
+        add_row_button.clicked.connect(self.add_row)
+        toolbar.addWidget(add_row_button)
+
+        self.more_menu = QMenu(self)
+        for label, callback in (
+            ("Renomear tabela…", self.rename_table),
+            ("Excluir tabela…", self.delete_table),
+            ("Adicionar coluna…", self.add_column),
+            ("Criar coluna calculada…", self.add_formula),
+            ("Excluir coluna…", self.delete_column),
+            ("Excluir linhas selecionadas…", self.delete_rows),
         ):
-            row = QHBoxLayout()
-            row.setSpacing(7)
-            for text, callback in actions:
-                button = QPushButton(text)
-                button.setObjectName("primaryAction" if text == "+ Linha" else "secondaryAction")
-                button.setMinimumWidth(button.sizeHint().width())
-                button.clicked.connect(callback)
-                row.addWidget(button)
-            row.addStretch(1)
-            layout.addLayout(row)
+            self.more_menu.addAction(label, callback)
+        self.more_menu.addSeparator()
+        for label, callback in (
+            ("Exportar CSV…", self.export_csv),
+            ("Exportar Excel…", self.export_excel),
+            ("Relacionar tabelas…", self.manage_relation),
+        ):
+            self.more_menu.addAction(label, callback)
+        self.more_menu.addSeparator()
+        for label, callback in (
+            ("Criar backup…", self.create_backup),
+            ("Verificar backup…", self.verify_backup),
+            ("Restaurar backup…", self.restore_backup),
+        ):
+            self.more_menu.addAction(label, callback)
+        more_button = QPushButton("Mais ações  ▾")
+        more_button.setObjectName("secondaryAction")
+        more_button.setMenu(self.more_menu)
+        toolbar.addWidget(more_button)
+        layout.addLayout(toolbar)
 
         body = QHBoxLayout()
+        body.setSpacing(10)
         self.table_list = QListWidget()
-        self.table_list.setMinimumWidth(140)
+        self.table_list.setMinimumWidth(165)
         self.table_list.setMaximumWidth(205)
         self.table_list.currentRowChanged.connect(self.select_table)
         body.addWidget(self.table_list)
@@ -142,6 +181,8 @@ class TechnicalCatalogPage(QWidget):
             self.columns = []
             self.grid.setRowCount(0)
             self.grid.setColumnCount(0)
+            self.table_title.setText("Nenhuma tabela cadastrada")
+            self.table_meta.setText("Crie uma tabela para começar a organizar os dados.")
             self.status.setText("Nenhuma tabela cadastrada. Crie uma tabela para iniciar.")
 
     def select_table(self, index):
@@ -162,6 +203,7 @@ class TechnicalCatalogPage(QWidget):
         table = self.tables[index]
         self.dirty = False
         self.table_id, self.project_id = table["id"], table["project_id"]
+        self.table_title.setText(table["name"])
         self.search.clear()
         self.refresh_grid()
 
@@ -187,6 +229,8 @@ class TechnicalCatalogPage(QWidget):
                 self.grid.setItem(row, col, item)
         self.loading = False
         self.apply_filter()
+        self.table_title.setText(next((t["name"] for t in self.tables if t["id"] == self.table_id), "Tabela selecionada"))
+        self.table_meta.setText(f"{len(records)} registros  ·  {len(self.columns)} colunas")
         self.status.setText(f"{len(records)} linha(s) · {len(self.columns)} coluna(s) · salvamento automático SQLite")
 
     def apply_filter(self, *_):
