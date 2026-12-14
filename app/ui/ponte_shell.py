@@ -1310,67 +1310,64 @@ class PonteMainWindow(QMainWindow):
         )
 
     def _analysis_page(self) -> QWidget:
-        """Scrollable analysis layout following the approved filter/results composition."""
+        """Compact filter bar, primary results grid and statistical summary."""
         page = QWidget()
         outer = QVBoxLayout(page)
         outer.setContentsMargins(0, 0, 0, 0)
+
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
         content = QWidget()
         layout = QVBoxLayout(content)
-        layout.setContentsMargins(0, 0, 10, 8)
-        layout.setSpacing(12)
+        layout.setContentsMargins(0, 0, 8, 8)
+        layout.setSpacing(10)
 
-        heading = QLabel("Análise de dados de pontes e OAEs")
-        heading.setMinimumHeight(34)
-        heading.setStyleSheet("font-size:14pt;font-weight:700;color:#26384b;")
+        heading = QLabel("Análise de engenharia")
+        heading.setObjectName("sectionHeading")
         subtitle = QLabel(
-            "Defina intervalos, combine critérios e examine os registros importados. "
-            "Indicadores técnicos aguardam validação metodológica."
+            "Filtre os registros, consulte a tabela e confira o resumo estatístico do recorte."
         )
         subtitle.setObjectName("sectionIntro")
         subtitle.setWordWrap(True)
         layout.addWidget(heading)
         layout.addWidget(subtitle)
 
-        scope = Panel("CONJUNTO DE DADOS", "Seleção vinculada ao repositório local")
-        selectors = QHBoxLayout()
-        selectors.addWidget(QLabel("Coleção técnica"))
+        filters = Panel(
+            "CONJUNTO E FILTROS",
+            "Selecione a origem dos dados e aplique critérios sem sair da área de resultados."
+        )
+        selectors = QGridLayout()
+        selectors.setHorizontalSpacing(10)
+        selectors.setVerticalSpacing(6)
+        selectors.addWidget(QLabel("Coleção técnica"), 0, 0)
         self.analysis_project = QComboBox()
         for project in self.store.list_projects():
             self.analysis_project.addItem(project["name"], project["id"])
-        selectors.addWidget(self.analysis_project, 1)
-        selectors.addWidget(QLabel("Conjunto"))
+        selectors.addWidget(self.analysis_project, 1, 0)
+        selectors.addWidget(QLabel("Tabela"), 0, 1)
         self.analysis_dataset = QComboBox()
-        selectors.addWidget(self.analysis_dataset, 2)
-        scope.body.addLayout(selectors)
-        layout.addWidget(scope)
-
-        body = QHBoxLayout()
-        body.setSpacing(14)
-        filters = Panel(
-            "Filtros por intervalo",
-            "Escolha uma coluna numérica e informe limites opcionais."
-        )
-        filters.setMinimumWidth(0)
-        filters.setMaximumWidth(460)
-        filters.body.setSpacing(10)
+        selectors.addWidget(self.analysis_dataset, 1, 1)
+        selectors.addWidget(QLabel("Tipo de obra"), 0, 2)
         self.analysis_work_type_filter = QComboBox()
-        self.analysis_work_type_filter.addItem("Selecionar tipo de obra", None)
+        self.analysis_work_type_filter.addItem("Todos os tipos", None)
         for work_type in self.store.WORK_TYPES:
             self.analysis_work_type_filter.addItem(work_type, work_type)
-        filters.body.addWidget(self.analysis_work_type_filter)
+        selectors.addWidget(self.analysis_work_type_filter, 1, 2)
+        selectors.setColumnStretch(0, 1)
+        selectors.setColumnStretch(1, 2)
+        selectors.setColumnStretch(2, 1)
+        filters.body.addLayout(selectors)
 
-        self.analysis_filter_rows = []
         grid = QGridLayout()
         grid.setHorizontalSpacing(8)
-        grid.setVerticalSpacing(8)
+        grid.setVerticalSpacing(6)
+        self.analysis_filter_rows = []
         for col, title in enumerate(("Campo numérico", "Mínimo", "Máximo")):
             label = QLabel(title)
-            label.setMinimumHeight(24)
-            label.setWordWrap(True)
+            label.setObjectName("mutedSmall")
             grid.addWidget(label, 0, col)
         grid.setColumnStretch(0, 2)
         grid.setColumnStretch(1, 1)
@@ -1378,83 +1375,49 @@ class PonteMainWindow(QMainWindow):
         for index in range(4):
             field = QComboBox()
             field.setMinimumWidth(0)
-            field.setMinimumHeight(36)
+            field.setMinimumHeight(32)
             minimum = QLineEdit()
-            minimum.setPlaceholderText("Mín.")
+            minimum.setPlaceholderText("Sem mínimo")
             minimum.setMinimumWidth(0)
-            minimum.setMinimumHeight(36)
+            minimum.setMinimumHeight(32)
             maximum = QLineEdit()
-            maximum.setPlaceholderText("Máx.")
+            maximum.setPlaceholderText("Sem máximo")
             maximum.setMinimumWidth(0)
-            maximum.setMinimumHeight(36)
+            maximum.setMinimumHeight(32)
             grid.addWidget(field, index + 1, 0)
             grid.addWidget(minimum, index + 1, 1)
             grid.addWidget(maximum, index + 1, 2)
-            grid.setRowMinimumHeight(index + 1, 42)
             self.analysis_filter_rows.append((field, minimum, maximum))
         filters.body.addLayout(grid)
 
+        filter_actions = QHBoxLayout()
         self.analysis_search = QLineEdit()
         self.analysis_search.setPlaceholderText("Pesquisar em todos os campos…")
-        self.analysis_search.setMinimumHeight(38)
-        filters.body.addWidget(self.analysis_search)
-
-        buttons = QHBoxLayout()
-        buttons.setSpacing(8)
+        self.analysis_search.setMinimumHeight(34)
+        filter_actions.addWidget(self.analysis_search, 1)
         apply_button = QPushButton("Aplicar filtros")
         apply_button.setObjectName("primaryAction")
-        apply_button.setMinimumHeight(40)
+        apply_button.setMinimumHeight(36)
         apply_button.clicked.connect(self._apply_analysis_filters)
+        filter_actions.addWidget(apply_button)
         clear_button = QPushButton("Limpar")
         clear_button.setObjectName("secondaryAction")
-        clear_button.setMinimumHeight(40)
+        clear_button.setMinimumHeight(36)
         clear_button.clicked.connect(self._clear_analysis_filters)
-        buttons.addWidget(apply_button, 1)
-        buttons.addWidget(clear_button)
-        filters.body.addLayout(buttons)
-        self.analysis_count = QLabel("Selecione um conjunto para consultar os registros.")
+        filter_actions.addWidget(clear_button)
+        filters.body.addLayout(filter_actions)
+
+        self.analysis_count = QLabel("Selecione uma tabela para consultar os registros.")
         self.analysis_count.setObjectName("mutedSmall")
-        self.analysis_count.setMinimumHeight(34)
         self.analysis_count.setWordWrap(True)
         filters.body.addWidget(self.analysis_count)
-        filters.body.addStretch(1)
-        body.addWidget(filters, 1)
-
-        right = QVBoxLayout()
-        right.setSpacing(12)
-        indicators = Panel(
-            "Médias dos indicadores de engenharia",
-            "Média aritmética descritiva dos registros exibidos; o tipo de obra e os filtros numéricos são opcionais."
-        )
-        self.analysis_total_label = QLabel("OBRAS NO RECORTE: 0")
-        self.analysis_total_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.analysis_total_label.setMinimumHeight(58)
-        self.analysis_total_label.setStyleSheet(
-            "QLabel { background:#e8f1f8; color:#173f5f; border:1px solid #bfd2e1; "
-            "border-radius:8px; padding:10px; font-size:18pt; font-weight:800; }"
-        )
-        indicators.body.addWidget(self.analysis_total_label)
-        metric_grid = QGridLayout()
-        metric_grid.setHorizontalSpacing(10)
-        metric_grid.setVerticalSpacing(8)
-        self.analysis_metric_grid = metric_grid
-        self.analysis_indicator_cards = []
-        indicators.body.addLayout(metric_grid)
-        indicator_status = QLabel(
-            "Médias descritivas, não taxas de referência de projeto. Valores ausentes não entram "
-            "como zero. Ecm* permanece associado provisoriamente ao campo em_m3_m2 e requer "
-            "confirmação da EGT."
-        )
-        indicator_status.setObjectName("mutedSmall")
-        indicator_status.setWordWrap(True)
-        indicators.body.addWidget(indicator_status)
-        right.addWidget(indicators)
+        layout.addWidget(filters)
 
         results = Panel(
-            "Resultados da seleção",
-            "Linhas da tabela importada • use as barras para percorrer colunas e registros."
+            "DADOS ENCONTRADOS",
+            "A grade apresenta exatamente os registros que atendem aos filtros ativos."
         )
-        self.analysis_results_count = QLabel("Nenhum conjunto selecionado.")
+        self.analysis_results_count = QLabel("Nenhuma tabela selecionada.")
         self.analysis_results_count.setObjectName("mutedSmall")
         results.body.addWidget(self.analysis_results_count)
         self.analysis_table = QTableWidget(0, 0)
@@ -1468,23 +1431,44 @@ class PonteMainWindow(QMainWindow):
         self.analysis_table.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.analysis_table.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.analysis_table.verticalHeader().setVisible(False)
-        self.analysis_table.verticalHeader().setDefaultSectionSize(34)
-        self.analysis_table.horizontalHeader().setDefaultSectionSize(145)
-        self.analysis_table.horizontalHeader().setMinimumSectionSize(105)
+        self.analysis_table.verticalHeader().setDefaultSectionSize(32)
+        self.analysis_table.horizontalHeader().setDefaultSectionSize(135)
+        self.analysis_table.horizontalHeader().setMinimumSectionSize(95)
         self.analysis_table.horizontalHeader().setStretchLastSection(False)
-        self.analysis_table.setMinimumHeight(350)
+        self.analysis_table.setMinimumHeight(300)
         results.body.addWidget(self.analysis_table, 1)
-        right.addWidget(results, 1)
-        body.addLayout(right, 3)
-        layout.addLayout(body, 1)
+        layout.addWidget(results, 1)
+
+        summary = Panel(
+            "RESUMO ESTATÍSTICO",
+            "Estatísticas descritivas calculadas sobre os registros encontrados; valores ausentes não são tratados como zero."
+        )
+        self.analysis_total_label = QLabel("REGISTROS NO RECORTE: 0")
+        self.analysis_total_label.setObjectName("summaryCount")
+        self.analysis_total_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.analysis_total_label.setMinimumHeight(42)
+        summary.body.addWidget(self.analysis_total_label)
+        metric_grid = QGridLayout()
+        metric_grid.setHorizontalSpacing(10)
+        metric_grid.setVerticalSpacing(8)
+        self.analysis_metric_grid = metric_grid
+        self.analysis_indicator_cards = []
+        summary.body.addLayout(metric_grid)
+        indicator_status = QLabel(
+            "Os indicadores técnicos fixos permanecem identificados como metadados até que "
+            "suas definições, unidades e fórmulas sejam formalmente validadas."
+        )
+        indicator_status.setObjectName("mutedSmall")
+        indicator_status.setWordWrap(True)
+        summary.body.addWidget(indicator_status)
+        layout.addWidget(summary)
 
         note = QLabel(
             "Integridade metodológica: os filtros consultam os valores armazenados sem alterar a origem. "
-            "Paf, Pap, Ecm, Af e aço permanecem sem cálculo até validação formal de definições, "
-            "unidades e fórmulas."
+            "Nenhum indicador será apresentado como cálculo de engenharia sem regra técnica validada."
         )
+        note.setObjectName("methodNote")
         note.setWordWrap(True)
-        note.setStyleSheet("background:#fff5e5;color:#93621f;padding:10px;border-radius:6px;")
         layout.addWidget(note)
 
         self.analysis_project.currentIndexChanged.connect(self._refresh_analysis_tables)
