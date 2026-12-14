@@ -1280,8 +1280,13 @@ class PonteMainWindow(QMainWindow):
             QMessageBox.critical(self, "Falha na importação", str(exc))
             return
 
+        # Open the exact collection/table that has just been imported.
+        # The analysis page and importer share the same WorkspaceStore.
+        if created:
+            self._preferred_analysis_project_id = project_id
+            self._preferred_analysis_table_id = created[-1]
         self.refresh_pages()
-        self.navigate("Importar dados")
+        self.navigate("Análise de engenharia")
         QMessageBox.information(
             self,
             "Importação concluída",
@@ -1291,116 +1296,109 @@ class PonteMainWindow(QMainWindow):
         )
 
     def _analysis_page(self) -> QWidget:
-        """Compact filter bar, primary results grid and statistical summary."""
+        """Compact analysis workspace; only the results table may scroll."""
         page = QWidget()
-        outer = QVBoxLayout(page)
-        outer.setContentsMargins(0, 0, 0, 0)
-
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(0, 0, 8, 8)
-        layout.setSpacing(10)
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(7)
 
         heading = QLabel("Análise de engenharia")
         heading.setObjectName("sectionHeading")
-        subtitle = QLabel(
-            "Filtre os registros, consulte a tabela e confira o resumo estatístico do recorte."
-        )
+        subtitle = QLabel("Selecione a tabela, refine os filtros e consulte os resultados.")
         subtitle.setObjectName("sectionIntro")
-        subtitle.setWordWrap(True)
         layout.addWidget(heading)
         layout.addWidget(subtitle)
 
-        filters = Panel(
-            "CONJUNTO E FILTROS",
-            "Selecione a origem dos dados e aplique critérios sem sair da área de resultados."
-        )
+        filters = Panel("FILTROS DA ANÁLISE")
+        filters.body.setContentsMargins(12, 9, 12, 9)
+        filters.body.setSpacing(6)
+
         selectors = QGridLayout()
-        selectors.setHorizontalSpacing(10)
-        selectors.setVerticalSpacing(6)
+        selectors.setContentsMargins(0, 0, 0, 0)
+        selectors.setHorizontalSpacing(8)
+        selectors.setVerticalSpacing(3)
         selectors.addWidget(QLabel("Coleção técnica"), 0, 0)
+        selectors.addWidget(QLabel("Tabela importada"), 0, 1)
+        selectors.addWidget(QLabel("Tipo de obra"), 0, 2)
+
         self.analysis_project = QComboBox()
         for project in self.store.list_projects():
             self.analysis_project.addItem(project["name"], project["id"])
-        selectors.addWidget(self.analysis_project, 1, 0)
-        selectors.addWidget(QLabel("Tabela"), 0, 1)
         self.analysis_dataset = QComboBox()
-        selectors.addWidget(self.analysis_dataset, 1, 1)
-        selectors.addWidget(QLabel("Tipo de obra"), 0, 2)
         self.analysis_work_type_filter = QComboBox()
         self.analysis_work_type_filter.addItem("Todos os tipos", None)
         for work_type in self.store.WORK_TYPES:
             self.analysis_work_type_filter.addItem(work_type, work_type)
+        for widget in (self.analysis_project, self.analysis_dataset, self.analysis_work_type_filter):
+            widget.setMinimumHeight(30)
+        selectors.addWidget(self.analysis_project, 1, 0)
+        selectors.addWidget(self.analysis_dataset, 1, 1)
         selectors.addWidget(self.analysis_work_type_filter, 1, 2)
         selectors.setColumnStretch(0, 1)
         selectors.setColumnStretch(1, 2)
         selectors.setColumnStretch(2, 1)
         filters.body.addLayout(selectors)
 
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(8)
-        grid.setVerticalSpacing(6)
+        # Four compact filters in a two-by-two grid preserve filtering power
+        # without pushing the result grid below the visible window.
+        filter_grid = QGridLayout()
+        filter_grid.setContentsMargins(0, 0, 0, 0)
+        filter_grid.setHorizontalSpacing(8)
+        filter_grid.setVerticalSpacing(5)
         self.analysis_filter_rows = []
-        for col, title in enumerate(("Campo numérico", "Mínimo", "Máximo")):
-            label = QLabel(title)
-            label.setObjectName("mutedSmall")
-            grid.addWidget(label, 0, col)
-        grid.setColumnStretch(0, 2)
-        grid.setColumnStretch(1, 1)
-        grid.setColumnStretch(2, 1)
         for index in range(4):
             field = QComboBox()
             field.setMinimumWidth(0)
-            field.setMinimumHeight(32)
+            field.setMinimumHeight(29)
+            field.addItem("Campo numérico", None)
             minimum = QLineEdit()
-            minimum.setPlaceholderText("Sem mínimo")
+            minimum.setPlaceholderText("Mín.")
             minimum.setMinimumWidth(0)
-            minimum.setMinimumHeight(32)
+            minimum.setMinimumHeight(29)
             maximum = QLineEdit()
-            maximum.setPlaceholderText("Sem máximo")
+            maximum.setPlaceholderText("Máx.")
             maximum.setMinimumWidth(0)
-            maximum.setMinimumHeight(32)
-            grid.addWidget(field, index + 1, 0)
-            grid.addWidget(minimum, index + 1, 1)
-            grid.addWidget(maximum, index + 1, 2)
+            maximum.setMinimumHeight(29)
+            row = index // 2
+            col = (index % 2) * 3
+            filter_grid.addWidget(field, row, col)
+            filter_grid.addWidget(minimum, row, col + 1)
+            filter_grid.addWidget(maximum, row, col + 2)
+            filter_grid.setColumnStretch(col, 2)
+            filter_grid.setColumnStretch(col + 1, 1)
+            filter_grid.setColumnStretch(col + 2, 1)
             self.analysis_filter_rows.append((field, minimum, maximum))
-        filters.body.addLayout(grid)
+        filters.body.addLayout(filter_grid)
 
-        filter_actions = QHBoxLayout()
+        actions = QHBoxLayout()
         self.analysis_search = QLineEdit()
         self.analysis_search.setPlaceholderText("Pesquisar em todos os campos…")
-        self.analysis_search.setMinimumHeight(34)
-        filter_actions.addWidget(self.analysis_search, 1)
-        apply_button = QPushButton("Aplicar filtros")
+        self.analysis_search.setMinimumHeight(30)
+        actions.addWidget(self.analysis_search, 1)
+        apply_button = QPushButton("Aplicar")
         apply_button.setObjectName("primaryAction")
-        apply_button.setMinimumHeight(36)
+        apply_button.setMinimumHeight(30)
         apply_button.clicked.connect(self._apply_analysis_filters)
-        filter_actions.addWidget(apply_button)
+        actions.addWidget(apply_button)
         clear_button = QPushButton("Limpar")
         clear_button.setObjectName("secondaryAction")
-        clear_button.setMinimumHeight(36)
+        clear_button.setMinimumHeight(30)
         clear_button.clicked.connect(self._clear_analysis_filters)
-        filter_actions.addWidget(clear_button)
-        filters.body.addLayout(filter_actions)
+        actions.addWidget(clear_button)
+        filters.body.addLayout(actions)
 
         self.analysis_count = QLabel("Selecione uma tabela para consultar os registros.")
         self.analysis_count.setObjectName("mutedSmall")
-        self.analysis_count.setWordWrap(True)
         filters.body.addWidget(self.analysis_count)
         layout.addWidget(filters)
 
-        results = Panel(
-            "DADOS ENCONTRADOS",
-            "A grade apresenta exatamente os registros que atendem aos filtros ativos."
-        )
+        results = Panel("DADOS ENCONTRADOS")
+        results.body.setContentsMargins(10, 8, 10, 9)
+        results.body.setSpacing(5)
         self.analysis_results_count = QLabel("Nenhuma tabela selecionada.")
         self.analysis_results_count.setObjectName("mutedSmall")
         results.body.addWidget(self.analysis_results_count)
+
         self.analysis_table = QTableWidget(0, 0)
         self.analysis_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.analysis_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -1412,67 +1410,56 @@ class PonteMainWindow(QMainWindow):
         self.analysis_table.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.analysis_table.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.analysis_table.verticalHeader().setVisible(False)
-        self.analysis_table.verticalHeader().setDefaultSectionSize(32)
-        self.analysis_table.horizontalHeader().setDefaultSectionSize(135)
-        self.analysis_table.horizontalHeader().setMinimumSectionSize(95)
-        self.analysis_table.horizontalHeader().setStretchLastSection(False)
-        self.analysis_table.setMinimumHeight(300)
+        self.analysis_table.verticalHeader().setDefaultSectionSize(27)
+        self.analysis_table.horizontalHeader().setDefaultSectionSize(125)
+        self.analysis_table.horizontalHeader().setMinimumSectionSize(85)
+        self.analysis_table.horizontalHeader().setStretchLastSection(True)
+        self.analysis_table.setMinimumHeight(90)
         results.body.addWidget(self.analysis_table, 1)
         layout.addWidget(results, 1)
 
-        summary = Panel(
-            "RESUMO ESTATÍSTICO",
-            "Estatísticas descritivas calculadas sobre os registros encontrados; valores ausentes não são tratados como zero."
-        )
+        summary = Panel("RESUMO ESTATÍSTICO")
+        summary.body.setContentsMargins(10, 7, 10, 8)
+        summary.body.setSpacing(5)
         self.analysis_total_label = QLabel("REGISTROS NO RECORTE: 0")
         self.analysis_total_label.setObjectName("summaryCount")
-        self.analysis_total_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        self.analysis_total_label.setMinimumHeight(42)
+        self.analysis_total_label.setMinimumHeight(22)
         summary.body.addWidget(self.analysis_total_label)
         metric_grid = QGridLayout()
-        metric_grid.setHorizontalSpacing(10)
-        metric_grid.setVerticalSpacing(8)
+        metric_grid.setContentsMargins(0, 0, 0, 0)
+        metric_grid.setHorizontalSpacing(7)
+        metric_grid.setVerticalSpacing(5)
         self.analysis_metric_grid = metric_grid
         self.analysis_indicator_cards = []
         summary.body.addLayout(metric_grid)
-        indicator_status = QLabel(
-            "Os indicadores técnicos fixos permanecem identificados como metadados até que "
-            "suas definições, unidades e fórmulas sejam formalmente validadas."
-        )
-        indicator_status.setObjectName("mutedSmall")
-        indicator_status.setWordWrap(True)
-        summary.body.addWidget(indicator_status)
         layout.addWidget(summary)
-
-        note = QLabel(
-            "Integridade metodológica: os filtros consultam os valores armazenados sem alterar a origem. "
-            "Nenhum indicador será apresentado como cálculo de engenharia sem regra técnica validada."
-        )
-        note.setObjectName("methodNote")
-        note.setWordWrap(True)
-        layout.addWidget(note)
 
         self.analysis_project.currentIndexChanged.connect(self._refresh_analysis_tables)
         self.analysis_dataset.currentIndexChanged.connect(self._analysis_dataset_changed)
         self.analysis_work_type_filter.currentIndexChanged.connect(self._apply_analysis_filters)
         self.analysis_search.textChanged.connect(self._apply_analysis_filters)
         self._refresh_analysis_tables()
-        scroll.setWidget(content)
-        outer.addWidget(scroll)
         return page
 
     def _refresh_analysis_tables(self, *_):
         if not hasattr(self, "analysis_dataset"):
             return
         previous_project_id = self.analysis_project.currentData()
+        previous_table_id = self.analysis_dataset.currentData()
+        preferred_project_id = getattr(self, "_preferred_analysis_project_id", None)
+        preferred_table_id = getattr(self, "_preferred_analysis_table_id", None)
         self.analysis_project.blockSignals(True)
         self.analysis_project.clear()
         for project in self.store.list_projects():
             self.analysis_project.addItem(project["name"], project["id"])
-        project_index = self.analysis_project.findData(previous_project_id)
+        project_target = preferred_project_id if preferred_project_id is not None else previous_project_id
+        project_index = self.analysis_project.findData(project_target)
         if project_index >= 0:
             self.analysis_project.setCurrentIndex(project_index)
         self.analysis_project.blockSignals(False)
+        if preferred_project_id is not None:
+            self._preferred_analysis_project_id = None
+
         self.analysis_dataset.blockSignals(True)
         self.analysis_dataset.clear()
         project_id = self.analysis_project.currentData()
@@ -1480,7 +1467,13 @@ class PonteMainWindow(QMainWindow):
             for table in self.store.list_tables(project_id):
                 count = len(self.store.list_records(table["id"]))
                 self.analysis_dataset.addItem(f'{table["name"]} · {count} registros', table["id"])
+        table_target = preferred_table_id if preferred_table_id is not None else previous_table_id
+        table_index = self.analysis_dataset.findData(table_target)
+        if table_index >= 0:
+            self.analysis_dataset.setCurrentIndex(table_index)
         self.analysis_dataset.blockSignals(False)
+        if preferred_table_id is not None:
+            self._preferred_analysis_table_id = None
         self._analysis_dataset_changed()
 
     def _analysis_dataset_changed(self, *_):
