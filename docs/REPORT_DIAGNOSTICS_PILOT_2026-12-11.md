@@ -135,3 +135,14 @@ A matriz de testes [48845717965](https://github.com/Lvc4br/ponte/actions/runs/48
 - O ZIP foi baixado e inspecionado; contém o executável único.
 
 **Conclusão atualizada:** a integração do SDK dentro do CIO.exe e o fluxo automatizado executável → DLL Diagnostics → journal → Inspector estão aprovados em CI. Isso não equivale a teste interativo manual em uma estação EGT, nem comprova Windows 7, hardware antigo, ausência de impacto de CPU/RAM ou tolerância a falhas físicas. O CIO permanece piloto, e o PR #17 continua Draft.
+
+
+## 11. Preparação do teste manual em estação local — 14/12/2026
+
+O repositório recebeu:
+- `scripts/test-diagnostics-pilot.ps1`: valida a presença da DLL e do Inspector, compila o CIO em diretório temporário quando executado com `-Build`, roda o self-test headless e valida os eventos 1/6 e o SHA-256 do journal antes/depois da inspeção;
+- `docs/CIO_DIAGNOSTICS_LOCAL_TEST.md`: instruções para obter o SDK Windows x64 e executar o teste no VS Code.
+
+O SDK de teste mais recente está no artefato [diagnostics-runtime-beta-windows](https://github.com/Lvc4br/Diagnostics/actions/runs/49305725174/artifacts/16762295825). Para este teste, copiar somente `bin/diagnostics_runtime.dll` e `bin/diag_inspect.exe` para `vendor/diagnostics/`.
+
+**Importante:** este é um piloto Runtime-only. Supervisor ainda não é iniciado pelo CIO. O teste manual no computador e a abertura interativa da interface continuam pendentes; o CI anterior [48845717947](https://github.com/Lvc4br/ponte/actions/runs/48845717947) já havia validado o smoke headless do CIO empacotado, mas usava uma versão anterior do SDK.
