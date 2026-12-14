@@ -13,7 +13,7 @@ from pathlib import Path
 
 from app.version import APP_VERSION
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QUrl, QSettings
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView, QFrame, QGridLayout, QHBoxLayout, QInputDialog,
@@ -36,6 +36,7 @@ from app.data.backup_manager import DatabaseBackupManager
 from app.core.bridge_formatters import bridge_span_text
 from app.core.models import BridgeRecord
 from app.ui.catalog_grid import TechnicalCatalogPage
+from app.ui.theme import build_stylesheet
 
 
 NAV_ITEMS = [
@@ -50,10 +51,7 @@ class MetricCard(QFrame):
     def __init__(self, title: str, value: str, note: str, accent: str = "#2f80b7"):
         super().__init__()
         self.setObjectName("metricCard")
-        self.setStyleSheet(
-            f"QFrame#metricCard {{ background:#ffffff; border:1px solid #e1e7ed; "
-            f"border-left:4px solid {accent}; border-radius:8px; }}"
-        )
+        self.setProperty("accent", accent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 13, 16, 13)
         label = QLabel(title)
@@ -116,11 +114,15 @@ class FileDropFrame(QFrame):
 class PonteMainWindow(QMainWindow):
     def __init__(self, store=None):
         super().__init__()
-        self.setWindowTitle("Cadastro Índice Obras (CIO)")
+        self.setWindowTitle("CIO — EGT Engenharia")
         self.resize(1440, 900)
         self.setMinimumSize(1120, 720)
 
         self.store = store or WorkspaceStore()
+        self.settings = QSettings("EGT", "CIO")
+        self.theme = str(self.settings.value("appearance/theme", "light")).casefold()
+        if self.theme not in {"light", "dark"}:
+            self.theme = "light"
         self.pages: dict[str, QWidget] = {}
         self.nav_buttons: dict[str, QPushButton] = {}
 
@@ -137,10 +139,10 @@ class PonteMainWindow(QMainWindow):
         side.setContentsMargins(13, 22, 13, 16)
         side.setSpacing(7)
 
-        brand = QLabel("CIO")
+        brand = QLabel("EGT")
         brand.setObjectName("brand")
         side.addWidget(brand)
-        tagline = QLabel("CADASTRO ÍNDICE OBRAS")
+        tagline = QLabel("ENGENHARIA • INTELIGÊNCIA")
         tagline.setObjectName("tagline")
         side.addWidget(tagline)
         line = QFrame()
@@ -175,11 +177,16 @@ class PonteMainWindow(QMainWindow):
         content_layout.setSpacing(18)
 
         top = QHBoxLayout()
-        self.breadcrumb = QLabel("CIO  /  Base técnica")
+        self.breadcrumb = QLabel("CIO  /  Tabelas de engenharia")
         self.breadcrumb.setObjectName("breadcrumb")
         top.addWidget(self.breadcrumb)
         top.addStretch()
-        org = QLabel("EGT Engenharia   •   ▾")
+        self.theme_button = QPushButton()
+        self.theme_button.setObjectName("themeToggle")
+        self.theme_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.theme_button.clicked.connect(self.toggle_theme)
+        top.addWidget(self.theme_button)
+        org = QLabel("EGT Engenharia")
         org.setObjectName("orgLabel")
         top.addWidget(org)
         content_layout.addLayout(top)
@@ -193,43 +200,25 @@ class PonteMainWindow(QMainWindow):
         root_layout.addWidget(content, 1)
         self.setCentralWidget(root)
         self.setStyleSheet(self._stylesheet())
+        self._update_theme_control()
 
         self._build_pages()
         self.navigate("Importar dados")
 
     def _stylesheet(self) -> str:
-        return """
-        QWidget#root { background:#f3f6f9; color:#243447; font-family:'Segoe UI'; font-size:10pt; }
-        QFrame#sidebar { background:#14283f; }
-        QLabel#brand { color:#ffffff; font-size:25px; font-weight:800; letter-spacing:1px; }
-        QLabel#tagline { color:#9fb1c4; font-size:8pt; }
-        QFrame#sideLine { color:#33485e; background:#33485e; max-height:1px; }
-        QPushButton#navButton { text-align:left; color:#c6d2df; background:transparent;
-            border:0; border-radius:6px; padding:11px 10px; font-size:9pt; }
-        QPushButton#navButton:hover { background:#203a56; color:#ffffff; }
-        QPushButton#navButton:checked { background:#25435f; color:#ffffff; font-weight:700; }
-        QLabel#workspaceNote { color:#91a5ba; font-size:8pt; border-top:1px solid #33485e; padding-top:14px; }
-        QWidget#content { background:#f3f6f9; }
-        QLabel#breadcrumb, QLabel#muted, QLabel#orgLabel { color:#748396; }
-        QLabel#orgLabel { font-size:9pt; }
-        QLabel#pageTitle { color:#1e3044; font-size:17pt; font-weight:700; }
-        QLabel#sectionIntro { color:#66778a; font-size:10pt; }
-        QLabel#metricValue { color:#26384b; font-size:24px; font-weight:750; padding:3px 0; }
-        QLabel#mutedSmall { color:#8492a2; font-size:8pt; }
-        QFrame#panel { background:#ffffff; border:1px solid #e1e7ed; border-radius:8px; }
-        QLabel#panelTitle { color:#26384b; font-size:11pt; font-weight:700; }
-        QPushButton#primaryAction { background:#287db5; color:#ffffff; border:0; border-radius:6px;
-            padding:10px 15px; font-weight:650; }
-        QPushButton#primaryAction:hover { background:#216b9c; }
-        QPushButton#secondaryAction { background:#ffffff; color:#2d6f9f; border:1px solid #d7e0e8;
-            border-radius:6px; padding:9px 13px; }
-        QPushButton#secondaryAction:hover { background:#edf4f9; }
-        QTableWidget { background:#ffffff; alternate-background-color:#f7f9fb; color:#2b3c4e;
-            border:0; gridline-color:#e6ebf0; selection-background-color:#e5f0f8;
-            selection-color:#20364a; }
-        QHeaderView::section { background:#eaf0f5; color:#42566b; border:0;
-            padding:9px 7px; font-weight:700; }
-        """
+        return build_stylesheet(self.theme)
+
+    def _update_theme_control(self):
+        if hasattr(self, "theme_button"):
+            self.theme_button.setText(
+                "☀  Tema claro" if self.theme == "dark" else "☾  Tema escuro"
+            )
+
+    def toggle_theme(self):
+        self.theme = "dark" if self.theme == "light" else "light"
+        self.settings.setValue("appearance/theme", self.theme)
+        self.setStyleSheet(self._stylesheet())
+        self._update_theme_control()
 
     def _build_pages(self):
         self._add_page("Tabelas de engenharia", self._catalog_page())
@@ -454,7 +443,7 @@ class PonteMainWindow(QMainWindow):
         intro = QHBoxLayout()
         text = QVBoxLayout()
         heading = QLabel("Acompanhe seus dados de engenharia")
-        heading.setStyleSheet("font-size:14pt;font-weight:700;color:#26384b;")
+        heading.setObjectName("sectionHeading")
         sub = QLabel("Resumo atualizado a partir dos registros locais do CIO.")
         sub.setObjectName("sectionIntro")
         text.addWidget(heading)
@@ -498,7 +487,7 @@ class PonteMainWindow(QMainWindow):
             for stamp, project_name, table_name, record_id in events[:5]:
                 line = QHBoxLayout()
                 label = QLabel(f"Registro #{record_id} • {table_name} / {project_name}")
-                label.setStyleSheet("color:#46586b;")
+                label.setObjectName("bodyLabel")
                 date_label = QLabel(stamp or "Data indisponível")
                 date_label.setObjectName("mutedSmall")
                 line.addWidget(label, 1)
@@ -527,7 +516,7 @@ class PonteMainWindow(QMainWindow):
         ]:
             line = QHBoxLayout()
             item_label = QLabel("•  " + label)
-            item_label.setStyleSheet("color:#46586b;")
+            item_label.setObjectName("bodyLabel")
             value = QLabel("Não apurado" if count is None else f"{count} registros")
             value.setObjectName("muted")
             line.addWidget(item_label, 1)
@@ -545,11 +534,11 @@ class PonteMainWindow(QMainWindow):
             ("Gerar relatório", "Resultados e evidências", "Relatórios"),
         ]:
             card = QFrame()
-            card.setStyleSheet("QFrame {background:#f7f9fb;border:1px solid #e4eaf0;border-radius:7px;}")
+            card.setObjectName("softCard")
             box = QVBoxLayout(card)
             box.setContentsMargins(13, 12, 13, 12)
             name = QLabel(title)
-            name.setStyleSheet("font-weight:700;color:#34485c;")
+            name.setObjectName("cardTitle")
             desc = QLabel(detail)
             desc.setObjectName("mutedSmall")
             link = QPushButton("Abrir módulo →")
@@ -985,7 +974,7 @@ class PonteMainWindow(QMainWindow):
 
         heading = QLabel("Importar tabela de engenharia")
         heading.setMinimumHeight(32)
-        heading.setStyleSheet("font-size:16pt;font-weight:700;color:#26384b;")
+        heading.setObjectName("sectionHeadingLarge")
         subtitle = QLabel(
             "Traga planilhas existentes para a EGT mantendo a origem e a rastreabilidade."
         )
@@ -1006,20 +995,18 @@ class PonteMainWindow(QMainWindow):
 
         self.table_manager_panel = QFrame()
         self.table_manager_panel.setObjectName("tableManagerPanel")
-        self.table_manager_panel.setStyleSheet(
-            "QFrame#tableManagerPanel {background:#ffffff;border:1px solid #dce5ed;border-radius:8px;}"
-        )
+        self.table_manager_panel.setObjectName("tableManagerPanel")
         manager_layout = QVBoxLayout(self.table_manager_panel)
         manager_layout.setContentsMargins(14, 12, 14, 12)
         manager_layout.setSpacing(9)
         manager_heading = QLabel("Gerenciamento de tabelas")
-        manager_heading.setStyleSheet("font-size:12pt;font-weight:700;color:#26384b;border:0;")
+        manager_heading.setObjectName("panelTitle")
         manager_layout.addWidget(manager_heading)
         manager_intro = QLabel(
             "Gerencie as tabelas deste projeto sem sair da tela de importação."
         )
         manager_intro.setObjectName("muted")
-        manager_intro.setStyleSheet("border:0;")
+        manager_intro.setObjectName("muted")
         manager_layout.addWidget(manager_intro)
         manager_project_row = QHBoxLayout()
         manager_project_row.addWidget(QLabel("Coleção técnica"))
@@ -1046,10 +1033,7 @@ class PonteMainWindow(QMainWindow):
         rename_managed = QPushButton("Renomear selecionada")
         rename_managed.clicked.connect(self._rename_managed_table)
         delete_managed = QPushButton("Excluir selecionada")
-        delete_managed.setStyleSheet(
-            "QPushButton {color:#a12d2d;border:1px solid #d8a4a4;padding:7px 12px;}"
-            "QPushButton:hover {background:#fff0f0;}"
-        )
+        delete_managed.setObjectName("dangerAction")
         delete_managed.clicked.connect(self._delete_managed_table)
         manager_actions.addWidget(rename_managed)
         manager_actions.addWidget(delete_managed)
@@ -1062,9 +1046,7 @@ class PonteMainWindow(QMainWindow):
         drop_area = FileDropFrame(self.select_import_file)
         drop_area.setObjectName("importDropArea")
         drop_area.setMinimumHeight(154)
-        drop_area.setStyleSheet(
-            "QFrame#importDropArea {background:#ffffff;border:1px dashed #8fb4d0;"
-            "border-radius:8px;}"        )
+        drop_area.setObjectName("importDropArea")
         drop_layout = QVBoxLayout(drop_area)
         drop_layout.setContentsMargins(22, 17, 22, 17)
         drop_layout.setSpacing(8)
@@ -1073,7 +1055,7 @@ class PonteMainWindow(QMainWindow):
         drop_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         drop_title.setMinimumHeight(30)
         drop_title.setWordWrap(True)
-        drop_title.setStyleSheet("font-size:12pt;font-weight:700;color:#294b67;border:0;")
+        drop_title.setObjectName("dropTitle")
         drop_detail = QLabel(
             ".xlsx  •  .xls  •  .csv  |  O arquivo original será preservado"
         )
@@ -1081,7 +1063,7 @@ class PonteMainWindow(QMainWindow):
         drop_detail.setMinimumHeight(24)
         drop_detail.setWordWrap(True)
         drop_detail.setObjectName("muted")
-        drop_detail.setStyleSheet("border:0;")
+        drop_detail.setObjectName("muted")
         choose = QPushButton("Selecionar arquivo")
         choose.setObjectName("primaryAction")
         choose.setMinimumHeight(42)
@@ -1111,9 +1093,7 @@ class PonteMainWindow(QMainWindow):
         for index, (number, title, detail, status) in enumerate(step_data):
             row = QFrame()
             row.setObjectName("importStepRow")
-            row.setStyleSheet(
-                "QFrame#importStepRow {background:transparent;border:0;}"
-            )
+            row.setObjectName("importStepRow")
             row_layout = QHBoxLayout(row)
             row_layout.setContentsMargins(2, 7, 2, 7)
             row_layout.setSpacing(14)
@@ -1121,24 +1101,19 @@ class PonteMainWindow(QMainWindow):
             number_label = QLabel(number)
             number_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             number_label.setFixedSize(34, 34)
-            number_label.setStyleSheet(
-                "background:#eaf3fa;color:#287db5;border-radius:17px;"
-                "font-size:9pt;font-weight:700;border:0;"
-            )
+            number_label.setObjectName("stepNumber")
 
             text_column = QVBoxLayout()
             text_column.setContentsMargins(0, 0, 0, 0)
             text_column.setSpacing(3)
             title_label = QLabel(title)
             title_label.setMinimumHeight(23)
-            title_label.setStyleSheet(
-                "font-size:10pt;font-weight:700;color:#34485c;border:0;"
-            )
+            title_label.setObjectName("stepTitle")
             detail_label = QLabel(detail)
             detail_label.setMinimumHeight(21)
             detail_label.setWordWrap(True)
             detail_label.setObjectName("mutedSmall")
-            detail_label.setStyleSheet("border:0;")
+            detail_label.setObjectName("mutedSmall")
             text_column.addWidget(title_label)
             text_column.addWidget(detail_label)
 
@@ -1148,7 +1123,7 @@ class PonteMainWindow(QMainWindow):
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             )
             status_label.setObjectName("mutedSmall")
-            status_label.setStyleSheet("border:0;")
+            status_label.setObjectName("mutedSmall")
 
             row_layout.addWidget(number_label, 0, Qt.AlignmentFlag.AlignVCenter)
             row_layout.addLayout(text_column, 1)
@@ -1159,7 +1134,7 @@ class PonteMainWindow(QMainWindow):
                 separator = QFrame()
                 separator.setFrameShape(QFrame.Shape.HLine)
                 separator.setFixedHeight(1)
-                separator.setStyleSheet("background:#edf1f5;border:0;")
+                separator.setObjectName("subtleSeparator")
                 steps.body.addWidget(separator)
 
         layout.addWidget(steps)
@@ -1169,9 +1144,7 @@ class PonteMainWindow(QMainWindow):
         )
         integrity.setMinimumHeight(42)
         integrity.setWordWrap(True)
-        integrity.setStyleSheet(
-            "background:#fff5e5;color:#93621f;padding:11px 14px;border-radius:6px;"
-        )
+        integrity.setObjectName("methodNote")
         layout.addWidget(integrity)
         layout.addStretch(1)
 
@@ -1307,8 +1280,13 @@ class PonteMainWindow(QMainWindow):
             QMessageBox.critical(self, "Falha na importação", str(exc))
             return
 
+        # Open the exact collection/table that has just been imported.
+        # The analysis page and importer share the same WorkspaceStore.
+        if created:
+            self._preferred_analysis_project_id = project_id
+            self._preferred_analysis_table_id = created[-1]
         self.refresh_pages()
-        self.navigate("Importar dados")
+        self.navigate("Análise de engenharia")
         QMessageBox.information(
             self,
             "Importação concluída",
@@ -1318,153 +1296,109 @@ class PonteMainWindow(QMainWindow):
         )
 
     def _analysis_page(self) -> QWidget:
-        """Scrollable analysis layout following the approved filter/results composition."""
+        """Compact analysis workspace; only the results table may scroll."""
         page = QWidget()
-        outer = QVBoxLayout(page)
-        outer.setContentsMargins(0, 0, 0, 0)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(0, 0, 10, 8)
-        layout.setSpacing(12)
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(7)
 
-        heading = QLabel("Análise de dados de pontes e OAEs")
-        heading.setMinimumHeight(34)
-        heading.setStyleSheet("font-size:14pt;font-weight:700;color:#26384b;")
-        subtitle = QLabel(
-            "Defina intervalos, combine critérios e examine os registros importados. "
-            "Indicadores técnicos aguardam validação metodológica."
-        )
+        heading = QLabel("Análise de engenharia")
+        heading.setObjectName("sectionHeading")
+        subtitle = QLabel("Selecione a tabela, refine os filtros e consulte os resultados.")
         subtitle.setObjectName("sectionIntro")
-        subtitle.setWordWrap(True)
         layout.addWidget(heading)
         layout.addWidget(subtitle)
 
-        scope = Panel("CONJUNTO DE DADOS", "Seleção vinculada ao repositório local")
-        selectors = QHBoxLayout()
-        selectors.addWidget(QLabel("Coleção técnica"))
+        filters = Panel("FILTROS DA ANÁLISE")
+        filters.body.setContentsMargins(12, 9, 12, 9)
+        filters.body.setSpacing(6)
+
+        selectors = QGridLayout()
+        selectors.setContentsMargins(0, 0, 0, 0)
+        selectors.setHorizontalSpacing(8)
+        selectors.setVerticalSpacing(3)
+        selectors.addWidget(QLabel("Coleção técnica"), 0, 0)
+        selectors.addWidget(QLabel("Tabela importada"), 0, 1)
+        selectors.addWidget(QLabel("Tipo de obra"), 0, 2)
+
         self.analysis_project = QComboBox()
         for project in self.store.list_projects():
             self.analysis_project.addItem(project["name"], project["id"])
-        selectors.addWidget(self.analysis_project, 1)
-        selectors.addWidget(QLabel("Conjunto"))
         self.analysis_dataset = QComboBox()
-        selectors.addWidget(self.analysis_dataset, 2)
-        scope.body.addLayout(selectors)
-        layout.addWidget(scope)
-
-        body = QHBoxLayout()
-        body.setSpacing(14)
-        filters = Panel(
-            "Filtros por intervalo",
-            "Escolha uma coluna numérica e informe limites opcionais."
-        )
-        filters.setMinimumWidth(0)
-        filters.setMaximumWidth(460)
-        filters.body.setSpacing(10)
         self.analysis_work_type_filter = QComboBox()
-        self.analysis_work_type_filter.addItem("Selecionar tipo de obra", None)
+        self.analysis_work_type_filter.addItem("Todos os tipos", None)
         for work_type in self.store.WORK_TYPES:
             self.analysis_work_type_filter.addItem(work_type, work_type)
-        filters.body.addWidget(self.analysis_work_type_filter)
+        for widget in (self.analysis_project, self.analysis_dataset, self.analysis_work_type_filter):
+            widget.setMinimumHeight(30)
+        selectors.addWidget(self.analysis_project, 1, 0)
+        selectors.addWidget(self.analysis_dataset, 1, 1)
+        selectors.addWidget(self.analysis_work_type_filter, 1, 2)
+        selectors.setColumnStretch(0, 1)
+        selectors.setColumnStretch(1, 2)
+        selectors.setColumnStretch(2, 1)
+        filters.body.addLayout(selectors)
 
+        # Four compact filters in a two-by-two grid preserve filtering power
+        # without pushing the result grid below the visible window.
+        filter_grid = QGridLayout()
+        filter_grid.setContentsMargins(0, 0, 0, 0)
+        filter_grid.setHorizontalSpacing(8)
+        filter_grid.setVerticalSpacing(5)
         self.analysis_filter_rows = []
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(8)
-        grid.setVerticalSpacing(8)
-        for col, title in enumerate(("Campo numérico", "Mínimo", "Máximo")):
-            label = QLabel(title)
-            label.setMinimumHeight(24)
-            label.setWordWrap(True)
-            grid.addWidget(label, 0, col)
-        grid.setColumnStretch(0, 2)
-        grid.setColumnStretch(1, 1)
-        grid.setColumnStretch(2, 1)
         for index in range(4):
             field = QComboBox()
             field.setMinimumWidth(0)
-            field.setMinimumHeight(36)
+            field.setMinimumHeight(29)
+            field.addItem("Campo numérico", None)
             minimum = QLineEdit()
             minimum.setPlaceholderText("Mín.")
             minimum.setMinimumWidth(0)
-            minimum.setMinimumHeight(36)
+            minimum.setMinimumHeight(29)
             maximum = QLineEdit()
             maximum.setPlaceholderText("Máx.")
             maximum.setMinimumWidth(0)
-            maximum.setMinimumHeight(36)
-            grid.addWidget(field, index + 1, 0)
-            grid.addWidget(minimum, index + 1, 1)
-            grid.addWidget(maximum, index + 1, 2)
-            grid.setRowMinimumHeight(index + 1, 42)
+            maximum.setMinimumHeight(29)
+            row = index // 2
+            col = (index % 2) * 3
+            filter_grid.addWidget(field, row, col)
+            filter_grid.addWidget(minimum, row, col + 1)
+            filter_grid.addWidget(maximum, row, col + 2)
+            filter_grid.setColumnStretch(col, 2)
+            filter_grid.setColumnStretch(col + 1, 1)
+            filter_grid.setColumnStretch(col + 2, 1)
             self.analysis_filter_rows.append((field, minimum, maximum))
-        filters.body.addLayout(grid)
+        filters.body.addLayout(filter_grid)
 
+        actions = QHBoxLayout()
         self.analysis_search = QLineEdit()
         self.analysis_search.setPlaceholderText("Pesquisar em todos os campos…")
-        self.analysis_search.setMinimumHeight(38)
-        filters.body.addWidget(self.analysis_search)
-
-        buttons = QHBoxLayout()
-        buttons.setSpacing(8)
-        apply_button = QPushButton("Aplicar filtros")
+        self.analysis_search.setMinimumHeight(30)
+        actions.addWidget(self.analysis_search, 1)
+        apply_button = QPushButton("Aplicar")
         apply_button.setObjectName("primaryAction")
-        apply_button.setMinimumHeight(40)
+        apply_button.setMinimumHeight(30)
         apply_button.clicked.connect(self._apply_analysis_filters)
+        actions.addWidget(apply_button)
         clear_button = QPushButton("Limpar")
         clear_button.setObjectName("secondaryAction")
-        clear_button.setMinimumHeight(40)
+        clear_button.setMinimumHeight(30)
         clear_button.clicked.connect(self._clear_analysis_filters)
-        buttons.addWidget(apply_button, 1)
-        buttons.addWidget(clear_button)
-        filters.body.addLayout(buttons)
-        self.analysis_count = QLabel("Selecione um conjunto para consultar os registros.")
+        actions.addWidget(clear_button)
+        filters.body.addLayout(actions)
+
+        self.analysis_count = QLabel("Selecione uma tabela para consultar os registros.")
         self.analysis_count.setObjectName("mutedSmall")
-        self.analysis_count.setMinimumHeight(34)
-        self.analysis_count.setWordWrap(True)
         filters.body.addWidget(self.analysis_count)
-        filters.body.addStretch(1)
-        body.addWidget(filters, 1)
+        layout.addWidget(filters)
 
-        right = QVBoxLayout()
-        right.setSpacing(12)
-        indicators = Panel(
-            "Médias dos indicadores de engenharia",
-            "Média aritmética descritiva dos registros exibidos; o tipo de obra e os filtros numéricos são opcionais."
-        )
-        self.analysis_total_label = QLabel("OBRAS NO RECORTE: 0")
-        self.analysis_total_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.analysis_total_label.setMinimumHeight(58)
-        self.analysis_total_label.setStyleSheet(
-            "QLabel { background:#e8f1f8; color:#173f5f; border:1px solid #bfd2e1; "
-            "border-radius:8px; padding:10px; font-size:18pt; font-weight:800; }"
-        )
-        indicators.body.addWidget(self.analysis_total_label)
-        metric_grid = QGridLayout()
-        metric_grid.setHorizontalSpacing(10)
-        metric_grid.setVerticalSpacing(8)
-        self.analysis_metric_grid = metric_grid
-        self.analysis_indicator_cards = []
-        indicators.body.addLayout(metric_grid)
-        indicator_status = QLabel(
-            "Médias descritivas, não taxas de referência de projeto. Valores ausentes não entram "
-            "como zero. Ecm* permanece associado provisoriamente ao campo em_m3_m2 e requer "
-            "confirmação da EGT."
-        )
-        indicator_status.setObjectName("mutedSmall")
-        indicator_status.setWordWrap(True)
-        indicators.body.addWidget(indicator_status)
-        right.addWidget(indicators)
-
-        results = Panel(
-            "Resultados da seleção",
-            "Linhas da tabela importada • use as barras para percorrer colunas e registros."
-        )
-        self.analysis_results_count = QLabel("Nenhum conjunto selecionado.")
+        results = Panel("DADOS ENCONTRADOS")
+        results.body.setContentsMargins(10, 8, 10, 9)
+        results.body.setSpacing(5)
+        self.analysis_results_count = QLabel("Nenhuma tabela selecionada.")
         self.analysis_results_count.setObjectName("mutedSmall")
         results.body.addWidget(self.analysis_results_count)
+
         self.analysis_table = QTableWidget(0, 0)
         self.analysis_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.analysis_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -1476,46 +1410,56 @@ class PonteMainWindow(QMainWindow):
         self.analysis_table.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.analysis_table.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.analysis_table.verticalHeader().setVisible(False)
-        self.analysis_table.verticalHeader().setDefaultSectionSize(34)
-        self.analysis_table.horizontalHeader().setDefaultSectionSize(145)
-        self.analysis_table.horizontalHeader().setMinimumSectionSize(105)
-        self.analysis_table.horizontalHeader().setStretchLastSection(False)
-        self.analysis_table.setMinimumHeight(350)
+        self.analysis_table.verticalHeader().setDefaultSectionSize(27)
+        self.analysis_table.horizontalHeader().setDefaultSectionSize(125)
+        self.analysis_table.horizontalHeader().setMinimumSectionSize(85)
+        self.analysis_table.horizontalHeader().setStretchLastSection(True)
+        self.analysis_table.setMinimumHeight(90)
         results.body.addWidget(self.analysis_table, 1)
-        right.addWidget(results, 1)
-        body.addLayout(right, 3)
-        layout.addLayout(body, 1)
+        layout.addWidget(results, 1)
 
-        note = QLabel(
-            "Integridade metodológica: os filtros consultam os valores armazenados sem alterar a origem. "
-            "Paf, Pap, Ecm, Af e aço permanecem sem cálculo até validação formal de definições, "
-            "unidades e fórmulas."
-        )
-        note.setWordWrap(True)
-        note.setStyleSheet("background:#fff5e5;color:#93621f;padding:10px;border-radius:6px;")
-        layout.addWidget(note)
+        summary = Panel("RESUMO ESTATÍSTICO")
+        summary.body.setContentsMargins(10, 7, 10, 8)
+        summary.body.setSpacing(5)
+        self.analysis_total_label = QLabel("REGISTROS NO RECORTE: 0")
+        self.analysis_total_label.setObjectName("summaryCount")
+        self.analysis_total_label.setMinimumHeight(22)
+        summary.body.addWidget(self.analysis_total_label)
+        metric_grid = QGridLayout()
+        metric_grid.setContentsMargins(0, 0, 0, 0)
+        metric_grid.setHorizontalSpacing(7)
+        metric_grid.setVerticalSpacing(5)
+        self.analysis_metric_grid = metric_grid
+        self.analysis_indicator_cards = []
+        summary.body.addLayout(metric_grid)
+        layout.addWidget(summary)
 
         self.analysis_project.currentIndexChanged.connect(self._refresh_analysis_tables)
         self.analysis_dataset.currentIndexChanged.connect(self._analysis_dataset_changed)
         self.analysis_work_type_filter.currentIndexChanged.connect(self._apply_analysis_filters)
         self.analysis_search.textChanged.connect(self._apply_analysis_filters)
         self._refresh_analysis_tables()
-        scroll.setWidget(content)
-        outer.addWidget(scroll)
         return page
 
     def _refresh_analysis_tables(self, *_):
         if not hasattr(self, "analysis_dataset"):
             return
         previous_project_id = self.analysis_project.currentData()
+        previous_table_id = self.analysis_dataset.currentData()
+        preferred_project_id = getattr(self, "_preferred_analysis_project_id", None)
+        preferred_table_id = getattr(self, "_preferred_analysis_table_id", None)
         self.analysis_project.blockSignals(True)
         self.analysis_project.clear()
         for project in self.store.list_projects():
             self.analysis_project.addItem(project["name"], project["id"])
-        project_index = self.analysis_project.findData(previous_project_id)
+        project_target = preferred_project_id if preferred_project_id is not None else previous_project_id
+        project_index = self.analysis_project.findData(project_target)
         if project_index >= 0:
             self.analysis_project.setCurrentIndex(project_index)
         self.analysis_project.blockSignals(False)
+        if preferred_project_id is not None:
+            self._preferred_analysis_project_id = None
+
         self.analysis_dataset.blockSignals(True)
         self.analysis_dataset.clear()
         project_id = self.analysis_project.currentData()
@@ -1523,7 +1467,13 @@ class PonteMainWindow(QMainWindow):
             for table in self.store.list_tables(project_id):
                 count = len(self.store.list_records(table["id"]))
                 self.analysis_dataset.addItem(f'{table["name"]} · {count} registros', table["id"])
+        table_target = preferred_table_id if preferred_table_id is not None else previous_table_id
+        table_index = self.analysis_dataset.findData(table_target)
+        if table_index >= 0:
+            self.analysis_dataset.setCurrentIndex(table_index)
         self.analysis_dataset.blockSignals(False)
+        if preferred_table_id is not None:
+            self._preferred_analysis_table_id = None
         self._analysis_dataset_changed()
 
     def _analysis_dataset_changed(self, *_):
@@ -1540,7 +1490,7 @@ class PonteMainWindow(QMainWindow):
             self.analysis_filtered_records = []
             self.analysis_count.setText("Esta coleção ainda não possui tabelas técnicas.")
             self.analysis_results_count.setText("Nenhum conjunto selecionado.")
-            self.analysis_total_label.setText("OBRAS NO RECORTE: 0")
+            self.analysis_total_label.setText("REGISTROS NO RECORTE: 0")
             self.analysis_table.clear()
             self.analysis_table.setRowCount(0)
             self.analysis_table.setColumnCount(0)
@@ -1594,7 +1544,7 @@ class PonteMainWindow(QMainWindow):
         self.analysis_table.setRowCount(0)
         self.analysis_count.setText(message)
         self.analysis_results_count.setText(message)
-        self.analysis_total_label.setText("OBRAS NO RECORTE: 0")
+        self.analysis_total_label.setText("REGISTROS NO RECORTE: 0")
         self._update_analysis_indicators([])
         self._refresh_report_fields()
 
@@ -1673,7 +1623,7 @@ class PonteMainWindow(QMainWindow):
             + (f" · pesquisa: '{needle}'" if needle else "")
         )
         self.analysis_count.setText(message)
-        self.analysis_total_label.setText(f"OBRAS NO RECORTE: {len(selected)}")
+        self.analysis_total_label.setText(f"REGISTROS NO RECORTE: {len(selected)}")
         self.analysis_results_count.setText(message)
         # A média usa exatamente o recorte exibido. Sem tipo selecionado, considera todos os tipos;
         # filtros numéricos isolados (inclusive somente máximo) também geram médias.
@@ -1697,9 +1647,7 @@ class PonteMainWindow(QMainWindow):
         for index, (name, unit_text, field_name) in enumerate(ENGINEERING_INDICATORS):
             card = QFrame()
             card.setMinimumHeight(82)
-            card.setStyleSheet(
-                "QFrame {background:#f4f7fa;border:1px solid #e1e7ed;border-radius:6px;}"
-            )
+            card.setObjectName("indicatorCard")
 
             box = QVBoxLayout(card)
             box.setContentsMargins(9, 7, 9, 7)
@@ -1708,28 +1656,43 @@ class PonteMainWindow(QMainWindow):
             label.setObjectName("mutedSmall")
             label.setWordWrap(True)
 
-            value = QLabel("Indicador cadastrado")
-            value.setStyleSheet("font-size:12pt;font-weight:700;color:#294b67;")
+            value = QLabel("Sem dados")
+            value.setObjectName("indicatorValue")
 
             unit = QLabel(unit_text)
             unit.setObjectName("mutedSmall")
 
-            count = QLabel("Catálogo fixo do projeto")
+            count = QLabel("0 valores numéricos válidos")
             count.setObjectName("mutedSmall")
 
             box.addWidget(label)
             box.addWidget(value)
             box.addWidget(unit)
             box.addWidget(count)
-            grid.addWidget(card, index // 2, index % 2)
-            self.analysis_indicator_cards.append((value, field_name, 2, count))
+            grid.addWidget(card, index // 3, index % 3)
+            self.analysis_indicator_cards.append((value, field_name, unit_text, count))
 
-        grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(1, 1)
+        for column in range(3):
+            grid.setColumnStretch(column, 1)
 
     def _update_analysis_indicators(self, records=None):
-        # Indicadores sao metadados fixos; filtros e importacoes nao os alteram.
-        return
+        """Show descriptive means of stored values for the fixed indicator fields."""
+        records = records or []
+        for value_label, field_name, unit_text, count_label in self.analysis_indicator_cards:
+            values = [
+                self._analysis_number((record.get("values") or {}).get(field_name))
+                for record in records
+            ]
+            valid = [number for number in values if number is not None]
+            if not valid:
+                value_label.setText("Sem dados")
+                count_label.setText("0 valores numéricos válidos")
+                continue
+
+            average = sum(valid) / len(valid)
+            formatted = f"{average:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+            value_label.setText(formatted)
+            count_label.setText(f"Média descritiva · n={len(valid)}")
 
     def _reports_page(self) -> QWidget:
         """Create editable reports from the exact records shown in engineering analysis."""
@@ -1739,7 +1702,7 @@ class PonteMainWindow(QMainWindow):
         layout.setSpacing(14)
 
         heading = QLabel("Relatórios e exportações")
-        heading.setStyleSheet("font-size:14pt;font-weight:700;color:#26384b;")
+        heading.setObjectName("sectionHeading")
         subtitle = QLabel(
             "Gere documentos editáveis e PDF com tabelas e gráficos construídos a partir "
             "dos registros reais exibidos na Análise de engenharia."
@@ -1806,7 +1769,7 @@ class PonteMainWindow(QMainWindow):
             "ou conclusão de engenharia."
         )
         note.setWordWrap(True)
-        note.setStyleSheet("background:#fff5e5;color:#93621f;padding:11px;border-radius:6px;")
+        note.setObjectName("methodNote")
         layout.addWidget(note)
         layout.addStretch(1)
         self._refresh_report_fields()
@@ -1929,7 +1892,7 @@ class PonteMainWindow(QMainWindow):
         layout.setSpacing(14)
 
         heading = QLabel("Repositório documental do empreendimento")
-        heading.setStyleSheet("font-size:14pt;font-weight:700;color:#26384b;")
+        heading.setObjectName("sectionHeading")
         subtitle = QLabel(
             "Consulte arquivos indexados neste dispositivo. O catálogo preserva o caminho, "            "o hash e o resultado da extração; indexação não significa aprovação técnica."
         )
@@ -2126,7 +2089,7 @@ class PonteMainWindow(QMainWindow):
         panel = Panel(title, description)
         note = QLabel("Estado da integração: módulo em construção. Esta tela não usa números fictícios nem declara cálculos como validados.")
         note.setWordWrap(True)
-        note.setStyleSheet("background:#f4f7fa;color:#607286;padding:14px;border-radius:6px;")
+        note.setObjectName("infoNote")
         panel.body.addWidget(note)
         button = QPushButton(action)
         button.setObjectName("primaryAction")
