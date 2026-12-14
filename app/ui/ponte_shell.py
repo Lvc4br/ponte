@@ -1899,7 +1899,7 @@ class PonteMainWindow(QMainWindow):
         layout.setSpacing(14)
 
         heading = QLabel("Repositório documental do empreendimento")
-        heading.setStyleSheet("font-size:14pt;font-weight:700;color:#26384b;")
+        heading.setObjectName("sectionHeading")
         subtitle = QLabel(
             "Consulte arquivos indexados neste dispositivo. O catálogo preserva o caminho, "            "o hash e o resultado da extração; indexação não significa aprovação técnica."
         )
