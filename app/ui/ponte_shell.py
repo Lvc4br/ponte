@@ -1497,7 +1497,7 @@ class PonteMainWindow(QMainWindow):
             self.analysis_filtered_records = []
             self.analysis_count.setText("Esta coleção ainda não possui tabelas técnicas.")
             self.analysis_results_count.setText("Nenhum conjunto selecionado.")
-            self.analysis_total_label.setText("OBRAS NO RECORTE: 0")
+            self.analysis_total_label.setText("REGISTROS NO RECORTE: 0")
             self.analysis_table.clear()
             self.analysis_table.setRowCount(0)
             self.analysis_table.setColumnCount(0)
@@ -1551,7 +1551,7 @@ class PonteMainWindow(QMainWindow):
         self.analysis_table.setRowCount(0)
         self.analysis_count.setText(message)
         self.analysis_results_count.setText(message)
-        self.analysis_total_label.setText("OBRAS NO RECORTE: 0")
+        self.analysis_total_label.setText("REGISTROS NO RECORTE: 0")
         self._update_analysis_indicators([])
         self._refresh_report_fields()
 
@@ -1630,7 +1630,7 @@ class PonteMainWindow(QMainWindow):
             + (f" · pesquisa: '{needle}'" if needle else "")
         )
         self.analysis_count.setText(message)
-        self.analysis_total_label.setText(f"OBRAS NO RECORTE: {len(selected)}")
+        self.analysis_total_label.setText(f"REGISTROS NO RECORTE: {len(selected)}")
         self.analysis_results_count.setText(message)
         # A média usa exatamente o recorte exibido. Sem tipo selecionado, considera todos os tipos;
         # filtros numéricos isolados (inclusive somente máximo) também geram médias.
