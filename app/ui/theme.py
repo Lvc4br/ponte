@@ -62,6 +62,31 @@ def build_stylesheet(theme: str = "light") -> str:
         background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 9px;
     }}
     QLabel#panelTitle {{ color: {c['text']}; font-size: 11pt; font-weight: 700; }}
+    QLabel#sectionHeading {{ color: {c['text']}; font-size: 14pt; font-weight: 700; }}
+    QLabel#sectionHeadingLarge {{ color: {c['text']}; font-size: 16pt; font-weight: 700; }}
+    QLabel#bodyLabel, QLabel#cardTitle, QLabel#dropTitle, QLabel#stepTitle {{ color: {c['text']}; }}
+    QLabel#cardTitle, QLabel#stepTitle {{ font-weight: 700; }}
+    QLabel#dropTitle {{ font-size: 12pt; font-weight: 700; }}
+    QLabel#stepNumber {{
+        background: {c['selection']}; color: {c['primary']}; border-radius: 17px;
+        font-size: 9pt; font-weight: 700;
+    }}
+    QLabel#methodNote {{
+        background: {c['surface_alt']}; color: {c['muted']}; padding: 10px 12px; border-radius: 6px;
+    }}
+    QLabel#infoNote {{
+        background: {c['surface_alt']}; color: {c['muted']}; padding: 14px; border-radius: 6px;
+    }}
+    QFrame#softCard, QFrame#tableManagerPanel, QFrame#importDropArea, QFrame#indicatorCard {{
+        background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 8px;
+    }}
+    QFrame#importDropArea {{ border: 1px dashed {c['primary']}; }}
+    QFrame#subtleSeparator {{ background: {c['border']}; border: 0; }}
+    QPushButton#dangerAction {{
+        color: #c45a5a; background: {c['surface']}; border: 1px solid #b96a6a;
+        border-radius: 6px; padding: 7px 12px;
+    }}
+    QPushButton#dangerAction:hover {{ background: {c['surface_alt']}; }}
     QLabel#catalogTitle {{ color: {c['text']}; font-size: 15pt; font-weight: 700; }}
     QLabel#sectionHeading {{ color: {c['text']}; font-size: 14pt; font-weight: 700; }}
     QLabel#summaryCount {{ color: {c['primary']}; font-size: 12pt; font-weight: 750; }}
