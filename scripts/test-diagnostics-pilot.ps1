@@ -27,7 +27,7 @@ if ($Build) {
 } else { $exe = Join-Path $repoRoot "dist\CIO.exe" }
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "CIO.exe nao encontrado: $exe. Execute com -Build." }
 
-$resultsRoot = Join-Path $OutputRoot "diagnostics-test-results"
+$resultsRoot = Join-Path $OutputRoot ("diagnostics-test-results\\" + (Get-Date -Format "yyyyMMdd-HHmmss"))
 $journalDir = Join-Path $resultsRoot "journal"
 New-Item -ItemType Directory -Force -Path $journalDir | Out-Null
 $stdout = Join-Path $resultsRoot "cio-self-test.stdout.log"
