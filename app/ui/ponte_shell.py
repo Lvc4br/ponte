@@ -145,6 +145,10 @@ class PonteMainWindow(QMainWindow):
         tagline = QLabel("ENGENHARIA • INTELIGÊNCIA")
         tagline.setObjectName("tagline")
         side.addWidget(tagline)
+        logo_status = QLabel("LOGOTIPO OFICIAL NÃO CONFIGURADO")
+        logo_status.setObjectName("workspaceNote")
+        logo_status.setWordWrap(True)
+        side.addWidget(logo_status)
         line = QFrame()
         line.setFrameShape(QFrame.Shape.HLine)
         line.setObjectName("sideLine")
@@ -1280,19 +1284,38 @@ class PonteMainWindow(QMainWindow):
             QMessageBox.critical(self, "Falha na importação", str(exc))
             return
 
-        # Open the exact collection/table that has just been imported.
-        # The analysis page and importer share the same WorkspaceStore.
+        # Verify imported tables before refreshing views or reporting success.
+        imported_details = []
+        current_tables = {item["id"]: item for item in self.store.list_tables(project_id)}
+        for table_id in created:
+            table = current_tables.get(table_id)
+            if table is None:
+                QMessageBox.critical(
+                    self, "Importação incompleta",
+                    "O arquivo foi processado, mas uma das tabelas não foi localizada "
+                    "no catálogo local. A importação não será apresentada como concluída.",
+                )
+                return
+            record_count = len(self.store.list_records(table_id))
+            column_count = len(self.store.list_columns(table_id))
+            imported_details.append(
+                f"• {table['name']}: {record_count} registros · {column_count} colunas"
+            )
+
+        # Keep the exact imported table selected after rebuilding catalog and analysis.
         if created:
             self._preferred_analysis_project_id = project_id
             self._preferred_analysis_table_id = created[-1]
         self.refresh_pages()
         self.navigate("Análise de engenharia")
+        details = "\n".join(imported_details) if imported_details else "Nenhuma tabela foi criada."
         QMessageBox.information(
             self,
             "Importação concluída",
-            f"{len(created)} tabela(s) criada(s) no projeto selecionado.\n"
-            "Os dados foram gravados no workspace local.\n"
-            "O arquivo de origem permaneceu no local original.",
+            f"{len(created)} tabela(s) importada(s) para a coleção selecionada:\n\n"
+            f"{details}\n\n"
+            "Os dados foram gravados no workspace local e o arquivo de origem foi preservado.\n\n"
+            "Identidade visual: o logotipo oficial da EGT ainda não foi fornecido/configurado.",
         )
 
     def _analysis_page(self) -> QWidget:
@@ -2197,6 +2220,7 @@ class PonteMainWindow(QMainWindow):
             "Importar dados",
         )
         builders = {
+            "Tabelas de engenharia": self._catalog_page,
             "Importar dados": self._import_page,
             "Análise de engenharia": self._analysis_page,
         }
