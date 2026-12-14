@@ -62,6 +62,11 @@ def build_stylesheet(theme: str = "light") -> str:
         background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 9px;
     }}
     QLabel#panelTitle {{ color: {c['text']}; font-size: 11pt; font-weight: 700; }}
+    QLabel#catalogTitle {{ color: {c['text']}; font-size: 15pt; font-weight: 700; }}
+    QLabel#sectionHeading {{ color: {c['text']}; font-size: 14pt; font-weight: 700; }}
+    QLabel#summaryCount {{ color: {c['primary']}; font-size: 12pt; font-weight: 750; }}
+    QLabel#indicatorValue {{ color: {c['text']}; font-size: 13pt; font-weight: 750; }}
+    QLabel#methodNote {{ background: {c['surface_alt']}; color: {c['muted']}; padding: 9px 12px; border-radius: 6px; }}
     QPushButton#primaryAction {{
         background: {c['primary']}; color: #ffffff; border: 0; border-radius: 7px;
         padding: 9px 14px; font-weight: 650;
