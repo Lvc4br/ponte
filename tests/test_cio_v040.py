@@ -104,6 +104,9 @@ def test_v040_catalog_and_reports_use_real_workspace_records(tmp_path):
     assert catalog.v040_metrics["collections"].text() == "1"
     assert catalog.v040_metrics["records"].text() == "2"
     assert catalog.catalog_collection_filter.findData(project_id) >= 0
+    assert catalog.catalog_table.rowCount() == 1
+    assert catalog.catalog_table.item(0, 0).text() == "Quantitativos"
+    assert catalog.catalog_table.item(0, 2).text() == "2"
 
     window.navigate("Relatórios")
     assert window.report_preview_table.rowCount() == 2
