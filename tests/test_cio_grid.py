@@ -175,6 +175,9 @@ def test_required_window_resolutions_keep_analysis_inside_view(tmp_path):
         assert workspace_layout.indexOf(window.analysis_results_panel) == 1
         assert window.analysis_filters_panel.isHidden()
         assert not window.analysis_filters_toggle.isChecked()
+        assert window.analysis_filters_panel.minimumHeight() >= 250
+        filter_grid = window.analysis_filters_panel.body.itemAt(2).layout()
+        assert all(filter_grid.rowMinimumHeight(row) >= 30 for row in range(4))
         window.analysis_filters_toggle.click()
         app.processEvents()
         assert not window.analysis_filters_panel.isHidden()
