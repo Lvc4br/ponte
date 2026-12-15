@@ -1,19 +1,31 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 from app.diagnostics.runtime import DIAG_EVENT_APP_START, DiagnosticsRuntime
 from app.ui.lovable_webview import CIO40WebWindow
 
 
-def main() -> int:
-    if "--diagnostics-self-test" in sys.argv:
-        diagnostics = DiagnosticsRuntime()
-        if diagnostics.start():
-            diagnostics.emit_lifecycle(DIAG_EVENT_APP_START)
+def _run_diagnostics_self_test(storage_directory: str) -> int:
+    diagnostics = DiagnosticsRuntime(storage_directory=Path(storage_directory))
+    if not diagnostics.start():
+        return 10
+    if not diagnostics.emit_lifecycle(DIAG_EVENT_APP_START):
         diagnostics.close()
-        print("diagnostics-self-test: ok")
-        return 0
+        return 11
+    diagnostics.close(timeout_ms=5000)
+    journal = Path(storage_directory) / "events.bin"
+    if not journal.is_file() or journal.stat().st_size < 2 * 72:
+        return 12
+    return 0
+
+
+def main() -> int:
+    if len(sys.argv) >= 2 and sys.argv[1] == "--diagnostics-self-test":
+        if len(sys.argv) != 3:
+            return 2
+        return _run_diagnostics_self_test(sys.argv[2])
 
     if "--webview-smoke-test" in sys.argv:
         window = CIO40WebWindow()
