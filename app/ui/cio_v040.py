@@ -275,6 +275,7 @@ class CIO40MainWindow(PonteMainWindow):
 
         sidebar_layout.addStretch(1)
         local_card = QFrame()
+        self.v040_local_card = local_card
         local_card.setObjectName("v040LocalCard")
         local_layout = QVBoxLayout(local_card)
         local_layout.setContentsMargins(11, 10, 11, 10)
@@ -469,6 +470,7 @@ class CIO40MainWindow(PonteMainWindow):
         for widget in self.v040_sidebar.findChildren(QLabel):
             if widget.objectName() in hidden_labels:
                 widget.setVisible(not compact)
+        self.v040_local_card.setVisible(not compact)
         for title, button in self.v040_nav_buttons.items():
             symbol = next(symbol for label, symbol in V040_NAVIGATION if label == title)
             button.setText(symbol if compact else f"{symbol}    {title}")
@@ -509,11 +511,6 @@ class CIO40MainWindow(PonteMainWindow):
         self.settings.setValue("appearance/theme", self.theme)
         self.setStyleSheet(self._v040_stylesheet())
         self._update_theme_control()
-
-    def _v040_change_sidebar(self):
-        self._v040_sidebar_mode = self.v040_sidebar_combo.currentData()
-        self.settings.setValue("appearance/sidebar", self._v040_sidebar_mode)
-        self._v040_apply_sidebar_mode()
 
     def toggle_theme(self):
         self.theme = "dark" if self.theme == "light" else "light"
