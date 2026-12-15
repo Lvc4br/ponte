@@ -93,7 +93,9 @@ class CioLocalBridge(QObject):
                     project, table = current
                     table_id = int(table["id"])
                     retained.add(raw_id)
-                    self.store.update_table(table_id, name=name, description=str(item.get("description", "")))
+                    description = str(item.get("description", ""))
+                    if table["name"] != name or str(table.get("description") or "") != description:
+                        self.store.update_table(table_id, name=name, description=description)
                     if int(project["id"]) != int(project_id):
                         with self.store._connect() as db:
                             db.execute("UPDATE workspace_tables SET project_id=? WHERE id=?", (int(project_id), table_id))
@@ -128,7 +130,10 @@ class CioLocalBridge(QObject):
                         data_type = "json"
                     self.store.add_column(table_id, field, data_type)
                     schema_names.add(field)
-                existing_ids = {str(record["id"]) for record in self.store.list_records(table_id)}
+                existing_records = {
+                    str(record["id"]): record["values"]
+                    for record in self.store.list_records(table_id)
+                }
                 saved_record_ids = []
                 for row in rows:
                     values = {
@@ -137,11 +142,14 @@ class CioLocalBridge(QObject):
                         and key not in formula_names
                     }
                     record_id = row.get("__record_id")
-                    if record_id is not None and str(record_id) in existing_ids:
-                        self.store.update_record(int(record_id), values)
+                    if record_id is not None and str(record_id) in existing_records:
+                        previous_values = existing_records[str(record_id)]
+                        changed = any(previous_values.get(key) != value for key, value in values.items())
+                        if changed:
+                            self.store.update_record(int(record_id), values)
                     else:
                         record_id = self.store.insert_record(table_id, values)
-                        existing_ids.add(str(record_id))
+                        existing_records[str(record_id)] = values
                     saved_record_ids.append(str(record_id))
                     work_type = row.get("__work_type") or row.get("tipo_obra")
                     if work_type in self.store.WORK_TYPES:
