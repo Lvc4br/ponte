@@ -14,7 +14,7 @@ Set-Location ..\..
 python main.py
 ```
 
-A janela desktop usa o WebView2 já instalado no Windows (via pywebview), sem empacotar outro Chromium. A API Python/JavaScript lê e grava os dados na `WorkspaceStore` SQLite local. CSV/XLSX são lidos no navegador embarcado; exportações são salvas em arquivo local e relatórios PDF são gerados pelo Qt WebEngine.
+A janela desktop usa o WebView2 já instalado no Windows (via pywebview), sem empacotar outro Chromium. A API Python/JavaScript lê e grava os dados na `WorkspaceStore` SQLite local. CSV/XLSX são lidos no navegador embarcado; exportações são salvas em arquivo local e relatórios PDF usam a janela nativa de impressão do WebView2.
 
 ## Executável
 
