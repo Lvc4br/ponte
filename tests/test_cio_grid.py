@@ -167,12 +167,20 @@ def test_required_window_resolutions_keep_analysis_inside_view(tmp_path):
         assert window.analysis_table.horizontalScrollBarPolicy().name == "ScrollBarAsNeeded"
         assert window.analysis_table.verticalScrollBarPolicy().name == "ScrollBarAsNeeded"
 
-        # Filters and results share one horizontal workspace; statistics stay below it.
+        # Advanced filters are collapsed initially; the table gets the full workspace width.
         assert window.analysis_filters_panel.parentWidget() is window.analysis_workspace
         assert window.analysis_results_panel.parentWidget() is window.analysis_workspace
         workspace_layout = window.analysis_workspace.layout()
         assert workspace_layout.indexOf(window.analysis_filters_panel) == 0
         assert workspace_layout.indexOf(window.analysis_results_panel) == 1
+        assert window.analysis_filters_panel.isHidden()
+        assert not window.analysis_filters_toggle.isChecked()
+        window.analysis_filters_toggle.click()
+        app.processEvents()
+        assert not window.analysis_filters_panel.isHidden()
+        window.analysis_filters_toggle.click()
+        app.processEvents()
+        assert window.analysis_filters_panel.isHidden()
         page_layout = window.pages[analysis_name].layout()
         assert page_layout.indexOf(window.analysis_workspace) < page_layout.indexOf(
             window.analysis_total_label.parentWidget()
