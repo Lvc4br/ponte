@@ -225,6 +225,30 @@ class CioLocalBridge:
             return {"ok": False, "error": str(exc)}
 
 
+def _webview2_runtime_version() -> str | None:
+    if os.name != "nt":
+        return None
+    try:
+        import winreg
+        client_id = r"{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+        locations = (
+            (winreg.HKEY_CURRENT_USER, rf"Software\\Microsoft\\EdgeUpdate\\Clients\\{client_id}"),
+            (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{client_id}"),
+            (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\{client_id}"),
+        )
+        for root, path in locations:
+            try:
+                with winreg.OpenKey(root, path) as key:
+                    version, _ = winreg.QueryValueEx(key, "pv")
+                    if version and version != "0.0.0.0":
+                        return str(version)
+            except OSError:
+                continue
+    except Exception:
+        return None
+    return None
+
+
 class CIO40WebWindow:
     """Desktop host: original React UI rendered by the installed Windows WebView2 runtime."""
 
@@ -253,6 +277,18 @@ class CIO40WebWindow:
         )
 
     def show(self) -> int:
+        if os.name == "nt" and not _webview2_runtime_version():
+            message = (
+                "O Microsoft Edge WebView2 Runtime não está instalado neste computador.\\n\\n"
+                "Instale o Evergreen Runtime para o usuário atual (não execute o instalador como administrador).\\n"
+                "https://developer.microsoft.com/microsoft-edge/webview2/"
+            )
+            if os.environ.get("CIO_WEBVIEW_SMOKE_TEST"):
+                print(message, file=sys.stderr)
+            else:
+                ctypes.windll.user32.MessageBoxW(0, message, f"CIO {APP_VERSION}", 0x10)
+            return 2
+
         self.webview.settings["ALLOW_DOWNLOADS"] = True
         self.webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
         self.webview.settings["OPEN_DEVTOOLS_IN_DEBUG"] = False
