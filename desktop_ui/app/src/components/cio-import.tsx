@@ -15,7 +15,7 @@ export function ImportPage() {
   const [dragging, setDragging] = useState(false); const [progress, setProgress] = useState(0); const [busy, setBusy] = useState(false); const [imported, setImported] = useState<EngineeringTable | null>(null);
   const result = useMemo(() => validateImport(rows, mapping, policy), [rows, mapping, policy]);
   const choose = async (source: File) => {
-    if (!/\\.(csv|xlsx)$/i.test(source.name)) { toast.error('Escolha um arquivo CSV ou XLSX.'); return; }
+    if (!/\.(csv|xlsx)$/i.test(source.name)) { toast.error('Escolha um arquivo CSV ou XLSX.'); return; }
     try {
       const workbook = XLSX.read(await source.arrayBuffer(), { type: 'array', cellDates: true });
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
@@ -60,7 +60,7 @@ export function ImportPage() {
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível gravar a tabela na base local.'); }
     finally { setBusy(false); }
   };
-  const reset = () => { setStep(0); setFile(''); setRows([]); setImported(null); setName('Concreto — importação demo'); setProgress(0); };
+  const reset = () => { setStep(0); setFile(''); setRows([]); setImported(null); setName('Nova tabela importada'); setProgress(0); };
   return <>
     <PageHeading eyebrow="ENTRADA DE INFORMAÇÕES" title="Importar dados" description="Da planilha à análise, com estrutura e confiança."><Badge tone="blue">Base local SQLite</Badge></PageHeading>
     <div className="import-stepper">{stepNames.map((label, i) => <div className={`step ${step === i ? 'current' : ''} ${step > i ? 'complete' : ''}`} key={label}><span>{step > i ? <Check size={15}/> : i + 1}</span><strong>{label}</strong>{i < 5 && <ChevronRight size={14}/>}</div>)}</div>
