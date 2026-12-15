@@ -62,6 +62,19 @@ function useDemoState() {
       catch { resolve({ ok: false, error: "Resposta inválida da base local." }); }
     });
   }), []);
+  const reloadWorkspace = useCallback(async () => {
+    const localTables = (() => { try { return JSON.parse(localStorage.getItem("cio-workspace-local") || "[]"); } catch { return []; } })();
+    const workspace = await bridgeCall<{ ok?: boolean; tables?: EngineeringTable[]; error?: string }>("loadWorkspace", { ok: true, tables: localTables });
+    if (window.cioBridge && !workspace.ok) return { ok: false, error: workspace.error || "Não foi possível atualizar a base local." };
+    const loaded = Array.isArray(workspace.tables) ? workspace.tables : [];
+    setTablesState(loaded);
+    if (!loaded.some(table => table.id === selectedId)) {
+      const first = loaded[0];
+      setSelectedId(first?.id ?? "");
+      setCollection(first?.collection ?? "");
+    }
+    return { ok: true };
+  }, [selectedId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -115,7 +128,7 @@ function useDemoState() {
     document.documentElement.classList.toggle("high-contrast", preferences.contrast);
     return () => media.removeEventListener("change", update);
   }, [preferences]);
-  return { tables, setTables, persistTables, selectedTable, selectedId, collection, selectCollection, selectTable, removeTables, query, setQuery, workType, setWorkType, filters, setFilters, filtersOpen, setFiltersOpen, filteredRows, clearAnalysis, preferences, setPreferences, ready, catalogQuery, setCatalogQuery, catalogCollection, setCatalogCollection };
+  return { tables, setTables, persistTables, reloadWorkspace, selectedTable, selectedId, collection, selectCollection, selectTable, removeTables, query, setQuery, workType, setWorkType, filters, setFilters, filtersOpen, setFiltersOpen, filteredRows, clearAnalysis, preferences, setPreferences, ready, catalogQuery, setCatalogQuery, catalogCollection, setCatalogCollection };
 }
 const DemoContext = createContext<ReturnType<typeof useDemoState> | null>(null);
 export function DemoProvider({ children }: { children: ReactNode }) { const state = useDemoState(); return <DemoContext.Provider value={state}>{children}</DemoContext.Provider>; }
