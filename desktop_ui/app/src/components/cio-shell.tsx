@@ -12,7 +12,7 @@ const navigation = [
   { title: 'Preferências', to: '/preferencias', icon: Settings2 },
 ] as const;
 export function CioShell({ children }: { children: React.ReactNode }) {
-  const { preferences, setPreferences, ready, tables } = useDemo();
+  const { preferences, setPreferences, ready, loadError, reloadWorkspace, tables } = useDemo();
   const path = useRouterState({ select: s => s.location.pathname });
   const [help, setHelp] = useState(false); const [profile, setProfile] = useState(false); const [themes, setThemes] = useState(false);
   const current = navigation.find(n => n.to === path) ?? navigation[0];
