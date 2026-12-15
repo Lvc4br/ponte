@@ -24,6 +24,6 @@ Execute `build\build_windows.bat` na raiz do repositório. O script compila o fr
 
 - Não há envio de registros para o Lovable ou outro serviço remoto.
 - O frontend não contém registros de demonstração.
-- Tabelas e linhas são persistidas na base SQLite local já usada pelo repositório.
+- Tabelas e linhas são persistidas na base SQLite local já usada pelo repositório; defina `CIO_DB_PATH` para reutilizar explicitamente a base da cópia estável ao executar em um worktree.
 - A interface só habilita as telas após carregar a base; se a leitura falhar, mostra erro e permite tentar novamente.
 - O snapshot original permanece em `lovable-reference` para comparação visual.
