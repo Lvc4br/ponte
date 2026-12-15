@@ -474,7 +474,6 @@ def test_independent_catalog_schema_migrates_v3_and_preserves_data_ids(tmp_path)
         "id": 11, "name": "Base_limpa", "description": "",
         "created_at": migrated.list_tables()[0]["created_at"],
         "updated_at": migrated.list_tables()[0]["updated_at"],
-        "project_id": 1,
     }]
     assert migrated.list_columns(11)[0]["id"] == 13
     assert migrated.list_records(11)[0]["id"] == 17
