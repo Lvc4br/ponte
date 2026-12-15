@@ -1,10 +1,20 @@
 from __future__ import annotations
 
+import sys
+
 from app.diagnostics.runtime import DIAG_EVENT_APP_START, DiagnosticsRuntime
 from app.ui.lovable_webview import CIO40WebWindow
 
 
 def main() -> int:
+    if "--diagnostics-self-test" in sys.argv:
+        diagnostics = DiagnosticsRuntime()
+        if diagnostics.start():
+            diagnostics.emit_lifecycle(DIAG_EVENT_APP_START)
+        diagnostics.close()
+        print("diagnostics-self-test: ok")
+        return 0
+
     diagnostics = DiagnosticsRuntime()
     if diagnostics.start():
         diagnostics.emit_lifecycle(DIAG_EVENT_APP_START)
