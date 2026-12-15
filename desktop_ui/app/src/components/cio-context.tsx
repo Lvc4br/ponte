@@ -51,6 +51,17 @@ function useDemoState() {
   const setPreferences = useCallback((action: SetStateAction<Preferences>) => {
     setPreferencesState(previous => typeof action === "function" ? (action as (value: Preferences) => Preferences)(previous) : action);
   }, []);
+  const persistTables = useCallback((next: EngineeringTable[]) => new Promise<{ ok: boolean; error?: string }>(resolve => {
+    if (!window.cioBridge) {
+      localStorage.setItem("cio-workspace-local", JSON.stringify(next));
+      resolve({ ok: true });
+      return;
+    }
+    window.cioBridge.saveWorkspace(JSON.stringify(next), raw => {
+      try { resolve(JSON.parse(raw) as { ok: boolean; error?: string }); }
+      catch { resolve({ ok: false, error: "Resposta inválida da base local." }); }
+    });
+  }), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,7 +108,7 @@ function useDemoState() {
     document.documentElement.classList.toggle("high-contrast", preferences.contrast);
     return () => media.removeEventListener("change", update);
   }, [preferences]);
-  return { tables, setTables, selectedTable, selectedId, collection, selectCollection, selectTable, removeTables, query, setQuery, workType, setWorkType, filters, setFilters, filtersOpen, setFiltersOpen, filteredRows, clearAnalysis, preferences, setPreferences, ready, catalogQuery, setCatalogQuery, catalogCollection, setCatalogCollection };
+  return { tables, setTables, persistTables, selectedTable, selectedId, collection, selectCollection, selectTable, removeTables, query, setQuery, workType, setWorkType, filters, setFilters, filtersOpen, setFiltersOpen, filteredRows, clearAnalysis, preferences, setPreferences, ready, catalogQuery, setCatalogQuery, catalogCollection, setCatalogCollection };
 }
 const DemoContext = createContext<ReturnType<typeof useDemoState> | null>(null);
 export function DemoProvider({ children }: { children: ReactNode }) { const state = useDemoState(); return <DemoContext.Provider value={state}>{children}</DemoContext.Provider>; }
