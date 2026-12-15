@@ -8,7 +8,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout,
+    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QLineEdit,
     QLabel, QMenu, QMessageBox, QPushButton, QSizePolicy, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QWidget, QHeaderView,
 )
@@ -30,57 +30,140 @@ V040_NAVIGATION = (
 
 
 class CIO40CatalogPage(TechnicalCatalogPage):
-    """Catalog overview layered over the real editable SQLite table workspace."""
+    """Lovable-style catalog overview backed by the real local SQLite workspace."""
 
     def __init__(self, store, parent=None):
         super().__init__(store, parent)
+        self._build_lovable_catalog()
+
+    def _build_lovable_catalog(self):
+        # Keep the inherited editor and its database operations alive, but replace
+        # its legacy table-first presentation with the approved catalog overview.
+        for widget in self.findChildren(QWidget):
+            if widget is not self:
+                widget.hide()
         layout = self.layout()
+        while layout.count():
+            layout.takeAt(0)
+
+        self.setObjectName("cioCatalogPage")
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(16)
+
+        heading = QHBoxLayout()
+        title_box = QVBoxLayout()
+        eyebrow = QLabel("CATÁLOGO TÉCNICO")
+        eyebrow.setObjectName("v040Eyebrow")
+        title = QLabel("Tabelas de engenharia")
+        title.setObjectName("v040PageHeading")
+        subtitle = QLabel("Uma base organizada. Mais clareza para suas decisões.")
+        subtitle.setObjectName("v040Muted")
+        title_box.addWidget(eyebrow)
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+        heading.addLayout(title_box, 1)
+
+        import_button = QPushButton("Importar dados")
+        import_button.setObjectName("v040Secondary")
+        import_button.clicked.connect(lambda: self._navigate_to("Importar dados"))
+        heading.addWidget(import_button)
+        create_button = QPushButton("+  Nova tabela")
+        create_button.setObjectName("primaryAction")
+        create_button.clicked.connect(self.add_table)
+        heading.addWidget(create_button)
+        layout.addLayout(heading)
 
         self.v040_metrics = {}
-        metrics = QFrame()
-        metrics.setObjectName("metricCard")
-        metrics_layout = QHBoxLayout(metrics)
-        metrics_layout.setContentsMargins(12, 8, 12, 8)
-        metrics_layout.setSpacing(18)
+        metrics_frame = QFrame()
+        metrics_frame.setObjectName("v040CatalogStats")
+        metrics_layout = QHBoxLayout(metrics_frame)
+        metrics_layout.setContentsMargins(14, 12, 14, 12)
+        metrics_layout.setSpacing(14)
         for key, caption in (
             ("tables", "TABELAS NA BASE"),
             ("collections", "COLEÇÕES TÉCNICAS"),
-            ("records", "REGISTROS"),
+            ("records", "REGISTROS DISPONÍVEIS"),
             ("columns", "COLUNAS DA TABELA"),
         ):
             group = QVBoxLayout()
             label = QLabel(caption)
-            label.setObjectName("mutedSmall")
+            label.setObjectName("v040MetricCaption")
             value = QLabel("0")
-            value.setObjectName("metricValue")
+            value.setObjectName("v040MetricValue")
             group.addWidget(label)
             group.addWidget(value)
             metrics_layout.addLayout(group, 1)
             self.v040_metrics[key] = value
-        layout.insertWidget(1, metrics)
+        layout.addWidget(metrics_frame)
 
-        toolbar = layout.itemAt(2).layout()
+        collections_heading = QHBoxLayout()
+        section_title = QLabel("Coleções técnicas")
+        section_title.setObjectName("v040SectionTitle")
+        collections_heading.addWidget(section_title)
+        collections_heading.addStretch(1)
+        all_collections = QPushButton("Ver todas")
+        all_collections.setObjectName("v040TextButton")
+        all_collections.clicked.connect(lambda: self._set_collection(None))
+        collections_heading.addWidget(all_collections)
+        layout.addLayout(collections_heading)
+
+        self.v040_collection_cards = QHBoxLayout()
+        self.v040_collection_cards.setSpacing(10)
+        layout.addLayout(self.v040_collection_cards)
+
+        panel = QFrame()
+        panel.setObjectName("v040CatalogPanel")
+        panel_layout = QVBoxLayout(panel)
+        panel_layout.setContentsMargins(0, 0, 0, 0)
+        panel_layout.setSpacing(0)
+        toolbar = QHBoxLayout()
+        toolbar.setContentsMargins(14, 12, 14, 12)
         self.catalog_collection_filter = QComboBox()
-        self.catalog_collection_filter.setMinimumWidth(175)
-        self.catalog_collection_filter.currentIndexChanged.connect(
-            self._v040_apply_collection_filter
+        self.catalog_collection_filter.addItem("Todas as coleções", None)
+        self.catalog_collection_filter.currentIndexChanged.connect(self._refresh_catalog_rows)
+        self.catalog_search = QLineEdit()
+        self.catalog_search.setPlaceholderText("Buscar por nome, coleção ou descrição...")
+        self.catalog_search.textChanged.connect(self._refresh_catalog_rows)
+        toolbar.addWidget(self.catalog_collection_filter)
+        toolbar.addWidget(self.catalog_search, 1)
+        panel_layout.addLayout(toolbar)
+
+        self.catalog_table = QTableWidget(0, 5)
+        self.catalog_table.setHorizontalHeaderLabels(
+            ["Nome da tabela", "Coleção", "Registros", "Atualização", "Disponibilidade"]
         )
-        toolbar.insertWidget(0, self.catalog_collection_filter)
+        self.catalog_table.setObjectName("v040CatalogTable")
+        self.catalog_table.setAlternatingRowColors(True)
+        self.catalog_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.catalog_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.catalog_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.catalog_table.verticalHeader().setVisible(False)
+        self.catalog_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for column in range(1, 5):
+            self.catalog_table.horizontalHeader().setSectionResizeMode(
+                column, QHeaderView.ResizeMode.ResizeToContents
+            )
+        self.catalog_table.cellDoubleClicked.connect(self._open_selected_table)
+        panel_layout.addWidget(self.catalog_table, 1)
+        layout.addWidget(panel, 1)
+
+        self.catalog_footer = QLabel("Dados locais · alterações são salvas diretamente no SQLite.")
+        self.catalog_footer.setObjectName("v040Muted")
+        layout.addWidget(self.catalog_footer)
+
         self._v040_refresh_collection_options()
-        self._v040_apply_collection_filter()
+        self._v040_refresh_collection_cards()
+        self._refresh_catalog_rows()
         self._v040_update_metrics()
 
-    def refresh_tables(self, selected_id=None):
-        super().refresh_tables(selected_id)
-        if hasattr(self, "catalog_collection_filter"):
-            self._v040_refresh_collection_options()
-            self._v040_apply_collection_filter()
-            self._v040_update_metrics()
+    def _navigate_to(self, name):
+        window = self.window()
+        if hasattr(window, "navigate"):
+            window.navigate(name)
 
-    def select_table(self, index):
-        super().select_table(index)
-        if hasattr(self, "v040_metrics"):
-            self._v040_update_metrics()
+    def _set_collection(self, project_id):
+        index = self.catalog_collection_filter.findData(project_id)
+        self.catalog_collection_filter.setCurrentIndex(max(0, index))
 
     def _v040_refresh_collection_options(self):
         if not hasattr(self, "catalog_collection_filter"):
@@ -95,21 +178,78 @@ class CIO40CatalogPage(TechnicalCatalogPage):
         self.catalog_collection_filter.setCurrentIndex(max(0, index))
         self.catalog_collection_filter.blockSignals(False)
 
-    def _v040_apply_collection_filter(self, *_):
-        if not hasattr(self, "catalog_collection_filter"):
+    def _v040_refresh_collection_cards(self):
+        while self.v040_collection_cards.count():
+            item = self.v040_collection_cards.takeAt(0)
+            widget = item.widget()
+            if widget:
+                widget.deleteLater()
+        projects = self.store.list_projects()
+        for project in projects[:4]:
+            count = len(self.store.list_tables(project["id"]))
+            button = QPushButton(f"▦   {project['name']}\n     {count} tabela(s)")
+            button.setObjectName("v040CollectionCard")
+            button.setMinimumHeight(58)
+            button.clicked.connect(
+                lambda checked=False, pid=project["id"]: self._set_collection(pid)
+            )
+            self.v040_collection_cards.addWidget(button, 1)
+        if not projects:
+            empty = QLabel("As coleções aparecerão aqui quando você criar ou importar tabelas.")
+            empty.setObjectName("v040Muted")
+            self.v040_collection_cards.addWidget(empty)
+        self.v040_collection_cards.addStretch(1)
+
+    def _refresh_catalog_rows(self, *_):
+        if not hasattr(self, "catalog_table"):
             return
         selected = self.catalog_collection_filter.currentData()
-        first_visible = -1
-        for index, table in enumerate(self.tables):
-            visible = selected is None or table["project_id"] == selected
-            item = self.table_list.item(index)
-            if item is not None:
-                item.setHidden(not visible)
-            if visible and first_visible < 0:
-                first_visible = index
-        current = self.table_list.currentRow()
-        if current >= 0 and self.table_list.item(current) and self.table_list.item(current).isHidden():
-            self.table_list.setCurrentRow(first_visible)
+        query = self.catalog_search.text().strip().casefold()
+        rows = []
+        for table in self.tables:
+            project = next((p for p in self.store.list_projects() if p["id"] == table["project_id"]), None)
+            collection = project["name"] if project else "Sem coleção"
+            if selected is not None and table["project_id"] != selected:
+                continue
+            if query and query not in f"{table['name']} {collection}".casefold():
+                continue
+            records = self.store.list_records(table["id"])
+            rows.append((table, collection, len(records)))
+        self.catalog_table.setRowCount(len(rows))
+        for row_index, (table, collection, record_count) in enumerate(rows):
+            values = (table["name"], collection, str(record_count), "—", "Disponível")
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                if column == 2:
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                self.catalog_table.setItem(row_index, column, item)
+            self.catalog_table.item(row_index, 0).setData(Qt.ItemDataRole.UserRole, table["id"])
+        self.catalog_footer.setText(
+            f"{len(rows)} tabela(s) exibida(s) · Base local SQLite · duplo clique para abrir a tabela."
+        )
+
+    def _open_selected_table(self, row, _column):
+        item = self.catalog_table.item(row, 0)
+        if item is None:
+            return
+        table_id = item.data(Qt.ItemDataRole.UserRole)
+        index = next((i for i, table in enumerate(self.tables) if table["id"] == table_id), -1)
+        if index >= 0:
+            self.table_list.setCurrentRow(index)
+            self._navigate_to("Análise de engenharia")
+
+    def refresh_tables(self, selected_id=None):
+        super().refresh_tables(selected_id)
+        if hasattr(self, "catalog_table"):
+            self._v040_refresh_collection_options()
+            self._v040_refresh_collection_cards()
+            self._refresh_catalog_rows()
+            self._v040_update_metrics()
+
+    def select_table(self, index):
+        super().select_table(index)
+        if hasattr(self, "v040_metrics"):
+            self._v040_update_metrics()
 
     def _v040_update_metrics(self):
         if not hasattr(self, "v040_metrics"):
@@ -135,7 +275,7 @@ class CIO40MainWindow(PonteMainWindow):
         self._v040_high_contrast = self.settings.value("appearance/high_contrast", False, type=bool)
         self._v040_build_preferences_page()
         self._v040_build_shell()
-        self.navigate("Análise de engenharia")
+        self.navigate("Tabelas de engenharia")
 
     def _catalog_page(self):
         return CIO40CatalogPage(self.store, self)
