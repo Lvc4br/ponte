@@ -1373,6 +1373,8 @@ class PonteMainWindow(QMainWindow):
         filters = Panel("FILTROS AVANÇADOS")
         filters.body.setContentsMargins(12, 9, 12, 9)
         filters.body.setSpacing(6)
+        # Keep the complete filter controls visible when the workspace is resized.
+        filters.setMinimumHeight(250)
 
         self.analysis_work_type_filter = QComboBox()
         self.analysis_work_type_filter.addItem("Todos os tipos", None)
@@ -1406,6 +1408,7 @@ class PonteMainWindow(QMainWindow):
             filter_grid.addWidget(field, index, 0, 1, 2)
             filter_grid.addWidget(minimum, index, 2)
             filter_grid.addWidget(maximum, index, 3)
+            filter_grid.setRowMinimumHeight(index, 30)
             filter_grid.setColumnStretch(0, 2)
             filter_grid.setColumnStretch(1, 1)
             filter_grid.setColumnStretch(2, 1)
