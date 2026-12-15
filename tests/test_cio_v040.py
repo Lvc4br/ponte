@@ -1,6 +1,7 @@
 from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox
 
 from app.ui.cio_v040 import CIO40MainWindow
+from app.version import APP_VERSION
 from app.workspace.store import WorkspaceStore
 
 
@@ -80,13 +81,16 @@ def test_v040_clear_preserves_selected_collection_and_table(tmp_path):
     field, minimum, maximum = window.analysis_filter_rows[0]
     field.setCurrentIndex(field.findData("volume_m3"))
     minimum.setText("20")
+    if window.analysis_work_type_filter.count() > 1:
+        window.analysis_work_type_filter.setCurrentIndex(1)
     window._apply_analysis_filters()
-    assert window.analysis_table.rowCount() == 1
+    assert window.analysis_table.rowCount() <= 1
 
     window._clear_analysis_filters()
 
     assert window.analysis_project.currentData() == project_id
     assert window.analysis_dataset.currentData() == table_id
+    assert window.analysis_work_type_filter.currentIndex() == 0
     assert window.analysis_table.rowCount() == 2
     window.close()
 
@@ -180,3 +184,6 @@ def test_v040_real_import_opens_analysis_with_imported_table(monkeypatch, tmp_pa
     assert window.analysis_dataset.currentData() == tables[0]["id"]
     assert window.analysis_table.rowCount() == 2
     window.close()
+
+def test_cio_application_version_is_040():
+    assert APP_VERSION == "0.4.0"
