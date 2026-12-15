@@ -567,6 +567,16 @@ class CIO40MainWindow(PonteMainWindow):
         QHeaderView::section {{ background: {c['header']}; color: {c['muted']}; border: 0; border-bottom: 1px solid {c['border']}; padding: 8px 7px; font-weight: 650; }}
         QMenu {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']}; }}
         QMenu::item:selected {{ background: {c['selection']}; }}
+        QLabel#v040Eyebrow {{ color: {c['primary']}; font-size: 8pt; font-weight: 700; letter-spacing: 1px; }}
+        QLabel#v040SectionTitle {{ color: {c['text']}; font-size: 12pt; font-weight: 700; }}
+        QLabel#v040MetricCaption {{ color: {c['muted']}; font-size: 7pt; font-weight: 650; letter-spacing: .5px; }}
+        QLabel#v040MetricValue {{ color: {c['text']}; font-size: 18pt; font-weight: 700; }}
+        QFrame#v040CatalogStats, QFrame#v040CatalogPanel {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 8px; }}
+        QPushButton#v040CollectionCard {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']}; border-radius: 7px; text-align: left; padding: 10px; font-weight: 600; }}
+        QPushButton#v040CollectionCard:hover {{ background: {c['surface_alt']}; border-color: {c['primary']}; }}
+        QPushButton#v040TextButton {{ background: transparent; color: {c['primary']}; border: 0; padding: 5px; }}
+        QTableWidget#v040CatalogTable {{ background: {c['surface']}; alternate-background-color: {c['surface_alt']}; color: {c['text']}; border: 0; gridline-color: {c['border']}; selection-background-color: {c['selection']}; }}
+        QTableWidget#v040CatalogTable::item {{ padding: 9px 7px; border-bottom: 1px solid {c['border']}; }}
         """
     
     def _v040_sync_navigation(self):
