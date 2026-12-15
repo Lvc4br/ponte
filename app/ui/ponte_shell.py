@@ -6,6 +6,7 @@ explicitly marked as not yet calculated.
 """
 from __future__ import annotations
 
+import csv
 import json
 import sqlite3
 from datetime import datetime
@@ -116,7 +117,7 @@ class PonteMainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("CIO — EGT Engenharia")
         self.resize(1440, 900)
-        self.setMinimumSize(1120, 720)
+        self.setMinimumSize(1024, 680)
 
         self.store = store or WorkspaceStore()
         self.settings = QSettings("EGT", "CIO")
@@ -1325,13 +1326,6 @@ class PonteMainWindow(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(7)
 
-        heading = QLabel("Análise de engenharia")
-        heading.setObjectName("sectionHeading")
-        subtitle = QLabel("Escolha a coleção e a tabela; abra os filtros avançados quando necessário.")
-        subtitle.setObjectName("sectionIntro")
-        layout.addWidget(heading)
-        layout.addWidget(subtitle)
-
         # Collection and table remain accessible while advanced filters are collapsed.
         selector_bar = QWidget()
         selector_layout = QHBoxLayout(selector_bar)
@@ -1447,7 +1441,19 @@ class PonteMainWindow(QMainWindow):
         results.body.setSpacing(5)
         self.analysis_results_count = QLabel("Nenhuma tabela selecionada.")
         self.analysis_results_count.setObjectName("mutedSmall")
-        results.body.addWidget(self.analysis_results_count)
+        results_toolbar = QHBoxLayout()
+        results_toolbar.addWidget(self.analysis_results_count, 1)
+        generate_report_button = QPushButton("Gerar relatório")
+        generate_report_button.setObjectName("secondaryAction")
+        generate_report_button.setMinimumHeight(32)
+        generate_report_button.clicked.connect(lambda: self.navigate("Relatórios"))
+        results_toolbar.addWidget(generate_report_button)
+        export_data_button = QPushButton("Exportar dados")
+        export_data_button.setObjectName("primaryAction")
+        export_data_button.setMinimumHeight(32)
+        export_data_button.clicked.connect(self._export_analysis_data)
+        results_toolbar.addWidget(export_data_button)
+        results.body.addLayout(results_toolbar)
 
         self.analysis_table = QTableWidget(0, 0)
         self.analysis_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -1507,9 +1513,8 @@ class PonteMainWindow(QMainWindow):
     def _set_analysis_filters_visible(self, visible: bool) -> None:
         """Show filters without allowing them to overlap or crush the data grid."""
         self.analysis_filters_panel.setVisible(visible)
-        # The statistics cards return when filters close; while filtering, give
-        # the controls and the results table the available vertical space.
-        self.analysis_summary_panel.setVisible(not visible)
+        # Keep the statistical summary visible in both filter states.
+        self.analysis_summary_panel.setVisible(True)
         self.analysis_filters_toggle.setText(
             "Ocultar filtros avançados" if visible else "Mostrar filtros avançados"
         )
@@ -1598,6 +1603,57 @@ class PonteMainWindow(QMainWindow):
             minimum.clear()
             maximum.clear()
         self._apply_analysis_filters()
+
+    def _export_analysis_data(self):
+        """Export exactly the rows currently shown in the analysis grid to CSV."""
+        records = list(getattr(self, "analysis_filtered_records", []))
+        columns = list(getattr(self, "analysis_columns", []))
+        if not records:
+            QMessageBox.information(
+                self, "Exportar dados", "Não há registros no recorte atual para exportar."
+            )
+            return
+
+        table_name = self.analysis_dataset.currentText().split(" · ", 1)[0] or "dados"
+        suggested = "".join(
+            character if character.isalnum() or character in "-_ " else "_"
+            for character in table_name
+        ).strip().replace(" ", "_") or "dados"
+        destination, _ = QFileDialog.getSaveFileName(
+            self, "Exportar dados filtrados", f"{suggested}.csv", "Arquivo CSV (*.csv)"
+        )
+        if not destination:
+            return
+        if not destination.casefold().endswith(".csv"):
+            destination += ".csv"
+
+        headers = [column["name"] for column in columns] + ["Tipo de obra"]
+        try:
+            with open(destination, "w", encoding="utf-8-sig", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(headers)
+                for record in records:
+                    values = record.get("values") or {}
+                    row = []
+                    for column in columns:
+                        value = values.get(column["name"])
+                        if (
+                            column.get("data_type") == "text"
+                            and isinstance(value, str)
+                            and value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r"))
+                        ):
+                            value = "'" + value
+                        row.append(value)
+                    row.append(self.analysis_work_types.get(record["id"]) or "Não classificada")
+                    writer.writerow(row)
+        except Exception as exc:
+            QMessageBox.warning(self, "Falha ao exportar dados", str(exc))
+            return
+
+        QMessageBox.information(
+            self, "Exportação concluída",
+            f"{len(records)} registro(s) exportado(s) para:\n{destination}"
+        )
 
     @staticmethod
     def _analysis_number(value):
