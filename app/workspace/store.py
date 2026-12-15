@@ -396,7 +396,7 @@ class WorkspaceStore:
             rows = db.execute(
                 "SELECT * FROM workspace_tables ORDER BY name COLLATE NOCASE, id"
             ).fetchall()
-        return [{**dict(row), "project_id": 1} for row in rows]
+        return [dict(row) for row in rows]
 
     def update_table(self, table_id: int, *, name=None, description=None) -> bool:
         fields, values = [], []
