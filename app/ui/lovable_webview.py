@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import sys
+from datetime import datetime
 
 from PySide6.QtCore import QObject, Slot, QUrl
 from PySide6.QtWidgets import QMainWindow, QMessageBox
@@ -40,7 +41,11 @@ class CioLocalBridge(QObject):
                         if classification and not row.get("tipo_obra"):
                             row["tipo_obra"] = classification
                         rows.append(row)
-                    updated = str(table.get("updated_at") or "")
+                    updated_raw = str(table.get("updated_at") or "")
+                    try:
+                        updated = datetime.fromisoformat(updated_raw.replace("Z", "")).strftime("%d/%m/%Y")
+                    except ValueError:
+                        updated = updated_raw[:10]
                     result.append({
                         "id": str(table["id"]),
                         "name": table["name"],
@@ -98,6 +103,7 @@ class CioLocalBridge(QObject):
                 schema_names = {column["name"] for column in schema}
                 formula_names = {column["name"] for column in schema if column.get("formula")}
                 rows = item.get("rows") or []
+                existing_ids = {str(record["id"]) for record in self.store.list_records(table_id)}
                 for row in rows:
                     if not isinstance(row, dict):
                         continue
@@ -111,14 +117,11 @@ class CioLocalBridge(QObject):
                             self.store.add_column(table_id, field, "text")
                             schema_names.add(field)
                     record_id = row.get("__record_id")
-                    existing_ids = {
-                        str(record["id"])
-                        for record in self.store.list_records(table_id)
-                    }
                     if record_id is not None and str(record_id) in existing_ids:
                         self.store.update_record(int(record_id), values)
                     else:
                         record_id = self.store.insert_record(table_id, values)
+                        existing_ids.add(str(record_id))
                     work_type = row.get("__work_type") or row.get("tipo_obra")
                     if work_type in self.store.WORK_TYPES:
                         self.store.set_record_work_type(int(record_id), work_type)
