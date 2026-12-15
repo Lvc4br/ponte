@@ -30,12 +30,12 @@ def test_v040_shell_exposes_all_primary_modules_and_preferences(tmp_path):
     store, _, _ = _store_with_data(tmp_path / "v040-shell.sqlite3")
     window = CIO40MainWindow(store=store)
 
-    assert window.stack.currentWidget() is window.pages["Análise de engenharia"]
+    assert window.stack.currentWidget() is window.pages["Tabelas de engenharia"]
     assert set(window.v040_nav_buttons) == {
         "Tabelas de engenharia", "Importar dados", "Análise de engenharia",
         "Relatórios", "Preferências",
     }
-    assert window.v040_nav_buttons["Análise de engenharia"].isChecked()
+    assert window.v040_nav_buttons["Tabelas de engenharia"].isChecked()
     assert window.pages["Preferências"] in [
         window.stack.widget(index) for index in range(window.stack.count())
     ]
