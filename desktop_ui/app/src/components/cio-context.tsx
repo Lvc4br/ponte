@@ -133,8 +133,9 @@ function useDemoState() {
     const next = tables.filter(t => !ids.includes(t.id));
     const saved = await persistTables(next);
     if (!saved.ok) return false;
-    setTablesState(next);
-    if (ids.includes(selectedId)) { const first = next.find(t => t.collection === collection) ?? next[0]; setSelectedId(first?.id ?? ""); setCollection(first?.collection ?? ""); clearAnalysis(); }
+    const persistedTables = saved.tables ?? next;
+    setTablesState(persistedTables);
+    if (ids.includes(selectedId)) { const first = persistedTables.find(t => t.collection === collection) ?? persistedTables[0]; setSelectedId(first?.id ?? ""); setCollection(first?.collection ?? ""); clearAnalysis(); }
     return true;
   };
   useEffect(() => {
