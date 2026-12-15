@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -28,6 +29,7 @@ def main() -> int:
         return _run_diagnostics_self_test(sys.argv[2])
 
     if "--webview-smoke-test" in sys.argv:
+        os.environ["CIO_WEBVIEW_SMOKE_TEST"] = "1"
         window = CIO40WebWindow()
         window.window.events.loaded += lambda *_: window.window.destroy()
         return window.show()
@@ -46,7 +48,9 @@ def main() -> int:
         import sys
 
         message = f"Não foi possível iniciar o CIO: {exc}"
-        if os.name == "nt":
+        if os.environ.get("CIO_WEBVIEW_SMOKE_TEST"):
+            print(message, file=sys.stderr)
+        elif os.name == "nt":
             try:
                 ctypes.windll.user32.MessageBoxW(0, message, "CIO 0.4.0", 0x10)
             except Exception:
