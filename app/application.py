@@ -7,11 +7,13 @@ import sys
 
 def main() -> int:
     try:
+        smoke_test = "--webview-smoke-test" in sys.argv
+        if smoke_test:
+            os.environ["CIO_WEBVIEW_SMOKE_TEST"] = "1"
         from app.ui.lovable_webview import CIO40WebWindow
 
         window = CIO40WebWindow()
-        if "--webview-smoke-test" in sys.argv:
-            os.environ["CIO_WEBVIEW_SMOKE_TEST"] = "1"
+        if smoke_test:
             window.window.events.loaded += lambda *_: window.window.destroy()
         return window.show()
     except Exception as exc:
