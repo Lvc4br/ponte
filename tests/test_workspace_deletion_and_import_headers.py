@@ -37,7 +37,7 @@ def test_delete_table_removes_its_columns_and_records(tmp_path):
     assert store.list_tables(project_id) == []
 
 
-def test_delete_project_removes_its_tables_and_records(tmp_path):
+def test_cio_catalog_does_not_delete_tables_by_project(tmp_path):
     import sqlite3
 
     database = tmp_path / "workspace.sqlite3"
