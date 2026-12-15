@@ -8,7 +8,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout,
+    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QMenu, QMessageBox, QPushButton, QSizePolicy, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QWidget, QHeaderView,
 )
@@ -717,7 +717,7 @@ class CIO40MainWindow(PonteMainWindow):
         self.report_preview_label.setObjectName("mutedSmall")
         preview.body.addWidget(self.report_preview_label)
         self.report_preview_table = QTableWidget(0, 0)
-        self.report_preview_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.report_preview_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.report_preview_table.setAlternatingRowColors(True)
         self.report_preview_table.verticalHeader().setVisible(False)
         self.report_preview_table.horizontalHeader().setSectionResizeMode(
