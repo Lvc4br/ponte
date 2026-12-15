@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from app.version import APP_VERSION
 from app.ui.ponte_shell import PonteMainWindow, Panel
+from app.ui.catalog_grid import TechnicalCatalogPage
 from app.workspace.analysis import parse_analysis_number
 
 
@@ -25,6 +26,99 @@ V040_NAVIGATION = (
     ("Relatórios", "▤"),
     ("Preferências", "⚙"),
 )
+
+
+
+class CIO40CatalogPage(TechnicalCatalogPage):
+    """Catalog overview layered over the real editable SQLite table workspace."""
+
+    def __init__(self, store, parent=None):
+        super().__init__(store, parent)
+        layout = self.layout()
+
+        self.v040_metrics = {}
+        metrics = QFrame()
+        metrics.setObjectName("metricCard")
+        metrics_layout = QHBoxLayout(metrics)
+        metrics_layout.setContentsMargins(12, 8, 12, 8)
+        metrics_layout.setSpacing(18)
+        for key, caption in (
+            ("tables", "TABELAS NA BASE"),
+            ("collections", "COLEÇÕES TÉCNICAS"),
+            ("records", "REGISTROS"),
+            ("columns", "COLUNAS DA TABELA"),
+        ):
+            group = QVBoxLayout()
+            label = QLabel(caption)
+            label.setObjectName("mutedSmall")
+            value = QLabel("0")
+            value.setObjectName("metricValue")
+            group.addWidget(label)
+            group.addWidget(value)
+            metrics_layout.addLayout(group, 1)
+            self.v040_metrics[key] = value
+        layout.insertWidget(1, metrics)
+
+        toolbar = layout.itemAt(2).layout()
+        self.catalog_collection_filter = QComboBox()
+        self.catalog_collection_filter.setMinimumWidth(175)
+        self.catalog_collection_filter.currentIndexChanged.connect(
+            self._v040_apply_collection_filter
+        )
+        toolbar.insertWidget(0, self.catalog_collection_filter)
+        self._v040_refresh_collection_options()
+        self._v040_apply_collection_filter()
+        self._v040_update_metrics()
+
+    def refresh_tables(self, selected_id=None):
+        super().refresh_tables(selected_id)
+        if hasattr(self, "catalog_collection_filter"):
+            self._v040_refresh_collection_options()
+            self._v040_apply_collection_filter()
+            self._v040_update_metrics()
+
+    def select_table(self, index):
+        super().select_table(index)
+        if hasattr(self, "v040_metrics"):
+            self._v040_update_metrics()
+
+    def _v040_refresh_collection_options(self):
+        if not hasattr(self, "catalog_collection_filter"):
+            return
+        selected = self.catalog_collection_filter.currentData()
+        self.catalog_collection_filter.blockSignals(True)
+        self.catalog_collection_filter.clear()
+        self.catalog_collection_filter.addItem("Todas as coleções", None)
+        for project in self.store.list_projects():
+            self.catalog_collection_filter.addItem(project["name"], project["id"])
+        index = self.catalog_collection_filter.findData(selected)
+        self.catalog_collection_filter.setCurrentIndex(max(0, index))
+        self.catalog_collection_filter.blockSignals(False)
+
+    def _v040_apply_collection_filter(self, *_):
+        if not hasattr(self, "catalog_collection_filter"):
+            return
+        selected = self.catalog_collection_filter.currentData()
+        first_visible = -1
+        for index, table in enumerate(self.tables):
+            visible = selected is None or table["project_id"] == selected
+            item = self.table_list.item(index)
+            if item is not None:
+                item.setHidden(not visible)
+            if visible and first_visible < 0:
+                first_visible = index
+        current = self.table_list.currentRow()
+        if current >= 0 and self.table_list.item(current) and self.table_list.item(current).isHidden():
+            self.table_list.setCurrentRow(first_visible)
+
+    def _v040_update_metrics(self):
+        if not hasattr(self, "v040_metrics"):
+            return
+        self.v040_metrics["tables"].setText(str(len(self.tables)))
+        self.v040_metrics["collections"].setText(str(len(self.store.list_projects())))
+        total_records = sum(len(self.store.list_records(table["id"])) for table in self.tables)
+        self.v040_metrics["records"].setText(f"{total_records:,}".replace(",", "."))
+        self.v040_metrics["columns"].setText(str(len(self.columns)))
 
 
 class CIO40MainWindow(PonteMainWindow):
@@ -38,6 +132,9 @@ class CIO40MainWindow(PonteMainWindow):
         self._v040_build_preferences_page()
         self._v040_build_shell()
         self.navigate("Análise de engenharia")
+
+    def _catalog_page(self):
+        return CIO40CatalogPage(self.store, self)
 
     def _v040_build_preferences_page(self):
         page = QWidget()
@@ -508,6 +605,58 @@ class CIO40MainWindow(PonteMainWindow):
         buttons.accepted.connect(dialog.accept)
         layout.addWidget(buttons)
         dialog.exec()
+
+    def _reports_page(self):
+        page = super()._reports_page()
+        layout = page.layout()
+        preview = Panel(
+            "PRÉVIA DO RELATÓRIO",
+            "Amostra dos registros efetivamente incluídos no recorte atual.",
+        )
+        self.report_preview_label = QLabel("Nenhum registro no recorte.")
+        self.report_preview_label.setObjectName("mutedSmall")
+        preview.body.addWidget(self.report_preview_label)
+        self.report_preview_table = QTableWidget(0, 0)
+        self.report_preview_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.report_preview_table.setAlternatingRowColors(True)
+        self.report_preview_table.verticalHeader().setVisible(False)
+        self.report_preview_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.ResizeToContents
+        )
+        self.report_preview_table.setMaximumHeight(220)
+        preview.body.addWidget(self.report_preview_table)
+        layout.insertWidget(max(0, layout.count() - 1), preview)
+        self._v040_refresh_report_preview()
+        return page
+
+    def _refresh_report_fields(self):
+        super()._refresh_report_fields()
+        self._v040_refresh_report_preview()
+
+    def _v040_refresh_report_preview(self):
+        if not hasattr(self, "report_preview_table"):
+            return
+        records = getattr(self, "analysis_filtered_records", [])
+        columns = getattr(self, "analysis_columns", [])
+        headers = [column["name"] for column in columns] + ["Tipo de obra"]
+        self.report_preview_label.setText(
+            f"{len(records)} registro(s) no recorte · exibindo até 8 linhas."
+        )
+        table = self.report_preview_table
+        table.clear()
+        table.setColumnCount(len(headers))
+        table.setHorizontalHeaderLabels(headers)
+        table.setRowCount(min(8, len(records)))
+        for row, record in enumerate(records[:8]):
+            values = record.get("values") or {}
+            for col, name in enumerate(headers[:-1]):
+                value = values.get(name)
+                table.setItem(row, col, QTableWidgetItem("—" if value is None else str(value)))
+            work_type = getattr(self, "analysis_work_types", {}).get(record.get("id"))
+            table.setItem(
+                row, len(headers) - 1,
+                QTableWidgetItem(work_type or "Não classificada"),
+            )
 
     def _v040_show_record(self, row, _column):
         record = getattr(self, "analysis_filtered_records", [])
