@@ -89,3 +89,21 @@ def test_v040_clear_preserves_selected_collection_and_table(tmp_path):
     assert window.analysis_dataset.currentData() == table_id
     assert window.analysis_table.rowCount() == 2
     window.close()
+
+def test_v040_catalog_and_reports_use_real_workspace_records(tmp_path):
+    _app()
+    store, project_id, table_id = _store_with_data(tmp_path / "v040-modules.sqlite3")
+    window = CIO40MainWindow(store=store)
+
+    catalog = window.pages["Tabelas de engenharia"]
+    assert catalog.v040_metrics["tables"].text() == "1"
+    assert catalog.v040_metrics["collections"].text() == "1"
+    assert catalog.v040_metrics["records"].text() == "2"
+    assert catalog.catalog_collection_filter.findData(project_id) >= 0
+
+    window.navigate("Relatórios")
+    assert window.report_preview_table.rowCount() == 2
+    assert window.report_preview_table.columnCount() == 4
+    assert "2 registro(s)" in window.report_preview_label.text()
+    assert window.report_scope_label.text().find("Quantitativos") >= 0
+    window.close()
