@@ -51,15 +51,31 @@ function useDemoState() {
   const setPreferences = useCallback((action: SetStateAction<Preferences>) => {
     setPreferencesState(previous => typeof action === "function" ? (action as (value: Preferences) => Preferences)(previous) : action);
   }, []);
-  const persistTables = useCallback((next: EngineeringTable[]) => new Promise<{ ok: boolean; error?: string }>(resolve => {
+  const persistTables = useCallback((next: EngineeringTable[]) => new Promise<{ ok: boolean; error?: string; tables?: EngineeringTable[] }>(resolve => {
     if (!window.cioBridge) {
       localStorage.setItem("cio-workspace-local", JSON.stringify(next));
-      resolve({ ok: true });
+      resolve({ ok: true, tables: next });
       return;
     }
     window.cioBridge.saveWorkspace(JSON.stringify(next), raw => {
-      try { resolve(JSON.parse(raw) as { ok: boolean; error?: string }); }
-      catch { resolve({ ok: false, error: "Resposta inválida da base local." }); }
+      try {
+        const result = JSON.parse(raw) as {
+          ok: boolean; error?: string; id_map?: Record<string, string>;
+          record_ids?: Record<string, string[]>;
+        };
+        if (!result.ok) { resolve({ ok: false, error: result.error || "Falha ao gravar no SQLite." }); return; }
+        const normalized = next.map(table => ({
+          ...table,
+          id: result.id_map?.[table.id] ?? table.id,
+          rows: table.rows.map((row, index) => {
+            const recordId = result.record_ids?.[table.id]?.[index];
+            return recordId ? { ...row, __record_id: recordId } : row;
+          }),
+        }));
+        resolve({ ok: true, tables: normalized });
+      } catch {
+        resolve({ ok: false, error: "Resposta inválida da base local." });
+      }
     });
   }), []);
   const reloadWorkspace = useCallback(async () => {
