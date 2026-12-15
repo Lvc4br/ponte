@@ -6,6 +6,7 @@ records inside the existing SQLite WorkspaceStore; no cloud service is used.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import sys
 from datetime import datetime
@@ -24,7 +25,11 @@ from app.version import APP_VERSION
 class CioLocalBridge(QObject):
     def __init__(self, store: WorkspaceStore | None = None):
         super().__init__()
-        self.store = store or WorkspaceStore()
+        if store is not None:
+            self.store = store
+        else:
+            configured_db = os.environ.get("CIO_DB_PATH")
+            self.store = WorkspaceStore(configured_db) if configured_db else WorkspaceStore()
 
     @Slot(result=str)
     def loadWorkspace(self) -> str:
