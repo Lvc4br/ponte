@@ -282,7 +282,7 @@ def test_import_preview_and_duplicate_csv_guard(tmp_path):
     assert preview["rows"] == [["Nome", "Valor"], ["A", "1"]]
     exchange.import_csv(source)
     with pytest.raises(ValueError, match="Já existe uma tabela"):
-        exchange.import_csv(project, source)
+        exchange.import_csv(source)
     assert [table["name"] for table in store.list_tables()] == ["dados"]
 
 
@@ -301,7 +301,7 @@ def test_xlsx_import_rolls_back_all_sheets_when_one_name_conflicts(tmp_path):
     workbook.save(source)
     with pytest.raises(ValueError, match="Já existe uma tabela"):
         SpreadsheetExchange(store).import_xlsx(source)
-    assert [table["name"] for table in store.list_tables(project)] == ["Conflito"]
+    assert [table["name"] for table in store.list_tables()] == ["Conflito"]
     assert store.list_records(existing) == []
 
 
