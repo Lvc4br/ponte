@@ -4,6 +4,7 @@ import ctypes
 import json
 import os
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -37,8 +38,13 @@ class CioLocalBridge:
         self.user_data_dir = user_root / "EGT" / "CIO"
         self.user_data_dir.mkdir(parents=True, exist_ok=True)
         self.preferences_file = self.user_data_dir / "preferences.json"
+        self._db_lock = threading.RLock()
 
     def loadWorkspace(self) -> dict[str, Any]:
+        with self._db_lock:
+            return self._load_workspace()
+
+    def _load_workspace(self) -> dict[str, Any]:
         try:
             projects = {project["id"]: project for project in self.store.list_projects()}
             rows_by_project: dict[int, list[dict[str, Any]]] = {}
@@ -80,6 +86,10 @@ class CioLocalBridge:
             return {"ok": False, "error": str(exc), "tables": []}
 
     def saveWorkspace(self, tables: list[dict[str, Any]]) -> dict[str, Any]:
+        with self._db_lock:
+            return self._save_workspace(tables)
+
+    def _save_workspace(self, tables: list[dict[str, Any]]) -> dict[str, Any]:
         try:
             if not isinstance(tables, list):
                 return {"ok": False, "error": "Formato inválido para a lista de tabelas."}
