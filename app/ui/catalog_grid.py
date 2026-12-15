@@ -161,9 +161,7 @@ class TechnicalCatalogPage(QWidget):
 
     def refresh_tables(self, selected_id=None):
         current_id = selected_id if selected_id is not None else self.table_id
-        self.tables = []
-        for project in self.store.list_projects():
-            self.tables.extend({**table, "project_id": project["id"]} for table in self.store.list_tables(project["id"]))
+        self.tables = self.store.list_tables()
         self.table_list.blockSignals(True)
         self.table_list.clear()
         selected_index = -1
@@ -291,8 +289,7 @@ class TechnicalCatalogPage(QWidget):
         if not accepted:
             return
         try:
-            project_id = self.ensure_internal_collection()
-            table_id = self.store.create_table(project_id, name)
+            table_id = self.store.create_table(name)
             self.refresh_tables(table_id)
             self._notify_catalog_changed()
         except Exception as exc:
@@ -310,11 +307,6 @@ class TechnicalCatalogPage(QWidget):
                 self._notify_catalog_changed()
             except Exception as exc:
                 QMessageBox.warning(self, "Tabela", str(exc))
-
-    def ensure_internal_collection(self):
-        projects = self.store.list_projects()
-        base = next((project for project in projects if project["name"].casefold() == "base t\u00e9cnica".casefold()), None)
-        return base["id"] if base else self.store.create_project("Base t\u00e9cnica")
 
     def delete_table(self):
         if self.table_id is None:
@@ -434,14 +426,11 @@ class TechnicalCatalogPage(QWidget):
             if QMessageBox.question(self, "Prévia do Excel", f"{preview['file_name']}\nAbas: {len(preview['sheets'])}\nImportar como tabelas?") != QMessageBox.StandardButton.Yes:
                 return
             if ext == ".xls":
-                project_id = self.ensure_internal_collection()
-                created = self.exchange.import_xls(project_id, path)
+                created = self.exchange.import_xls(path)
             elif ext == ".xlsb":
-                project_id = self.ensure_internal_collection()
-                created = self.exchange.import_xlsb(project_id, path)
+                created = self.exchange.import_xlsb(path)
             else:
-                project_id = self.ensure_internal_collection()
-                created = self.exchange.import_xlsx(project_id, path)
+                created = self.exchange.import_xlsx(path)
             self.refresh_tables(created[0] if created else None)
             if created:
                 self._notify_catalog_changed()
@@ -471,7 +460,7 @@ class TechnicalCatalogPage(QWidget):
     def manage_relation(self):
         if self.table_id is None:
             return
-        tables = self.store.list_tables(self.project_id)
+        tables = self.store.list_tables()
         source_columns = self.store.list_columns(self.table_id)
         if len(tables) < 2 or not source_columns:
             QMessageBox.information(self, "Relacionamentos", "Crie pelo menos duas tabelas e colunas compatíveis.")
