@@ -7,12 +7,14 @@ on:
       - main
       - "feature/**"
       - "rebuild/**"
+      - "release/**"
       - "codex/phase0-ponte"
   pull_request:
     branches:
       - main
       - "rebuild/**"
       - ui/ponte-design-system-shell
+      - "release/**"
   workflow_dispatch:
 
 concurrency:
