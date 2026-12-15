@@ -42,6 +42,7 @@ function useDemoState() {
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [preferences, setPreferencesState] = useState<Preferences>(defaultPreferences);
   const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [catalogQuery, setCatalogQuery] = useState("");
   const [catalogCollection, setCatalogCollection] = useState("");
 
@@ -81,9 +82,11 @@ function useDemoState() {
   const reloadWorkspace = useCallback(async () => {
     const localTables = (() => { try { return JSON.parse(localStorage.getItem("cio-workspace-local") || "[]"); } catch { return []; } })();
     const workspace = await bridgeCall<{ ok?: boolean; tables?: EngineeringTable[]; error?: string }>("loadWorkspace", { ok: true, tables: localTables });
-    if (window.cioBridge && !workspace.ok) return { ok: false, error: workspace.error || "Não foi possível atualizar a base local." };
+    if (window.cioBridge && !workspace.ok) { const error = workspace.error || "Não foi possível atualizar a base local."; setLoadError(error); return { ok: false, error }; }
     const loaded = Array.isArray(workspace.tables) ? workspace.tables : [];
     setTablesState(loaded);
+    setLoadError(null);
+    setReady(true);
     if (!loaded.some(table => table.id === selectedId)) {
       const first = loaded[0];
       setSelectedId(first?.id ?? "");
@@ -101,7 +104,9 @@ function useDemoState() {
       const savedPreferences = await bridgeCall<Preferences | null>("loadPreferences", localPreferences);
       if (cancelled) return;
       if (window.cioBridge && !workspace.ok) {
-        console.error("CIO SQLite load failed:", workspace.error || "unknown error");
+        const message = workspace.error || "Não foi possível abrir o banco SQLite local.";
+        console.error("CIO SQLite load failed:", message);
+        setLoadError(message);
         return;
       }
       const loadedTables = workspace.ok && Array.isArray(workspace.tables) ? workspace.tables : [];
@@ -110,6 +115,7 @@ function useDemoState() {
       setSelectedId(first?.id ?? "");
       setCollection(first?.collection ?? "");
       if (savedPreferences) setPreferencesState({ ...defaultPreferences, ...savedPreferences });
+      setLoadError(null);
       setReady(true);
     };
     initialize();
@@ -145,7 +151,7 @@ function useDemoState() {
     document.documentElement.classList.toggle("high-contrast", preferences.contrast);
     return () => media.removeEventListener("change", update);
   }, [preferences]);
-  return { tables, setTables, persistTables, reloadWorkspace, selectedTable, selectedId, collection, selectCollection, selectTable, removeTables, query, setQuery, workType, setWorkType, filters, setFilters, filtersOpen, setFiltersOpen, filteredRows, clearAnalysis, preferences, setPreferences, ready, catalogQuery, setCatalogQuery, catalogCollection, setCatalogCollection };
+  return { tables, setTables, persistTables, reloadWorkspace, selectedTable, selectedId, collection, selectCollection, selectTable, removeTables, query, setQuery, workType, setWorkType, filters, setFilters, filtersOpen, setFiltersOpen, filteredRows, clearAnalysis, preferences, setPreferences, ready, loadError, catalogQuery, setCatalogQuery, catalogCollection, setCatalogCollection };
 }
 const DemoContext = createContext<ReturnType<typeof useDemoState> | null>(null);
 export function DemoProvider({ children }: { children: ReactNode }) { const state = useDemoState(); return <DemoContext.Provider value={state}>{children}</DemoContext.Provider>; }
