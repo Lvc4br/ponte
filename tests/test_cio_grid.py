@@ -14,8 +14,7 @@ def _application():
 def _page(tmp_path):
     app = _application()
     store = WorkspaceStore(tmp_path / "cio.sqlite3")
-    project = store.create_project("Base técnica")
-    table = store.create_table(project, "Índices")
+    table = store.create_table("Índices")
     store.add_column(table, "Tipo", "text", required=True)
     store.add_column(table, "Consumo", "decimal")
     return app, store, table, TechnicalCatalogPage(store)
@@ -75,11 +74,8 @@ def test_catalog_data_appears_in_analysis_import_manager_and_reports(tmp_path):
     _application()
     store = WorkspaceStore(tmp_path / "integration.sqlite3")
     window = PonteMainWindow(store=store)
-    # The shell starts with no collections. Create data afterward, as in the reported UI flow.
-    legacy_project_id = store.create_project("Legacy collection")
-    project_id = store.create_project("CIO integration collection")
-    assert legacy_project_id != project_id
-    table_id = store.create_table(project_id, "cio_integration_test")
+    # Add a table after shell startup, as in the real import/catalog flow.
+    table_id = store.create_table("cio_integration_test")
     store.add_column(table_id, "work_type", "text")
     store.add_column(table_id, "span_m", "decimal")
     store.add_column(table_id, "area_m2", "decimal")
@@ -96,7 +92,6 @@ def test_catalog_data_appears_in_analysis_import_manager_and_reports(tmp_path):
 
     analysis_page = next(name for name in window.pages if name.startswith("An"))
     window.navigate(analysis_page)
-    assert window.analysis_project.currentData() == project_id
     assert window.analysis_dataset.currentData() == table_id
     assert window.analysis_table.rowCount() == 3
     cards = {card[1]: card[0].text() for card in window.analysis_indicator_cards}
@@ -134,7 +129,7 @@ def test_catalog_data_appears_in_analysis_import_manager_and_reports(tmp_path):
     window._clear_analysis_filters()
 
     window.navigate("Importar dados")
-    assert window.manager_project_combo.findData(project_id) >= 0
+    assert not hasattr(window, "manager_project_combo")
     window._toggle_table_manager(True)
     assert window.manager_tables_grid.rowCount() == 1
     assert window.manager_tables_grid.item(0, 0).text() == "cio_integration_test"
@@ -224,10 +219,7 @@ def test_shell_imports_csv_without_preview(monkeypatch, tmp_path):
 
     window.select_import_file(str(source))
 
-    projects = store.list_projects()
-    assert len(projects) == 1
-
-    tables = store.list_tables(projects[0]["id"])
+    tables = store.list_tables()
     assert len(tables) == 1
     assert tables[0]["name"] == "materiais"
 
@@ -251,9 +243,7 @@ def test_shell_imports_csv_without_preview(monkeypatch, tmp_path):
 def test_shell_replaces_existing_table_after_successful_import(monkeypatch, tmp_path):
     _application()
     store = WorkspaceStore(tmp_path / "replace-import.sqlite3")
-    project_id = store.create_project("Base t?cnica")
-
-    old_id = store.create_table(project_id, "materiais")
+    old_id = store.create_table("materiais")
     store.add_column(old_id, "Antigo")
     store.insert_record(old_id, {"Antigo": "registro antigo"})
 
@@ -282,7 +272,7 @@ def test_shell_replaces_existing_table_after_successful_import(monkeypatch, tmp_
     window = PonteMainWindow(store=store)
     window.select_import_file(str(source))
 
-    tables = store.list_tables(project_id)
+    tables = store.list_tables()
     assert len(tables) == 1
     assert tables[0]["name"] == "materiais"
     assert tables[0]["id"] != old_id

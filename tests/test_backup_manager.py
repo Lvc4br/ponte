@@ -25,6 +25,7 @@ def test_backup_contains_consistent_sqlite_snapshot_and_manifest(tmp_path):
     destination = tmp_path / "backup.sqlite3"
     result = manager.create_backup(destination)
     assert result["integrity"] == "ok"
+    assert result["application_profile"] == "PONTE"
     assert result["sha256"]
     assert destination.is_file()
     assert destination.with_suffix(".sqlite3.json").is_file()
@@ -91,11 +92,14 @@ def test_backup_and_restore_preserve_workspace_and_document_catalog(tmp_path):
     source = tmp_path / "memorial.txt"
     source.write_text("Documento associado", encoding="utf-8")
     document_id = index.index_result(DocumentScanner().scan(source))
-    workspace.link_document(project, document_id)
+    assert not workspace.link_document(project, document_id)
 
     manager = DatabaseBackupManager(database)
     backup = tmp_path / "complete-backup.sqlite3"
-    manager.create_backup(backup)
+    backup_result = manager.create_backup(backup)
+    assert backup_result["application_profile"] == "CIO"
+    manifest = json.loads(backup.with_suffix(".sqlite3.json").read_text(encoding="utf-8"))
+    assert manifest["product"] == "CIO"
     workspace.update_record(
         workspace.list_records(table)[0]["id"], {"Valor": 99}
     )
@@ -103,4 +107,6 @@ def test_backup_and_restore_preserve_workspace_and_document_catalog(tmp_path):
 
     restored_workspace = WorkspaceStore(database)
     assert restored_workspace.list_records(table)[0]["values"]["Valor"] == 10
-    assert restored_workspace.list_project_documents(project)[0]["file_name"] == "memorial.txt"
+    with sqlite3.connect(database) as db:
+        assert db.execute("SELECT COUNT(*) FROM documents WHERE id=?", (document_id,)).fetchone()[0] == 1
+    assert restored_workspace.list_project_documents(project) == []

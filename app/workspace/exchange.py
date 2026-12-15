@@ -51,17 +51,17 @@ class SpreadsheetExchange:
             result.append(name if counts[name] == 1 else f"{name} ({counts[name]})")
         return result
 
-    def _assert_table_name_available(self, project_id, name):
+    def _assert_table_name_available(self, name):
         existing = {
-            table["name"].casefold() for table in self.store.list_tables(project_id)
+            table["name"].casefold() for table in self.store.list_tables()
         }
         if str(name).strip().casefold() in existing:
             raise ValueError(
-                f"Já existe uma tabela chamada '{name}' neste projeto. "
+                f"Já existe uma tabela chamada '{name}' no catálogo técnico. "
                 "Renomeie a tabela existente ou escolha outro nome para a importação."
             )
 
-    def _create_from_rows(self, project_id, name, headers, rows, description=""):
+    def _create_from_rows(self, name, headers, rows, description=""):
         # Drop completely empty columns; keep unnamed columns that contain data.
         headers = list(headers)
         rows = [list(row) for row in rows]
@@ -80,8 +80,8 @@ class SpreadsheetExchange:
         ]
         rows = [[row[index] for index in keep_indexes] for row in rows]
         headers = self._unique_headers(headers)
-        self._assert_table_name_available(project_id, name)
-        table_id = self.store.create_table(project_id, name, description)
+        self._assert_table_name_available(name)
+        table_id = self.store.create_table(name, description)
         try:
             inferred = []
             for index, header in enumerate(headers):
@@ -174,9 +174,10 @@ class SpreadsheetExchange:
         finally:
             workbook.close()
 
-    def import_csv(self, project_id: int, path: str | Path, *, table_name=None,
+    def import_csv(self, project_id_or_path, path: str | Path | None = None, *, table_name=None,
                    encoding="utf-8-sig", delimiter=None):
-        path = Path(path)
+        # Accept the former collection-ID argument during the transition.
+        path = Path(path if path is not None else project_id_or_path)
         with path.open("r", encoding=encoding, newline="") as stream:
             sample = stream.read(8192)
             stream.seek(0)
@@ -189,14 +190,14 @@ class SpreadsheetExchange:
         if not rows:
             raise ValueError("O CSV está vazio.")
         return self._create_from_rows(
-            project_id, table_name or path.stem, rows[0], rows[1:],
+            table_name or path.stem, rows[0], rows[1:],
             f"Importado de {path.name}",
         )
 
-    def import_xlsx(self, project_id: int, path: str | Path, *, sheet_name=None, table_names=None):
+    def import_xlsx(self, project_id_or_path, path: str | Path | None = None, *, sheet_name=None, table_names=None):
         from openpyxl import load_workbook
 
-        path = Path(path)
+        path = Path(path if path is not None else project_id_or_path)
         workbook = load_workbook(path, read_only=True, data_only=False)
         try:
             if sheet_name is not None and sheet_name not in workbook.sheetnames:
@@ -212,7 +213,7 @@ class SpreadsheetExchange:
                         continue
                     header_index = self._detect_header_row(rows)
                     created.append(self._create_from_rows(
-                        project_id, (table_names or {}).get(sheet.title, sheet.title),
+                        (table_names or {}).get(sheet.title, sheet.title),
                         rows[header_index], rows[header_index + 1:],
                         f"Importado de {path.name}, aba {sheet.title}",
                     ))
@@ -224,10 +225,10 @@ class SpreadsheetExchange:
         finally:
             workbook.close()
 
-    def import_xls(self, project_id: int, path: str | Path, *, sheet_name=None, table_names=None):
+    def import_xls(self, project_id_or_path, path: str | Path | None = None, *, sheet_name=None, table_names=None):
         import xlrd
 
-        path = Path(path)
+        path = Path(path if path is not None else project_id_or_path)
         workbook = xlrd.open_workbook(str(path), on_demand=True)
         created = []
         try:
@@ -254,7 +255,7 @@ class SpreadsheetExchange:
                     if rows:
                         header_index = self._detect_header_row(rows)
                         created.append(self._create_from_rows(
-                            project_id, (table_names or {}).get(name, name),
+                            (table_names or {}).get(name, name),
                             rows[header_index], rows[header_index + 1:],
                             f"Importado de {path.name}, aba {name}",
                         ))
@@ -266,10 +267,10 @@ class SpreadsheetExchange:
         finally:
             workbook.release_resources()
 
-    def import_xlsb(self, project_id: int, path: str | Path, *, sheet_name=None, table_names=None):
+    def import_xlsb(self, project_id_or_path, path: str | Path | None = None, *, sheet_name=None, table_names=None):
         from pyxlsb import open_workbook
 
-        path = Path(path)
+        path = Path(path if path is not None else project_id_or_path)
         created = []
         with open_workbook(str(path)) as workbook:
             if sheet_name is not None and sheet_name not in workbook.sheets:
@@ -282,7 +283,7 @@ class SpreadsheetExchange:
                     if rows:
                         header_index = self._detect_header_row(rows)
                         created.append(self._create_from_rows(
-                            project_id, (table_names or {}).get(name, name),
+                            (table_names or {}).get(name, name),
                             rows[header_index], rows[header_index + 1:],
                             f"Importado de {path.name}, aba {name}",
                         ))

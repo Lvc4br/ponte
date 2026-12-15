@@ -811,7 +811,7 @@ class PonteMainWindow(QMainWindow):
         self.bridge_dataset_combo.clear()
         project_id = self.bridge_project_combo.currentData()
         if project_id is not None:
-            tables = self.store.list_tables(project_id)
+            tables = self.store.list_tables()
             tables.sort(key=lambda item: (
                 0 if item["name"].strip().casefold() == "base_limpa" else 1,
                 item["name"].casefold(),
@@ -834,7 +834,7 @@ class PonteMainWindow(QMainWindow):
                 label.setText("Este projeto ainda não possui tabelas importadas.")
             return
         project_id = self.bridge_project_combo.currentData()
-        table = next((item for item in self.store.list_tables(project_id) if item["id"] == table_id), None)
+        table = next((item for item in self.store.list_tables() if item["id"] == table_id), None)
         rows = self.store.list_records(table_id)
         self.bridge_records = [
             BridgeRecord(record["values"], record["id"], None, table["name"] if table else None)
@@ -1007,19 +1007,11 @@ class PonteMainWindow(QMainWindow):
         manager_heading.setObjectName("panelTitle")
         manager_layout.addWidget(manager_heading)
         manager_intro = QLabel(
-            "Gerencie as tabelas deste projeto sem sair da tela de importação."
+            "Gerencie as tabelas do catálogo técnico sem sair da tela de importação."
         )
         manager_intro.setObjectName("muted")
         manager_intro.setObjectName("muted")
         manager_layout.addWidget(manager_intro)
-        manager_project_row = QHBoxLayout()
-        manager_project_row.addWidget(QLabel("Coleção técnica"))
-        self.manager_project_combo = QComboBox()
-        for project in self.store.list_projects():
-            self.manager_project_combo.addItem(project["name"], project["id"])
-        self.manager_project_combo.currentIndexChanged.connect(self._refresh_table_manager)
-        manager_project_row.addWidget(self.manager_project_combo, 1)
-        manager_layout.addLayout(manager_project_row)
         self.manager_tables_grid = QTableWidget(0, 3)
         self.manager_tables_grid.setHorizontalHeaderLabels(
             ["Nome da tabela", "Registros", "Última atualização"]
@@ -1169,24 +1161,6 @@ class PonteMainWindow(QMainWindow):
         if not path:
             return
 
-        collections = self.store.list_projects()
-        if not collections:
-            try:
-                project_id = self.store.create_project("Base técnica")
-            except Exception as exc:
-                QMessageBox.warning(self, "Base técnica", str(exc))
-                return
-        elif len(collections) == 1:
-            project_id = collections[0]["id"]
-        else:
-            labels = [f"{item['name']}  ·  ID {item['id']}" for item in collections]
-            selected, accepted = QInputDialog.getItem(
-                self, "Coleção técnica", "Selecionar coleção de destino:", labels, 0, False
-            )
-            if not accepted:
-                return
-            project_id = collections[labels.index(selected)]["id"]
-
         exchange = SpreadsheetExchange(self.store)
         suffix = Path(path).suffix.casefold()
         try:
@@ -1200,7 +1174,7 @@ class PonteMainWindow(QMainWindow):
             QMessageBox.warning(self, "Unable to read spreadsheet", str(exc))
             return
 
-        existing_tables = self.store.list_tables(project_id)
+        existing_tables = self.store.list_tables()
         existing_by_name = {item["name"].casefold(): item for item in existing_tables}
         conflicts = [name for name in source_names if name.casefold() in existing_by_name]
         strategy = "normal"
@@ -1212,7 +1186,7 @@ class PonteMainWindow(QMainWindow):
             choice.setWindowTitle("Tabelas com nomes existentes")
             choice.setIcon(QMessageBox.Icon.Warning)
             choice.setText(
-                "A coleção técnica já contém tabela(s) com estes nomes:\n\n"
+                "O catálogo técnico já contém tabela(s) com estes nomes:\n\n"
                 f"{conflict_text}\n\n"
                 "Escolha como deseja continuar. A substituição só acontece depois "
                 "que a nova planilha for importada com sucesso."
@@ -1236,7 +1210,7 @@ class PonteMainWindow(QMainWindow):
             used_names = {item["name"].casefold() for item in existing_tables}
             for index, name in enumerate(conflicts, start=1):
                 if strategy == "replace":
-                    candidate = f"__PONTE_STAGING_{project_id}_{index}__"
+                    candidate = f"__CIO_STAGING_{index}__"
                     while candidate.casefold() in used_names:
                         candidate += "_"
                     table_names[name] = candidate
@@ -1255,16 +1229,16 @@ class PonteMainWindow(QMainWindow):
         try:
             if suffix == ".csv":
                 target_name = table_names.get(source_names[0], source_names[0])
-                created = [exchange.import_csv(project_id, path, table_name=target_name)]
+                created = [exchange.import_csv(path, table_name=target_name)]
             elif suffix == ".xls":
-                created = exchange.import_xls(project_id, path, table_names=table_names)
+                created = exchange.import_xls(path, table_names=table_names)
             elif suffix == ".xlsb":
-                created = exchange.import_xlsb(project_id, path, table_names=table_names)
+                created = exchange.import_xlsb(path, table_names=table_names)
             else:
-                created = exchange.import_xlsx(project_id, path, table_names=table_names)
+                created = exchange.import_xlsx(path, table_names=table_names)
 
             if strategy == "replace":
-                current_tables = self.store.list_tables(project_id)
+                current_tables = self.store.list_tables()
                 current_by_name = {item["name"]: item for item in current_tables}
                 replacements = []
                 for original_name, staged_name in staged_names.items():
@@ -1286,7 +1260,7 @@ class PonteMainWindow(QMainWindow):
 
         # Verify imported tables before refreshing views or reporting success.
         imported_details = []
-        current_tables = {item["id"]: item for item in self.store.list_tables(project_id)}
+        current_tables = {item["id"]: item for item in self.store.list_tables()}
         for table_id in created:
             table = current_tables.get(table_id)
             if table is None:
@@ -1304,7 +1278,6 @@ class PonteMainWindow(QMainWindow):
 
         # Keep the exact imported table selected after rebuilding catalog and analysis.
         if created:
-            self._preferred_analysis_project_id = project_id
             self._preferred_analysis_table_id = created[-1]
         self.refresh_pages()
         self.navigate("Análise de engenharia")
@@ -1312,7 +1285,7 @@ class PonteMainWindow(QMainWindow):
         QMessageBox.information(
             self,
             "Importação concluída",
-            f"{len(created)} tabela(s) importada(s) para a coleção selecionada:\n\n"
+            f"{len(created)} tabela(s) importada(s) para o catálogo técnico:\n\n"
             f"{details}\n\n"
             "Os dados foram gravados no workspace local e o arquivo de origem foi preservado.\n\n"
             "Identidade visual: o logotipo oficial da EGT ainda não foi fornecido/configurado.",
@@ -1327,41 +1300,27 @@ class PonteMainWindow(QMainWindow):
 
         heading = QLabel("Análise de engenharia")
         heading.setObjectName("sectionHeading")
-        subtitle = QLabel("Escolha a coleção e a tabela; abra os filtros avançados quando necessário.")
+        subtitle = QLabel("Selecione uma tabela técnica; abra os filtros avançados quando necessário.")
         subtitle.setObjectName("sectionIntro")
         layout.addWidget(heading)
         layout.addWidget(subtitle)
 
-        # Collection and table remain accessible while advanced filters are collapsed.
+        # The catalog selector remains accessible while advanced filters are collapsed.
         selector_bar = QWidget()
         selector_layout = QHBoxLayout(selector_bar)
         selector_layout.setContentsMargins(0, 0, 0, 0)
         selector_layout.setSpacing(8)
 
-        project_group = QVBoxLayout()
-        project_group.setContentsMargins(0, 0, 0, 0)
-        project_group.setSpacing(2)
-        project_label = QLabel("COLEÇÃO TÉCNICA")
-        project_label.setObjectName("mutedSmall")
-        self.analysis_project = QComboBox()
-        for project in self.store.list_projects():
-            self.analysis_project.addItem(project["name"], project["id"])
-        self.analysis_project.setMinimumHeight(32)
-        self.analysis_project.setMinimumWidth(180)
-        project_group.addWidget(project_label)
-        project_group.addWidget(self.analysis_project)
-        selector_layout.addLayout(project_group, 1)
-
         dataset_group = QVBoxLayout()
         dataset_group.setContentsMargins(0, 0, 0, 0)
         dataset_group.setSpacing(2)
-        dataset_label = QLabel("TABELA IMPORTADA")
+        dataset_label = QLabel("TABELA TÉCNICA")
         dataset_label.setObjectName("mutedSmall")
         self.analysis_dataset = QComboBox()
         self.analysis_dataset.setMinimumHeight(32)
         dataset_group.addWidget(dataset_label)
         dataset_group.addWidget(self.analysis_dataset)
-        selector_layout.addLayout(dataset_group, 2)
+        selector_layout.addLayout(dataset_group, 1)
 
         self.analysis_filters_toggle = QPushButton("Mostrar filtros avançados")
         self.analysis_filters_toggle.setObjectName("secondaryAction")
@@ -1497,7 +1456,6 @@ class PonteMainWindow(QMainWindow):
         self.analysis_filters_toggle.toggled.connect(
             self._set_analysis_filters_visible
         )
-        self.analysis_project.currentIndexChanged.connect(self._refresh_analysis_tables)
         self.analysis_dataset.currentIndexChanged.connect(self._analysis_dataset_changed)
         self.analysis_work_type_filter.currentIndexChanged.connect(self._apply_analysis_filters)
         self.analysis_search.textChanged.connect(self._apply_analysis_filters)
@@ -1517,29 +1475,15 @@ class PonteMainWindow(QMainWindow):
     def _refresh_analysis_tables(self, *_):
         if not hasattr(self, "analysis_dataset"):
             return
-        previous_project_id = self.analysis_project.currentData()
         previous_table_id = self.analysis_dataset.currentData()
-        preferred_project_id = getattr(self, "_preferred_analysis_project_id", None)
         preferred_table_id = getattr(self, "_preferred_analysis_table_id", None)
-        self.analysis_project.blockSignals(True)
-        self.analysis_project.clear()
-        for project in self.store.list_projects():
-            self.analysis_project.addItem(project["name"], project["id"])
-        project_target = preferred_project_id if preferred_project_id is not None else previous_project_id
-        project_index = self.analysis_project.findData(project_target)
-        if project_index >= 0:
-            self.analysis_project.setCurrentIndex(project_index)
-        self.analysis_project.blockSignals(False)
-        if preferred_project_id is not None:
-            self._preferred_analysis_project_id = None
-
         self.analysis_dataset.blockSignals(True)
         self.analysis_dataset.clear()
-        project_id = self.analysis_project.currentData()
-        if project_id is not None:
-            for table in self.store.list_tables(project_id):
-                count = len(self.store.list_records(table["id"]))
-                self.analysis_dataset.addItem(f'{table["name"]} · {count} registros', table["id"])
+        for table in self.store.list_tables():
+            count = len(self.store.list_records(table["id"]))
+            self.analysis_dataset.addItem(
+                f'{table["name"]} · {count} registros', table["id"]
+            )
         table_target = preferred_table_id if preferred_table_id is not None else previous_table_id
         table_index = self.analysis_dataset.findData(table_target)
         if table_index >= 0:
@@ -1561,7 +1505,7 @@ class PonteMainWindow(QMainWindow):
             self.analysis_columns = []
             self.analysis_records = []
             self.analysis_filtered_records = []
-            self.analysis_count.setText("Esta coleção ainda não possui tabelas técnicas.")
+            self.analysis_count.setText("O catálogo ainda não possui tabelas técnicas.")
             self.analysis_results_count.setText("Nenhum conjunto selecionado.")
             self.analysis_total_label.setText("REGISTROS NO RECORTE: 0")
             self.analysis_table.clear()
@@ -1878,11 +1822,10 @@ class PonteMainWindow(QMainWindow):
         value_index = self.report_value_field.findData(previous_value)
         self.report_value_field.setCurrentIndex(max(0, value_index))
         if hasattr(self, "report_scope_label"):
-            project = self.analysis_project.currentText() if hasattr(self, "analysis_project") else ""
             dataset = self.analysis_dataset.currentText() if hasattr(self, "analysis_dataset") else ""
             count = len(getattr(self, "analysis_filtered_records", []))
             self.report_scope_label.setText(
-                f"Coleção: {project or '—'} · Tabela: {dataset or '—'} · "
+                f"Catálogo técnico · Tabela: {dataset or '—'} · "
                 f"Registros no recorte: {count}"
             )
 
@@ -1900,7 +1843,7 @@ class PonteMainWindow(QMainWindow):
             )
             return
 
-        project_name = self.analysis_project.currentText()
+        project_name = "Catálogo técnico CIO"
         table_name = self.analysis_dataset.currentText().split(" · ", 1)[0]
         suggested = f"Relatorio_{table_name}".replace(" ", "_")
         filters_note = self.analysis_count.text()
@@ -1925,7 +1868,7 @@ class PonteMainWindow(QMainWindow):
             self,
             "Confirmar exportação",
             f"Serão exportados {len(records)} registro(s).\n\n"
-            f"Coleção técnica: {project_name}\nTabela: {table_name}\n"
+            f"Catálogo: CIO\nTabela: {table_name}\n"
             f"Formato: {extension.upper()}\n\n"
             f"Recorte aplicado:\n{filters_note}\n\n"
             "Deseja continuar?",
@@ -2173,18 +2116,6 @@ class PonteMainWindow(QMainWindow):
         return page
 
     def _refresh_import_collections(self):
-        combo = getattr(self, "manager_project_combo", None)
-        if combo is None:
-            return
-        previous = combo.currentData()
-        combo.blockSignals(True)
-        combo.clear()
-        for project in self.store.list_projects():
-            combo.addItem(project["name"], project["id"])
-        index = combo.findData(previous)
-        if index >= 0:
-            combo.setCurrentIndex(index)
-        combo.blockSignals(False)
         self._refresh_table_manager()
 
     def _toggle_table_manager(self, visible: bool):
@@ -2194,14 +2125,10 @@ class PonteMainWindow(QMainWindow):
 
     def _refresh_table_manager(self, *args):
         grid = getattr(self, "manager_tables_grid", None)
-        project_combo = getattr(self, "manager_project_combo", None)
-        if grid is None or project_combo is None:
+        if grid is None:
             return
         grid.setRowCount(0)
-        project_id = project_combo.currentData()
-        if project_id is None:
-            return
-        for item in self.store.list_tables(project_id):
+        for item in self.store.list_tables():
             row = grid.rowCount()
             grid.insertRow(row)
             name_item = QTableWidgetItem(item["name"])

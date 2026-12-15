@@ -81,12 +81,12 @@ jobs:
 
       - name: Gerar executavel CIO
         shell: cmd
-        run: build\build_windows.bat
+        run: build\build_windows_light.bat
 
       - name: Verificar DLL dentro do bundle PyInstaller
         shell: pwsh
         run: |
-          $listing = & pyi-archive_viewer -l -r dist/CIO.exe 2>&1
+          $listing = & pyi-archive_viewer -l -r dist-light/CIO.exe 2>&1
           if ($LASTEXITCODE -ne 0) {
             throw "Nao foi possivel inspecionar o arquivo PyInstaller."
           }
@@ -101,7 +101,7 @@ jobs:
         run: |
           $journalDir = Join-Path $env:RUNNER_TEMP "cio-diagnostics-smoke"
           New-Item -ItemType Directory -Force -Path $journalDir | Out-Null
-          $process = Start-Process -FilePath (Resolve-Path "dist/CIO.exe") -ArgumentList @("--diagnostics-self-test", $journalDir) -Wait -PassThru
+          $process = Start-Process -FilePath (Resolve-Path "dist-light/CIO.exe") -ArgumentList @("--diagnostics-self-test", $journalDir) -Wait -PassThru
           if ($process.ExitCode -ne 0) {
             throw "CIO.exe nao conseguiu concluir o smoke Diagnostics. Exit code: $($process.ExitCode)"
           }
@@ -127,18 +127,28 @@ jobs:
       - name: Verificar arquivos do pacote
         shell: pwsh
         run: |
-          if (!(Test-Path "dist/CIO.exe")) {
+          if (!(Test-Path "dist-light/CIO.exe")) {
             throw "CIO.exe nao foi gerado."
           }
           if (!(Test-Path "database/ponte.sql.example")) {
             throw "SQL de exemplo ausente no codigo-fonte."
           }
-          Get-Item "dist/CIO.exe" | Select-Object Name, Length
+          Get-Item "dist-light/CIO.exe" | Select-Object Name, Length
+
+      - name: Verificar limite de tamanho do CIO.exe
+        shell: pwsh
+        run: |
+          $file = Get-Item "dist-light/CIO.exe"
+          $limit = 97000000
+          if ($file.Length -gt $limit) {
+            throw "CIO.exe excedeu a meta de 97 MB: $($file.Length) bytes."
+          }
+          "CIO.exe: $($file.Length) bytes (limite: $limit)." | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
       - name: Publicar CIO como artefato
         uses: actions/upload-artifact@v4
         with:
           name: CIO-Windows-Python313
-          path: dist/CIO.exe
+          path: dist-light/CIO.exe
           if-no-files-found: error
           retention-days: 14
