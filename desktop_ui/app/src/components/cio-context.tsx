@@ -1,38 +1,104 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { createInitialTables, emptyFilters, filterRecords, type EngineeringTable, type NumericFilter } from '@/lib/cio-model';
-export type Preferences = { theme: 'light' | 'dark' | 'system'; density: 'comfortable' | 'compact'; sidebar: 'expanded' | 'compact' | 'hidden'; contrast: boolean };
-export const defaultPreferences: Preferences = { theme: 'light', density: 'comfortable', sidebar: 'expanded', contrast: false };
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode, type SetStateAction } from "react";
+import { emptyFilters, filterRecords, type EngineeringTable, type NumericFilter } from "@/lib/cio-model";
+
+export type Preferences = { theme: "light" | "dark" | "system"; density: "comfortable" | "compact"; sidebar: "expanded" | "compact" | "hidden"; contrast: boolean };
+export const defaultPreferences: Preferences = { theme: "light", density: "comfortable", sidebar: "expanded", contrast: false };
+
+declare global {
+  interface Window {
+    cioBridge?: {
+      loadWorkspace: (callback: (value: string) => void) => void;
+      saveWorkspace: (payload: string, callback: (value: string) => void) => void;
+      loadPreferences: (callback: (value: string) => void) => void;
+      savePreferences: (payload: string, callback: (value: string) => void) => void;
+    };
+  }
+}
+function bridgeCall<T>(method: "loadWorkspace" | "loadPreferences", fallback: T): Promise<T> {
+  return new Promise(resolve => {
+    const bridge = window.cioBridge;
+    if (!bridge) { resolve(fallback); return; }
+    bridge[method]((raw: string) => {
+      try { resolve(JSON.parse(raw) as T); } catch { resolve(fallback); }
+    });
+  });
+}
+function persistBridge(method: "saveWorkspace" | "savePreferences", value: unknown) {
+  const raw = JSON.stringify(value);
+  if (window.cioBridge) {
+    window.cioBridge[method](raw, () => undefined);
+  } else {
+    localStorage.setItem(method === "saveWorkspace" ? "cio-workspace-local" : "cio-preferences-local", raw);
+  }
+}
+
 function useDemoState() {
-  const [tables, setTables] = useState(createInitialTables);
-  const [selectedId, setSelectedId] = useState('table-1');
-  const [collection, setCollection] = useState('Estruturas de concreto');
-  const [query, setQuery] = useState('');
-  const [workType, setWorkType] = useState('');
+  const [tables, setTablesState] = useState<EngineeringTable[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [collection, setCollection] = useState("");
+  const [query, setQuery] = useState("");
+  const [workType, setWorkType] = useState("");
   const [filters, setFilters] = useState<NumericFilter[]>(emptyFilters);
   const [filtersOpen, setFiltersOpen] = useState(true);
-  const [preferences, setPreferences] = useState<Preferences>(defaultPreferences);
+  const [preferences, setPreferencesState] = useState<Preferences>(defaultPreferences);
   const [ready, setReady] = useState(false);
-  const [catalogQuery, setCatalogQuery] = useState('');
-  const [catalogCollection, setCatalogCollection] = useState('');
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogCollection, setCatalogCollection] = useState("");
+
+  const setTables = useCallback((action: SetStateAction<EngineeringTable[]>) => {
+    setTablesState(previous => typeof action === "function" ? (action as (value: EngineeringTable[]) => EngineeringTable[])(previous) : action);
+  }, []);
+  const setPreferences = useCallback((action: SetStateAction<Preferences>) => {
+    setPreferencesState(previous => typeof action === "function" ? (action as (value: Preferences) => Preferences)(previous) : action);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const initialize = async () => {
+      const localTables = (() => { try { return JSON.parse(localStorage.getItem("cio-workspace-local") || "[]"); } catch { return []; } })();
+      const workspace = await bridgeCall<{ ok?: boolean; tables?: EngineeringTable[] }>("loadWorkspace", { ok: true, tables: localTables });
+      const localPreferences = (() => { try { return JSON.parse(localStorage.getItem("cio-preferences-local") || "null"); } catch { return null; } })();
+      const savedPreferences = await bridgeCall<Preferences | null>("loadPreferences", localPreferences);
+      if (cancelled) return;
+      const loadedTables = workspace.ok && Array.isArray(workspace.tables) ? workspace.tables : [];
+      setTablesState(loadedTables);
+      const first = loadedTables[0];
+      setSelectedId(first?.id ?? "");
+      setCollection(first?.collection ?? "");
+      if (savedPreferences) setPreferencesState({ ...defaultPreferences, ...savedPreferences });
+      setReady(true);
+    };
+    initialize();
+    if (!window.cioBridge) window.addEventListener("cio-bridge-ready", initialize, { once: true });
+    return () => { cancelled = true; window.removeEventListener("cio-bridge-ready", initialize); };
+  }, []);
+
+  useEffect(() => {
+    if (ready) persistBridge("saveWorkspace", tables);
+  }, [tables, ready]);
+  useEffect(() => {
+    if (ready) persistBridge("savePreferences", preferences);
+  }, [preferences, ready]);
+
   const selectedTable = tables.find(t => t.id === selectedId && t.collection === collection);
   const filteredRows = useMemo(() => filterRecords(selectedTable?.rows ?? [], query, workType, filters), [selectedTable, query, workType, filters]);
-  const clearAnalysis = () => { setQuery(''); setWorkType(''); setFilters(emptyFilters()); };
+  const clearAnalysis = () => { setQuery(""); setWorkType(""); setFilters(emptyFilters()); };
   const selectTable = (table: EngineeringTable) => { setSelectedId(table.id); setCollection(table.collection); clearAnalysis(); };
-  const selectCollection = (value: string) => { setCollection(value); setSelectedId(tables.find(t => t.collection === value)?.id ?? ''); clearAnalysis(); };
+  const selectCollection = (value: string) => { setCollection(value); setSelectedId(tables.find(t => t.collection === value)?.id ?? ""); clearAnalysis(); };
   const removeTables = (ids: string[]) => {
-    const next = tables.filter(t => !ids.includes(t.id)); setTables(next);
-    if (ids.includes(selectedId)) { setSelectedId(next.find(t => t.collection === collection)?.id ?? ''); clearAnalysis(); }
+    const next = tables.filter(t => !ids.includes(t.id));
+    setTablesState(next);
+    if (ids.includes(selectedId)) { const first = next.find(t => t.collection === collection) ?? next[0]; setSelectedId(first?.id ?? ""); setCollection(first?.collection ?? ""); clearAnalysis(); }
   };
-  useEffect(() => { setReady(true); }, []);
   useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const update = () => document.documentElement.classList.toggle('dark', preferences.theme === 'dark' || (preferences.theme === 'system' && media.matches));
-    update(); media.addEventListener('change', update);
-    document.documentElement.classList.toggle('high-contrast', preferences.contrast);
-    return () => media.removeEventListener('change', update);
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => document.documentElement.classList.toggle("dark", preferences.theme === "dark" || (preferences.theme === "system" && media.matches));
+    update(); media.addEventListener("change", update);
+    document.documentElement.classList.toggle("high-contrast", preferences.contrast);
+    return () => media.removeEventListener("change", update);
   }, [preferences]);
   return { tables, setTables, selectedTable, selectedId, collection, selectCollection, selectTable, removeTables, query, setQuery, workType, setWorkType, filters, setFilters, filtersOpen, setFiltersOpen, filteredRows, clearAnalysis, preferences, setPreferences, ready, catalogQuery, setCatalogQuery, catalogCollection, setCatalogCollection };
 }
 const DemoContext = createContext<ReturnType<typeof useDemoState> | null>(null);
 export function DemoProvider({ children }: { children: ReactNode }) { const state = useDemoState(); return <DemoContext.Provider value={state}>{children}</DemoContext.Provider>; }
-export function useDemo() { const context = useContext(DemoContext); if (!context) throw new Error('CIO context missing'); return context; }
+export function useDemo() { const context = useContext(DemoContext); if (!context) throw new Error("CIO context missing"); return context; }
