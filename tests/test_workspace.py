@@ -1,4 +1,5 @@
 import csv
+import sqlite3
 
 import pytest
 
