@@ -19,7 +19,7 @@ from app.workspace.formulas import FormulaEngine, FormulaError
 
 
 class WorkspaceStore:
-    SCHEMA_VERSION = 3
+    SCHEMA_VERSION = 4
 
     def __init__(self, path: str | Path = DEFAULT_STORE):
         self.path = Path(path)
@@ -114,23 +114,111 @@ class WorkspaceStore:
                 "SELECT version FROM ponte_schema_version WHERE component='workspace'"
             ).fetchone()
             if row is None:
+                # The bootstrap schema above is the last project-based schema.
                 db.execute(
-                    "INSERT INTO ponte_schema_version(component, version) VALUES ('workspace', ?)",
-                    (self.SCHEMA_VERSION,),
+                    "INSERT INTO ponte_schema_version(component, version) VALUES ('workspace', 3)"
                 )
-            elif row["version"] > self.SCHEMA_VERSION:
-                raise RuntimeError("O banco foi criado por uma versão mais recente do PONTE.")
-            elif row["version"] < self.SCHEMA_VERSION:
-                if row["version"] < 2:
-                    column_names = {
-                        item["name"] for item in db.execute("PRAGMA table_info(workspace_columns)")
-                    }
-                    if "formula" not in column_names:
-                        db.execute("ALTER TABLE workspace_columns ADD COLUMN formula TEXT")
-                db.execute(
-                    "UPDATE ponte_schema_version SET version=? WHERE component='workspace'",
-                    (self.SCHEMA_VERSION,),
+                current_version = 3
+            else:
+                current_version = int(row["version"])
+            if current_version > self.SCHEMA_VERSION:
+                raise RuntimeError("O banco foi criado por uma versão mais recente do CIO.")
+            if current_version < 2:
+                column_names = {
+                    item["name"] for item in db.execute("PRAGMA table_info(workspace_columns)")
+                }
+                if "formula" not in column_names:
+                    db.execute("ALTER TABLE workspace_columns ADD COLUMN formula TEXT")
+            if current_version < 4:
+                self._migrate_to_independent_catalog(db)
+            db.execute("PRAGMA foreign_keys = ON")
+            violations = db.execute("PRAGMA foreign_key_check").fetchall()
+            if violations:
+                raise RuntimeError(
+                    f"A migração do catálogo deixou {len(violations)} violação(ões) de chave estrangeira."
                 )
+
+    @staticmethod
+    def _migrate_to_independent_catalog(db):
+        """Remove project ownership while preserving every catalog row and ID."""
+        duplicate = db.execute(
+            """SELECT name, COUNT(*) AS total
+               FROM workspace_tables
+               GROUP BY name COLLATE NOCASE
+               HAVING COUNT(*) > 1
+               LIMIT 1"""
+        ).fetchone()
+        if duplicate:
+            raise RuntimeError(
+                "Migração interrompida: existem tabelas com nomes repetidos "
+                f"no catálogo ('{duplicate['name']}'). Renomeie-as antes de migrar."
+            )
+
+        links_table = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspace_document_links'"
+        ).fetchone()
+        if links_table:
+            linked_documents = db.execute(
+                "SELECT COUNT(*) FROM workspace_document_links"
+            ).fetchone()[0]
+            if linked_documents:
+                raise RuntimeError(
+                    "Migração interrompida: há documentos vinculados a projetos. "
+                    "Esses vínculos precisam ser exportados antes da conversão do CIO."
+                )
+
+        db.execute("PRAGMA foreign_keys = OFF")
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            db.execute("""
+                CREATE TABLE workspace_tables_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                    description TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            db.execute("""
+                INSERT INTO workspace_tables_new
+                    (id, name, description, created_at, updated_at)
+                SELECT id, name, description, created_at, updated_at
+                FROM workspace_tables ORDER BY id
+            """)
+            db.execute("""
+                CREATE TABLE workspace_relations_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    source_table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                    source_column_id INTEGER NOT NULL REFERENCES workspace_columns(id) ON DELETE CASCADE,
+                    target_table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                    target_column_id INTEGER NOT NULL REFERENCES workspace_columns(id) ON DELETE CASCADE,
+                    relation_type TEXT NOT NULL DEFAULT 'many_to_one',
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(source_column_id, target_column_id)
+                )
+            """)
+            db.execute("""
+                INSERT INTO workspace_relations_new
+                    (id, source_table_id, source_column_id, target_table_id,
+                     target_column_id, relation_type, created_at)
+                SELECT id, source_table_id, source_column_id, target_table_id,
+                       target_column_id, relation_type, created_at
+                FROM workspace_relations ORDER BY id
+            """)
+            db.execute("DROP TABLE workspace_relations")
+            if links_table:
+                db.execute("DROP TABLE workspace_document_links")
+            db.execute("DROP TABLE workspace_tables")
+            db.execute("DROP TABLE workspace_projects")
+            db.execute("ALTER TABLE workspace_tables_new RENAME TO workspace_tables")
+            db.execute("ALTER TABLE workspace_relations_new RENAME TO workspace_relations")
+            db.execute(
+                "UPDATE ponte_schema_version SET version=4 WHERE component='workspace'"
+            )
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
 
     @staticmethod
     def _name(value: str, label: str) -> str:
@@ -170,66 +258,49 @@ class WorkspaceStore:
         if not valid(value):
             raise ValueError(f"Valor inválido para '{name}' ({data_type}): {value!r}")
 
+    # Transitional compatibility: the CIO catalog has one virtual collection.
+    # These adapters keep older UI callers working while the project selectors are removed.
     def create_project(self, name: str, description: str = "", metadata=None) -> int:
-        name = self._name(name, "Nome do projeto")
-        metadata_json = self._json(metadata or {})
-        with self._connect() as db:
-            cursor = db.execute(
-                "INSERT INTO workspace_projects(name, description, metadata_json) VALUES (?, ?, ?)",
-                (name, str(description), metadata_json),
-            )
-            return cursor.lastrowid
+        self._name(name, "Nome da coleção")
+        return 1
 
     def list_projects(self):
-        with self._connect() as db:
-            rows = db.execute(
-                "SELECT * FROM workspace_projects ORDER BY name COLLATE NOCASE, id"
-            ).fetchall()
         return [{
-            "id": r["id"], "name": r["name"], "description": r["description"],
-            "metadata": self._decode(r["metadata_json"], {}),
-            "created_at": r["created_at"], "updated_at": r["updated_at"],
-        } for r in rows]
+            "id": 1, "name": "Base técnica", "description": "",
+            "metadata": {}, "created_at": "", "updated_at": "",
+        }]
 
     def update_project(self, project_id: int, *, name=None, description=None, metadata=None):
-        fields, values = [], []
-        if name is not None:
-            fields.append("name=?"); values.append(self._name(name, "Nome do projeto"))
-        if description is not None:
-            fields.append("description=?"); values.append(str(description))
-        if metadata is not None:
-            fields.append("metadata_json=?"); values.append(self._json(metadata))
-        if not fields:
-            return False
-        fields.append("updated_at=CURRENT_TIMESTAMP")
-        values.append(int(project_id))
-        with self._connect() as db:
-            cursor = db.execute(
-                f"UPDATE workspace_projects SET {', '.join(fields)} WHERE id=?", values
-            )
-            return cursor.rowcount == 1
+        return False
 
     def delete_project(self, project_id: int) -> bool:
-        with self._connect() as db:
-            cursor = db.execute("DELETE FROM workspace_projects WHERE id=?", (int(project_id),))
-            return cursor.rowcount == 1
+        return False
 
-    def create_table(self, project_id: int, name: str, description: str = "") -> int:
-        name = self._name(name, "Nome da tabela")
+    def create_table(self, project_id_or_name, name=None, description: str = "") -> int:
+        # Supports both create_table("Nome") and the legacy
+        # create_table(virtual_collection_id, "Nome") call shape.
+        if isinstance(project_id_or_name, str):
+            if name is not None:
+                description = str(name)
+            table_name = project_id_or_name
+        else:
+            if name is None:
+                raise TypeError("Informe o nome da tabela.")
+            table_name = name
+        table_name = self._name(table_name, "Nome da tabela")
         with self._connect() as db:
             cursor = db.execute(
-                "INSERT INTO workspace_tables(project_id, name, description) VALUES (?, ?, ?)",
-                (int(project_id), name, str(description)),
+                "INSERT INTO workspace_tables(name, description) VALUES (?, ?)",
+                (table_name, str(description)),
             )
             return cursor.lastrowid
 
-    def list_tables(self, project_id: int):
+    def list_tables(self, project_id=None):
         with self._connect() as db:
             rows = db.execute(
-                "SELECT * FROM workspace_tables WHERE project_id=? ORDER BY name COLLATE NOCASE, id",
-                (int(project_id),),
+                "SELECT * FROM workspace_tables ORDER BY name COLLATE NOCASE, id"
             ).fetchall()
-        return [dict(r) for r in rows]
+        return [{**dict(row), "project_id": 1} for row in rows]
 
     def update_table(self, table_id: int, *, name=None, description=None) -> bool:
         fields, values = [], []
@@ -252,25 +323,17 @@ class WorkspaceStore:
             return cursor.rowcount == 1
 
     def replace_tables(self, replacements) -> None:
-        """Atomically replace existing tables with fully imported staging tables.
-
-        Each item is (existing_table_id, staged_table_id, final_name). The old
-        table is removed only after every replacement has been imported.
-        """
+        """Atomically replace existing tables with fully imported staging tables."""
         with self._connect() as db:
             for existing_id, staged_id, final_name in replacements:
                 existing = db.execute(
-                    "SELECT project_id FROM workspace_tables WHERE id=?",
-                    (int(existing_id),),
+                    "SELECT id FROM workspace_tables WHERE id=?", (int(existing_id),)
                 ).fetchone()
                 staged = db.execute(
-                    "SELECT project_id FROM workspace_tables WHERE id=?",
-                    (int(staged_id),),
+                    "SELECT id FROM workspace_tables WHERE id=?", (int(staged_id),)
                 ).fetchone()
                 if existing is None or staged is None:
                     raise KeyError("Uma das tabelas da substituição não existe mais.")
-                if existing["project_id"] != staged["project_id"]:
-                    raise ValueError("As tabelas da substituição devem pertencer ao mesmo projeto.")
                 db.execute("DELETE FROM workspace_tables WHERE id=?", (int(existing_id),))
                 db.execute(
                     "UPDATE workspace_tables SET name=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
@@ -596,7 +659,7 @@ class WorkspaceStore:
             if source is None or target is None:
                 raise KeyError("Coluna de relacionamento não encontrada.")
             tables = db.execute(
-                "SELECT id, project_id FROM workspace_tables WHERE id IN (?, ?)",
+                "SELECT id FROM workspace_tables WHERE id IN (?, ?)",
                 (int(source_table_id), int(target_table_id)),
             ).fetchall()
             if source["table_id"] != int(source_table_id) or target["table_id"] != int(target_table_id):
@@ -605,45 +668,30 @@ class WorkspaceStore:
                 raise ValueError("As colunas relacionadas precisam ter tipos compatíveis.")
             if len(tables) != (1 if source_table_id == target_table_id else 2):
                 raise KeyError("Tabela de relacionamento não encontrada.")
-            if any(row["project_id"] != int(project_id) for row in tables):
-                raise ValueError("Relacionamentos só podem conectar tabelas do mesmo projeto.")
             cursor = db.execute(
                 """INSERT INTO workspace_relations
-                   (project_id, source_table_id, source_column_id,
-                    target_table_id, target_column_id, relation_type)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (int(project_id), int(source_table_id), int(source_column_id),
-                 int(target_table_id), int(target_column_id), relation_type),
+                   (source_table_id, source_column_id, target_table_id,
+                    target_column_id, relation_type)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (int(source_table_id), int(source_column_id), int(target_table_id),
+                 int(target_column_id), relation_type),
             )
             return cursor.lastrowid
 
-    def list_relations(self, project_id: int):
+    def list_relations(self, project_id=None):
         with self._connect() as db:
             rows = db.execute(
-                "SELECT * FROM workspace_relations WHERE project_id=? ORDER BY id",
-                (int(project_id),),
+                "SELECT * FROM workspace_relations ORDER BY id"
             ).fetchall()
-        return [dict(r) for r in rows]
+        return [dict(row) for row in rows]
 
+    # Document-to-project links belong to the separate PONTE document module.
+    # They are intentionally unavailable in the standalone CIO catalog.
     def link_document(self, project_id: int, document_id: int) -> bool:
-        with self._connect() as db:
-            cursor = db.execute(
-                "INSERT OR IGNORE INTO workspace_document_links(project_id, document_id) VALUES (?, ?)",
-                (int(project_id), int(document_id)),
-            )
-            return cursor.rowcount == 1
+        return False
 
     def list_project_documents(self, project_id: int):
-        with self._connect() as db:
-            rows = db.execute(
-                """SELECT d.id, d.file_name, d.extension, d.sha256, d.status,
-                          d.scanned_at, l.linked_at
-                   FROM workspace_document_links l
-                   JOIN documents d ON d.id=l.document_id
-                   WHERE l.project_id=? ORDER BY d.file_name COLLATE NOCASE""",
-                (int(project_id),),
-            ).fetchall()
-        return [dict(r) for r in rows]
+        return []
 
 
 def _is_date(value: str) -> bool:
