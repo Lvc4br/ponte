@@ -55,6 +55,27 @@ class WorkspaceStore:
             ).fetchone()
 
             if row is None:
+                # Some pre-versioned installations already have the project-owned schema.
+                # Detect those before treating a missing version row as a brand-new database.
+                legacy_tables = db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspace_tables'"
+                ).fetchone()
+                legacy_columns = (
+                    {item["name"] for item in db.execute("PRAGMA table_info(workspace_tables)")}
+                    if legacy_tables else set()
+                )
+                legacy_projects = db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspace_projects'"
+                ).fetchone()
+                if "project_id" in legacy_columns or legacy_projects:
+                    db.execute(
+                        "INSERT INTO ponte_schema_version(component, version) VALUES ('workspace', 1)"
+                    )
+                    row = db.execute(
+                        "SELECT version FROM ponte_schema_version WHERE component='workspace'"
+                    ).fetchone()
+
+            if row is None:
                 # New CIO databases are created directly in the independent schema.
                 db.executescript("""
                     CREATE TABLE IF NOT EXISTS workspace_tables (
