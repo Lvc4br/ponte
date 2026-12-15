@@ -102,20 +102,33 @@ class CioLocalBridge(QObject):
                 schema = self.store.list_columns(table_id)
                 schema_names = {column["name"] for column in schema}
                 formula_names = {column["name"] for column in schema if column.get("formula")}
-                rows = item.get("rows") or []
+                rows = [row for row in (item.get("rows") or []) if isinstance(row, dict)]
+                fields = {
+                    str(key) for row in rows for key in row
+                    if key not in {"__record_id", "__work_type", "__record_updated"}
+                    and key not in formula_names
+                }
+                for field in sorted(fields - schema_names):
+                    samples = [row.get(field) for row in rows if row.get(field) not in (None, "")]
+                    if samples and all(isinstance(value, bool) for value in samples):
+                        data_type = "boolean"
+                    elif samples and all(isinstance(value, int) and not isinstance(value, bool) for value in samples):
+                        data_type = "integer"
+                    elif samples and all(isinstance(value, (int, float)) and not isinstance(value, bool) for value in samples):
+                        data_type = "decimal"
+                    elif samples and all(isinstance(value, (dict, list)) for value in samples):
+                        data_type = "json"
+                    else:
+                        data_type = "text"
+                    self.store.add_column(table_id, field, data_type)
+                    schema_names.add(field)
                 existing_ids = {str(record["id"]) for record in self.store.list_records(table_id)}
                 for row in rows:
-                    if not isinstance(row, dict):
-                        continue
                     values = {
                         str(key): value for key, value in row.items()
                         if key not in {"__record_id", "__work_type", "__record_updated"}
                         and key not in formula_names
                     }
-                    for field in values:
-                        if field not in schema_names:
-                            self.store.add_column(table_id, field, "text")
-                            schema_names.add(field)
                     record_id = row.get("__record_id")
                     if record_id is not None and str(record_id) in existing_ids:
                         self.store.update_record(int(record_id), values)
