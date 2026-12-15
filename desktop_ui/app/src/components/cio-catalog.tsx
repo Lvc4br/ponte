@@ -62,7 +62,7 @@ export function CatalogPage() {
       selected.forEach((table, index) => {
         const rows = table.rows.map(row => Object.fromEntries(Object.entries(row).filter(([key]) => !key.startsWith('__'))));
         const sheet = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Informação: 'Tabela sem registros' }]);
-        const sheetName = table.name.replaceAll('\\\\', '_').replaceAll('/', '_').replaceAll(':', '_').replaceAll('?', '_').replaceAll('*', '_').replaceAll('[', '_').replaceAll(']', '_').slice(0, 31) || `Tabela ${index + 1}`;
+        const sheetName = table.name.replaceAll('\\', '_').replaceAll('/', '_').replaceAll(':', '_').replaceAll('?', '_').replaceAll('*', '_').replaceAll('[', '_').replaceAll(']', '_').slice(0, 31) || `Tabela ${index + 1}`;
         XLSX.utils.book_append_sheet(workbook, sheet, sheetName);
       });
       XLSX.writeFile(workbook, 'catalogo_CIO.xlsx', { bookType: 'xlsx' });
