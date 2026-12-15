@@ -10,7 +10,7 @@ import { fieldLabel, formatNumber, invalidRange, numericFields, summarize } from
 export function ReportsPage() {
   const { selectedTable, filteredRows, query, workType, filters } = useDemo();
   const [type, setType] = useState('technical'); const [omitted, setOmitted] = useState<string[]>([]); const [generated, setGenerated] = useState(false); const [print, setPrint] = useState(false);
-  const fields = [...new Set((selectedTable?.rows ?? []).flatMap(Object.keys))]; const visibleFields = fields.filter(f => !omitted.includes(f));
+  const fields = [...new Set((selectedTable?.rows ?? []).flatMap(Object.keys).filter(field => !field.startsWith('__')))]; const visibleFields = fields.filter(f => !omitted.includes(f));
   const numeric = numericFields(selectedTable?.rows ?? []); const invalid = filters.some(invalidRange);
   const criteria = [query ? `Busca: ${query}` : '', workType ? `Tipo: ${workType}` : '', ...filters.filter(f => f.field && (f.min !== '' || f.max !== '')).map(f => `${fieldLabel(f.field)}: ${f.min || '−∞'} a ${f.max || '+∞'}`)].filter(Boolean);
   const exportReport = (format: string) => {
