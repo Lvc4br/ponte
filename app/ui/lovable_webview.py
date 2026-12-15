@@ -85,10 +85,10 @@ class CioLocalBridge(QObject):
                     project, table = current
                     table_id = int(table["id"])
                     retained.add(raw_id)
+                    self.store.update_table(table_id, name=name, description=str(item.get("description", "")))
                     if int(project["id"]) != int(project_id):
-                        self.store.update_table(table_id, name=name, description=str(item.get("description", "")))
-                    else:
-                        self.store.update_table(table_id, name=name, description=str(item.get("description", "")))
+                        with self.store._connect() as db:
+                            db.execute("UPDATE workspace_tables SET project_id=? WHERE id=?", (int(project_id), table_id))
                 else:
                     table_id = self.store.create_table(
                         project_id, name, str(item.get("description", ""))
@@ -162,7 +162,8 @@ class CIO40WebWindow(QMainWindow):
         self.resize(1440, 900)
         self.setMinimumSize(1024, 680)
 
-        frontend_root = Path(getattr(sys, "_MEIPASS", APP_DIR))\n        frontend = frontend_root / "desktop_ui" / "app" / "dist" / "index.html"
+        frontend_root = Path(getattr(sys, "_MEIPASS", APP_DIR))
+        frontend = frontend_root / "desktop_ui" / "app" / "dist" / "index.html"
         if not frontend.is_file():
             QMessageBox.critical(
                 self, "Interface do CIO não encontrada",
