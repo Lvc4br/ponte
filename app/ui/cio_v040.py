@@ -444,6 +444,7 @@ class CIO40MainWindow(PonteMainWindow):
         order = ("expanded", "compact", "hidden")
         current = getattr(self, "_v040_sidebar_mode", "expanded")
         self._v040_sidebar_mode = order[(order.index(current) + 1) % len(order)]
+        self.settings.setValue("appearance/sidebar", self._v040_sidebar_mode)
         if hasattr(self, "v040_sidebar_combo"):
             self.v040_sidebar_combo.blockSignals(True)
             self.v040_sidebar_combo.setCurrentIndex(
@@ -545,6 +546,18 @@ class CIO40MainWindow(PonteMainWindow):
         workspace.addWidget(self.analysis_summary_panel)
         workspace.addWidget(self.analysis_results_panel, 1)
         self.analysis_summary_panel.setVisible(True)
+        self.analysis_filters_panel.setFixedHeight(264)
+        self.analysis_filters_panel.body.setContentsMargins(10, 6, 10, 6)
+        self.analysis_filters_panel.body.setSpacing(4)
+        filter_grid = self.analysis_filters_panel.body.itemAt(2).layout()
+        filter_grid.setVerticalSpacing(4)
+        for index, (field, minimum, maximum) in enumerate(self.analysis_filter_rows):
+            field.setMinimumHeight(26)
+            minimum.setMinimumHeight(26)
+            maximum.setMinimumHeight(26)
+            filter_grid.setRowMinimumHeight(index, 27)
+        self.analysis_search.setMinimumHeight(27)
+        self.analysis_table.setMinimumHeight(80)
 
         # Add a dynamic overview row and a full statistics action above the fixed indicators.
         overview = QFrame()
