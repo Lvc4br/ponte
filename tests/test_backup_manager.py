@@ -96,7 +96,10 @@ def test_backup_and_restore_preserve_workspace_and_document_catalog(tmp_path):
 
     manager = DatabaseBackupManager(database)
     backup = tmp_path / "complete-backup.sqlite3"
-    manager.create_backup(backup)
+    backup_result = manager.create_backup(backup)
+    assert backup_result["application_profile"] == "CIO"
+    manifest = json.loads(backup.with_suffix(".sqlite3.json").read_text(encoding="utf-8"))
+    assert manifest["product"] == "CIO"
     workspace.update_record(
         workspace.list_records(table)[0]["id"], {"Valor": 99}
     )
