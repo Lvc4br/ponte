@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import sys
 
 from PySide6.QtCore import QObject, Slot, QUrl
 from PySide6.QtWidgets import QMainWindow, QMessageBox
@@ -161,7 +162,7 @@ class CIO40WebWindow(QMainWindow):
         self.resize(1440, 900)
         self.setMinimumSize(1024, 680)
 
-        frontend = APP_DIR / "desktop_ui" / "app" / "dist" / "index.html"
+        frontend_root = Path(getattr(sys, "_MEIPASS", APP_DIR))\n        frontend = frontend_root / "desktop_ui" / "app" / "dist" / "index.html"
         if not frontend.is_file():
             QMessageBox.critical(
                 self, "Interface do CIO não encontrada",
