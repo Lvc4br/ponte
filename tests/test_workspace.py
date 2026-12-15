@@ -61,13 +61,25 @@ def test_delete_column_removes_values_without_touching_other_columns(tmp_path):
     assert store.list_records(table)[0]["values"] == {"Nome": "Item"}
 
 
-def test_project_deletion_cascades_only_workspace_data(tmp_path):
-    store, project = build_store(tmp_path)
-    table = store.create_table(project, "Tabela")
+def test_cio_catalog_has_no_project_deletion_or_project_storage(tmp_path):
+    import sqlite3
+
+    store, _ = build_store(tmp_path)
+    table = store.create_table("Tabela")
     store.add_column(table, "Campo")
-    store.insert_record(table, {"Campo": "Preservar até excluir projeto"})
-    assert store.delete_project(project)
-    assert store.list_projects() == []
+    store.insert_record(table, {"Campo": "Preservado"})
+    assert not store.delete_project(1)
+    assert store.list_records(table)[0]["values"]["Campo"] == "Preservado"
+    with sqlite3.connect(store.path) as db:
+        names = {
+            row[0] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        assert "workspace_projects" not in names
+        assert "workspace_document_links" not in names
+        columns = {row[1] for row in db.execute("PRAGMA table_info(workspace_tables)")}
+        assert "project_id" not in columns
 
 
 def test_formula_engine_supports_math_and_functions():
@@ -129,7 +141,7 @@ def test_rename_column_preserves_existing_values(tmp_path):
     assert store.list_records(table)[0]["values"] == {"Descrição": "Original"}
 
 
-def test_relationships_require_matching_column_types_and_same_project(tmp_path):
+def test_relationships_require_matching_column_types_without_project_ownership(tmp_path):
     store, project = build_store(tmp_path)
     first = store.create_table(project, "Projetos")
     second = store.create_table(project, "Tarefas")
@@ -157,7 +169,7 @@ def test_workspace_additive_schema_preserves_legacy_records_table(tmp_path):
         assert db.execute("SELECT payload FROM records").fetchone()[0] == "legacy payload"
 
 
-def test_document_link_uses_existing_document_catalog(tmp_path):
+def test_document_catalog_remains_separate_from_cio_tables(tmp_path):
     from app.documents.index import DocumentIndex
     from app.documents.scanner import DocumentScanner
 
@@ -167,10 +179,10 @@ def test_document_link_uses_existing_document_catalog(tmp_path):
     source.write_text("Memorial", encoding="utf-8")
     document_id = index.index_result(DocumentScanner().scan(source))
     store = WorkspaceStore(path)
-    project = store.create_project("Obra")
-    assert store.link_document(project, document_id)
-    assert not store.link_document(project, document_id)
-    assert store.list_project_documents(project)[0]["file_name"] == "memorial.txt"
+    assert not store.link_document(1, document_id)
+    assert store.list_project_documents(1) == []
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 1
 
 
 def test_workspace_store_reopens_without_losing_tables_or_records(tmp_path):
@@ -388,3 +400,133 @@ def test_list_source_names_xlsx_returns_all_sheet_names(tmp_path):
     exchange = SpreadsheetExchange(None)
 
     assert exchange.list_source_names(source) == ["Resumo", "Estruturas"]
+
+
+
+def test_independent_catalog_schema_migrates_v3_and_preserves_data_ids(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "legacy_v3.sqlite3"
+    with sqlite3.connect(path) as db:
+        db.executescript("""
+            PRAGMA foreign_keys=ON;
+            CREATE TABLE ponte_schema_version (
+                component TEXT PRIMARY KEY, version INTEGER NOT NULL
+            );
+            INSERT INTO ponte_schema_version VALUES ('workspace', 3);
+            CREATE TABLE workspace_projects (
+                id INTEGER PRIMARY KEY, name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '', metadata_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE workspace_tables (
+                id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+                name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(project_id, name)
+            );
+            CREATE TABLE workspace_columns (
+                id INTEGER PRIMARY KEY, table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                name TEXT NOT NULL, data_type TEXT NOT NULL, required INTEGER NOT NULL DEFAULT 0,
+                default_json TEXT, formula TEXT, position INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(table_id, name)
+            );
+            CREATE TABLE workspace_records (
+                id INTEGER PRIMARY KEY, table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                values_json TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE workspace_record_classifications (
+                record_id INTEGER PRIMARY KEY REFERENCES workspace_records(id) ON DELETE CASCADE,
+                work_type TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE workspace_relations (
+                id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+                source_table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                source_column_id INTEGER NOT NULL REFERENCES workspace_columns(id) ON DELETE CASCADE,
+                target_table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                target_column_id INTEGER NOT NULL REFERENCES workspace_columns(id) ON DELETE CASCADE,
+                relation_type TEXT NOT NULL DEFAULT 'many_to_one',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(source_column_id, target_column_id)
+            );
+            CREATE TABLE workspace_document_links (
+                project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+                document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+                linked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(project_id, document_id)
+            );
+            INSERT INTO workspace_projects(id, name) VALUES (7, 'Base técnica');
+            INSERT INTO workspace_tables(id, project_id, name) VALUES (11, 7, 'Base_limpa');
+            INSERT INTO workspace_columns(id, table_id, name, data_type, position)
+                VALUES (13, 11, 'obra', 'integer', 0);
+            INSERT INTO workspace_records(id, table_id, values_json)
+                VALUES (17, 11, '{"obra": 42}');
+            INSERT INTO workspace_record_classifications(record_id, work_type)
+                VALUES (17, 'Viga biapoiada');
+        """)
+
+    migrated = WorkspaceStore(path)
+    assert migrated.list_tables() == [{
+        "id": 11, "name": "Base_limpa", "description": "",
+        "created_at": migrated.list_tables()[0]["created_at"],
+        "updated_at": migrated.list_tables()[0]["updated_at"],
+        "project_id": 1,
+    }]
+    assert migrated.list_columns(11)[0]["id"] == 13
+    assert migrated.list_records(11)[0]["id"] == 17
+    assert migrated.list_records(11)[0]["values"] == {"obra": 42}
+    assert migrated.list_record_work_types(11) == {17: "Viga biapoiada"}
+    with sqlite3.connect(path) as db:
+        assert db.execute(
+            "SELECT version FROM ponte_schema_version WHERE component='workspace'"
+        ).fetchone()[0] == 4
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert db.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='workspace_projects'"
+        ).fetchone()[0] == 0
+
+
+def test_v3_migration_refuses_duplicate_global_table_names_without_data_loss(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "duplicate_names.sqlite3"
+    with sqlite3.connect(path) as db:
+        db.executescript("""
+            CREATE TABLE ponte_schema_version (component TEXT PRIMARY KEY, version INTEGER NOT NULL);
+            INSERT INTO ponte_schema_version VALUES ('workspace', 3);
+            CREATE TABLE workspace_projects (id INTEGER PRIMARY KEY, name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '', metadata_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE workspace_tables (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES workspace_projects(id),
+                name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(project_id, name));
+            CREATE TABLE workspace_columns (id INTEGER PRIMARY KEY, table_id INTEGER NOT NULL REFERENCES workspace_tables(id),
+                name TEXT NOT NULL, data_type TEXT NOT NULL, required INTEGER NOT NULL DEFAULT 0,
+                default_json TEXT, formula TEXT, position INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(table_id, name));
+            CREATE TABLE workspace_records (id INTEGER PRIMARY KEY, table_id INTEGER NOT NULL REFERENCES workspace_tables(id),
+                values_json TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE workspace_record_classifications (record_id INTEGER PRIMARY KEY REFERENCES workspace_records(id),
+                work_type TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE workspace_relations (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES workspace_projects(id),
+                source_table_id INTEGER NOT NULL REFERENCES workspace_tables(id), source_column_id INTEGER NOT NULL REFERENCES workspace_columns(id),
+                target_table_id INTEGER NOT NULL REFERENCES workspace_tables(id), target_column_id INTEGER NOT NULL REFERENCES workspace_columns(id),
+                relation_type TEXT NOT NULL DEFAULT 'many_to_one', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(source_column_id, target_column_id));
+            CREATE TABLE workspace_document_links (project_id INTEGER NOT NULL REFERENCES workspace_projects(id),
+                document_id INTEGER NOT NULL, linked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(project_id, document_id));
+            INSERT INTO workspace_projects(id, name) VALUES (1, 'A'), (2, 'B');
+            INSERT INTO workspace_tables(id, project_id, name) VALUES (1, 1, 'Dados'), (2, 2, 'dados');
+        """)
+    with pytest.raises(RuntimeError, match="nomes repetidos"):
+        WorkspaceStore(path)
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT COUNT(*) FROM workspace_tables").fetchone()[0] == 2
+        assert db.execute(
+            "SELECT version FROM ponte_schema_version WHERE component='workspace'"
+        ).fetchone()[0] == 3
