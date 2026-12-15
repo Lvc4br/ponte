@@ -101,10 +101,10 @@ def test_formula_engine_rejects_code_execution():
 
 
 def test_csv_round_trip(tmp_path):
-    store, project = build_store(tmp_path)
+    store, _ = build_store(tmp_path)
     source = tmp_path / "source.csv"
     source.write_text("Nome,Quantidade\nAço,3\nConcreto,5\n", encoding="utf-8")
-    table = SpreadsheetExchange(store).import_csv(project, source)
+    table = SpreadsheetExchange(store).import_csv(source)
     target = tmp_path / "export.csv"
     SpreadsheetExchange(store).export_csv(table, target)
     with target.open(encoding="utf-8-sig", newline="") as stream:
@@ -114,7 +114,7 @@ def test_csv_round_trip(tmp_path):
 
 def test_xlsx_imports_all_sheets_and_exports(tmp_path):
     from openpyxl import Workbook, load_workbook
-    store, project = build_store(tmp_path)
+    store, _ = build_store(tmp_path)
     source = tmp_path / "source.xlsx"
     workbook = Workbook()
     workbook.active.title = "Resumo"
@@ -125,7 +125,7 @@ def test_xlsx_imports_all_sheets_and_exports(tmp_path):
     detail.append([1, True])
     workbook.save(source)
     exchange = SpreadsheetExchange(store)
-    table_ids = exchange.import_xlsx(project, source)
+    table_ids = exchange.import_xlsx(source)
     assert len(table_ids) == 2
     target = tmp_path / "export.xlsx"
     exchange.export_xlsx(table_ids[0], target)
@@ -272,22 +272,22 @@ def test_exports_text_as_text_to_prevent_spreadsheet_formula_injection(tmp_path)
 
 
 def test_import_preview_and_duplicate_csv_guard(tmp_path):
-    store, project = build_store(tmp_path)
+    store, _ = build_store(tmp_path)
     source = tmp_path / "dados.csv"
     source.write_text("Nome,Valor\nA,1\n", encoding="utf-8")
     exchange = SpreadsheetExchange(store)
     preview = exchange.preview_csv(source, limit=1)
     assert preview["rows"] == [["Nome", "Valor"], ["A", "1"]]
-    exchange.import_csv(project, source)
+    exchange.import_csv(source)
     with pytest.raises(ValueError, match="Já existe uma tabela"):
         exchange.import_csv(project, source)
-    assert [table["name"] for table in store.list_tables(project)] == ["dados"]
+    assert [table["name"] for table in store.list_tables()] == ["dados"]
 
 
 def test_xlsx_import_rolls_back_all_sheets_when_one_name_conflicts(tmp_path):
     from openpyxl import Workbook
-    store, project = build_store(tmp_path)
-    existing = store.create_table(project, "Conflito")
+    store, _ = build_store(tmp_path)
+    existing = store.create_table("Conflito")
     source = tmp_path / "multi.xlsx"
     workbook = Workbook()
     workbook.active.title = "Nova"
@@ -298,7 +298,7 @@ def test_xlsx_import_rolls_back_all_sheets_when_one_name_conflicts(tmp_path):
     conflict.append(["B"])
     workbook.save(source)
     with pytest.raises(ValueError, match="Já existe uma tabela"):
-        SpreadsheetExchange(store).import_xlsx(project, source)
+        SpreadsheetExchange(store).import_xlsx(source)
     assert [table["name"] for table in store.list_tables(project)] == ["Conflito"]
     assert store.list_records(existing) == []
 
