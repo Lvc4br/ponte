@@ -101,8 +101,7 @@ echo [5/5] Gerando CIO.exe de arquivo unico...
     --add-data "%CD%\desktop_ui\app\dist;desktop_ui\app\dist" ^
     --collect-all webview --collect-all pythonnet --collect-all clr_loader ^
     %DIAG_PYI_ARGS% ^
-    --exclude-module PySide6.QtOpenGL ^
-    --exclude-module PySide6.QtOpenGLWidgets ^
+    --exclude-module PySide6 --exclude-module PySide2 --exclude-module PyQt6 --exclude-module PyQt5 --exclude-module qtpy ^
     main.py
 
 if errorlevel 1 (
