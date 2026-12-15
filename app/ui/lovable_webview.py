@@ -73,6 +73,8 @@ class CioLocalBridge(QObject):
                 for table in self.store.list_tables(project["id"]):
                     existing_tables[str(table["id"])] = (project, table)
             retained = set()
+            id_map = {}
+            record_ids = {}
 
             for item in tables:
                 name = str(item.get("name") or "").strip()
@@ -98,6 +100,7 @@ class CioLocalBridge(QObject):
                     table_id = self.store.create_table(
                         project_id, name, str(item.get("description", ""))
                     )
+                id_map[raw_id] = str(table_id)
 
                 schema = self.store.list_columns(table_id)
                 schema_names = {column["name"] for column in schema}
@@ -125,6 +128,7 @@ class CioLocalBridge(QObject):
                     self.store.add_column(table_id, field, data_type)
                     schema_names.add(field)
                 existing_ids = {str(record["id"]) for record in self.store.list_records(table_id)}
+                saved_record_ids = []
                 for row in rows:
                     values = {
                         str(key): value for key, value in row.items()
@@ -137,14 +141,16 @@ class CioLocalBridge(QObject):
                     else:
                         record_id = self.store.insert_record(table_id, values)
                         existing_ids.add(str(record_id))
+                    saved_record_ids.append(str(record_id))
                     work_type = row.get("__work_type") or row.get("tipo_obra")
                     if work_type in self.store.WORK_TYPES:
                         self.store.set_record_work_type(int(record_id), work_type)
+                record_ids[raw_id] = saved_record_ids
 
             for table_id, (_project, _table) in existing_tables.items():
                 if table_id not in retained:
                     self.store.delete_table(int(table_id))
-            return json.dumps({"ok": True})
+            return json.dumps({"ok": True, "id_map": id_map, "record_ids": record_ids})
         except Exception as exc:
             return json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False)
 
