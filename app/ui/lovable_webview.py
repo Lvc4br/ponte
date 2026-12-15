@@ -118,8 +118,10 @@ class CioLocalBridge(QObject):
                         data_type = "decimal"
                     elif samples and all(isinstance(value, (dict, list)) for value in samples):
                         data_type = "json"
-                    else:
+                    elif samples and all(isinstance(value, str) for value in samples):
                         data_type = "text"
+                    else:
+                        data_type = "json"
                     self.store.add_column(table_id, field, data_type)
                     schema_names.add(field)
                 existing_ids = {str(record["id"]) for record in self.store.list_records(table_id)}
