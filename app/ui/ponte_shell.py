@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QLabel, QMainWindow, QMessageBox,
     QPushButton, QStackedWidget, QTableWidget, QTableWidgetItem, QHeaderView,
     QVBoxLayout, QWidget, QScrollArea, QComboBox, QLineEdit,
-    QFileDialog, QTabWidget,
+    QFileDialog, QTabWidget, QSizePolicy,
 )
 
 from app.workspace.store import WorkspaceStore
@@ -1319,7 +1319,7 @@ class PonteMainWindow(QMainWindow):
         )
 
     def _analysis_page(self) -> QWidget:
-        """Compact analysis workspace; only the results table may scroll."""
+        """Analysis workspace prioritizing the data grid over optional filters."""
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -1327,40 +1327,69 @@ class PonteMainWindow(QMainWindow):
 
         heading = QLabel("Análise de engenharia")
         heading.setObjectName("sectionHeading")
-        subtitle = QLabel("Selecione a tabela, refine os filtros e consulte os resultados.")
+        subtitle = QLabel("Escolha a coleção e a tabela; abra os filtros avançados quando necessário.")
         subtitle.setObjectName("sectionIntro")
         layout.addWidget(heading)
         layout.addWidget(subtitle)
 
-        filters = Panel("FILTROS DA ANÁLISE")
-        filters.body.setContentsMargins(12, 9, 12, 9)
-        filters.body.setSpacing(6)
+        # Collection and table remain accessible while advanced filters are collapsed.
+        selector_bar = QWidget()
+        selector_layout = QHBoxLayout(selector_bar)
+        selector_layout.setContentsMargins(0, 0, 0, 0)
+        selector_layout.setSpacing(8)
 
-        selectors = QVBoxLayout()
-        selectors.setContentsMargins(0, 0, 0, 0)
-        selectors.setSpacing(3)
-
+        project_group = QVBoxLayout()
+        project_group.setContentsMargins(0, 0, 0, 0)
+        project_group.setSpacing(2)
+        project_label = QLabel("COLEÇÃO TÉCNICA")
+        project_label.setObjectName("mutedSmall")
         self.analysis_project = QComboBox()
         for project in self.store.list_projects():
             self.analysis_project.addItem(project["name"], project["id"])
+        self.analysis_project.setMinimumHeight(32)
+        self.analysis_project.setMinimumWidth(180)
+        project_group.addWidget(project_label)
+        project_group.addWidget(self.analysis_project)
+        selector_layout.addLayout(project_group, 1)
+
+        dataset_group = QVBoxLayout()
+        dataset_group.setContentsMargins(0, 0, 0, 0)
+        dataset_group.setSpacing(2)
+        dataset_label = QLabel("TABELA IMPORTADA")
+        dataset_label.setObjectName("mutedSmall")
         self.analysis_dataset = QComboBox()
+        self.analysis_dataset.setMinimumHeight(32)
+        dataset_group.addWidget(dataset_label)
+        dataset_group.addWidget(self.analysis_dataset)
+        selector_layout.addLayout(dataset_group, 2)
+
+        self.analysis_filters_toggle = QPushButton("Mostrar filtros avançados")
+        self.analysis_filters_toggle.setObjectName("secondaryAction")
+        self.analysis_filters_toggle.setCheckable(True)
+        self.analysis_filters_toggle.setMinimumHeight(32)
+        selector_layout.addWidget(self.analysis_filters_toggle, 0, Qt.AlignmentFlag.AlignBottom)
+        layout.addWidget(selector_bar)
+
+        filters = Panel("FILTROS AVANÇADOS")
+        filters.body.setContentsMargins(12, 9, 12, 9)
+        filters.body.setSpacing(6)
+        # Reserve enough vertical space for every filter row and its action bar.
+        filters.setFixedHeight(292)
+        filters.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+
         self.analysis_work_type_filter = QComboBox()
         self.analysis_work_type_filter.addItem("Todos os tipos", None)
         for work_type in self.store.WORK_TYPES:
             self.analysis_work_type_filter.addItem(work_type, work_type)
-        for label_text, widget in (
-            ("Coleção técnica", self.analysis_project),
-            ("Tabela importada", self.analysis_dataset),
-            ("Tipo de obra", self.analysis_work_type_filter),
-        ):
-            label = QLabel(label_text)
-            label.setObjectName("mutedSmall")
-            widget.setMinimumHeight(30)
-            selectors.addWidget(label)
-            selectors.addWidget(widget)
-        filters.body.addLayout(selectors)
+        work_type_row = QHBoxLayout()
+        work_type_label = QLabel("Tipo de obra")
+        work_type_label.setObjectName("mutedSmall")
+        work_type_row.addWidget(work_type_label)
+        work_type_row.addWidget(self.analysis_work_type_filter, 1)
+        filters.body.addLayout(work_type_row)
 
-        # Keep each numeric range on its own row in the narrow side panel.
         filter_grid = QGridLayout()
         filter_grid.setContentsMargins(0, 0, 0, 0)
         filter_grid.setHorizontalSpacing(5)
@@ -1382,6 +1411,7 @@ class PonteMainWindow(QMainWindow):
             filter_grid.addWidget(field, index, 0, 1, 2)
             filter_grid.addWidget(minimum, index, 2)
             filter_grid.addWidget(maximum, index, 3)
+            filter_grid.setRowMinimumHeight(index, 30)
             filter_grid.setColumnStretch(0, 2)
             filter_grid.setColumnStretch(1, 1)
             filter_grid.setColumnStretch(2, 1)
@@ -1409,8 +1439,8 @@ class PonteMainWindow(QMainWindow):
         self.analysis_count = QLabel("Selecione uma tabela para consultar os registros.")
         self.analysis_count.setObjectName("mutedSmall")
         filters.body.addWidget(self.analysis_count)
-        filters.setMinimumWidth(290)
-        filters.setMaximumWidth(330)
+        self.analysis_filters_panel = filters
+        filters.setVisible(False)
 
         results = Panel("DADOS ENCONTRADOS")
         results.body.setContentsMargins(10, 8, 10, 9)
@@ -1437,20 +1467,20 @@ class PonteMainWindow(QMainWindow):
         self.analysis_table.setMinimumHeight(90)
         results.body.addWidget(self.analysis_table, 1)
 
-        # Filters stay in a compact left rail; the data grid receives the width.
+        # A vertical workspace lets the results grid use the full available width.
         self.analysis_workspace = QWidget()
-        workspace_layout = QHBoxLayout(self.analysis_workspace)
+        workspace_layout = QVBoxLayout(self.analysis_workspace)
         workspace_layout.setContentsMargins(0, 0, 0, 0)
-        workspace_layout.setSpacing(9)
-        self.analysis_filters_panel = filters
+        workspace_layout.setSpacing(7)
         self.analysis_results_panel = results
-        workspace_layout.addWidget(filters, 0)
+        workspace_layout.addWidget(filters)
         workspace_layout.addWidget(results, 1)
         layout.addWidget(self.analysis_workspace, 1)
 
         summary = Panel("RESUMO ESTATÍSTICO")
         summary.body.setContentsMargins(10, 7, 10, 8)
         summary.body.setSpacing(5)
+        self.analysis_summary_panel = summary
         self.analysis_total_label = QLabel("REGISTROS NO RECORTE: 0")
         self.analysis_total_label.setObjectName("summaryCount")
         self.analysis_total_label.setMinimumHeight(22)
@@ -1464,12 +1494,25 @@ class PonteMainWindow(QMainWindow):
         summary.body.addLayout(metric_grid)
         layout.addWidget(summary)
 
+        self.analysis_filters_toggle.toggled.connect(
+            self._set_analysis_filters_visible
+        )
         self.analysis_project.currentIndexChanged.connect(self._refresh_analysis_tables)
         self.analysis_dataset.currentIndexChanged.connect(self._analysis_dataset_changed)
         self.analysis_work_type_filter.currentIndexChanged.connect(self._apply_analysis_filters)
         self.analysis_search.textChanged.connect(self._apply_analysis_filters)
         self._refresh_analysis_tables()
         return page
+
+    def _set_analysis_filters_visible(self, visible: bool) -> None:
+        """Show filters without allowing them to overlap or crush the data grid."""
+        self.analysis_filters_panel.setVisible(visible)
+        # The statistics cards return when filters close; while filtering, give
+        # the controls and the results table the available vertical space.
+        self.analysis_summary_panel.setVisible(not visible)
+        self.analysis_filters_toggle.setText(
+            "Ocultar filtros avançados" if visible else "Mostrar filtros avançados"
+        )
 
     def _refresh_analysis_tables(self, *_):
         if not hasattr(self, "analysis_dataset"):
