@@ -40,7 +40,7 @@ def test_lovable_bridge_round_trips_local_workspace(tmp_path):
     loaded["tables"][0]["rows"][0]["volume_m3"] = 10.75
     saved = bridge.saveWorkspace(loaded["tables"])
     assert saved["ok"] is True
-    refreshed = json.loads(bridge.loadWorkspace())
+    refreshed = bridge.loadWorkspace()
     assert refreshed["tables"][0]["rows"][0]["volume_m3"] == 10.75
 
     deleted = bridge.saveWorkspace([])
