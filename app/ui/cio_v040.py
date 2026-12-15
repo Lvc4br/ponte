@@ -536,8 +536,12 @@ class CIO40MainWindow(PonteMainWindow):
         self.analysis_kpi_labels["records"].setText(f"{len(records):,}".replace(",", "."))
         columns = getattr(self, "analysis_columns", [])
         values = [column["name"] for column in columns]
-        volume_field = next((name for name in values if any(token in name.casefold() for token in ("volume", "vol_m3", "m3"))), None)
-        area_field = next((name for name in values if any(token in name.casefold() for token in ("area", "area_m2", "m2"))), None)
+        volume_field = next((name for name in values if "volume" in name.casefold()), None)
+        if volume_field is None:
+            volume_field = next((name for name in values if "m3" in name.casefold() or "m³" in name.casefold()), None)
+        area_field = next((name for name in values if "area" in name.casefold()), None)
+        if area_field is None:
+            area_field = next((name for name in values if "m2" in name.casefold() or "m²" in name.casefold()), None)
         volume_values = [parse_analysis_number((r.get("values") or {}).get(volume_field)) for r in records] if volume_field else []
         area_values = [parse_analysis_number((r.get("values") or {}).get(area_field)) for r in records] if area_field else []
         volume_values = [v for v in volume_values if v is not None]
