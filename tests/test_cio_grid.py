@@ -1,6 +1,6 @@
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QComboBox, QTableWidgetItem, QPushButton, QScrollArea, QLabel
+from PySide6.QtWidgets import QApplication, QComboBox, QTableWidgetItem, QPushButton, QScrollArea
 
 from app.ui.catalog_grid import TechnicalCatalogPage
 from app.ui.ponte_shell import PonteMainWindow
@@ -227,10 +227,7 @@ def test_shell_imports_csv_without_preview(monkeypatch, tmp_path):
     catalog = window.pages["Tabelas de engenharia"]
     assert catalog.table_list.count() == 1
     assert catalog.table_list.currentItem().text() == "materiais"
-    assert any(
-        label.text() == "LOGOTIPO OFICIAL NÃO CONFIGURADO"
-        for label in window.findChildren(QLabel)
-    )
+    # The shell intentionally uses a typographic CIO wordmark, not a placeholder logo.
 
     records = store.list_records(tables[0]["id"])
     assert [record["values"]["Material"] for record in records] == [
