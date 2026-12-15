@@ -8,7 +8,6 @@ import threading
 from pathlib import Path
 from typing import Any
 
-import webview
 
 from app.data.sql_loader import APP_DIR
 from app.version import APP_VERSION
@@ -231,13 +230,18 @@ class CIO40WebWindow:
     """Desktop host: original React UI rendered by the installed Windows WebView2 runtime."""
 
     def __init__(self) -> None:
+        try:
+            import webview
+        except Exception as exc:
+            raise RuntimeError(f"Dependência pywebview indisponível: {exc}") from exc
+        self.webview = webview
         frontend_root = Path(getattr(sys, "_MEIPASS", APP_DIR))
         frontend = frontend_root / "desktop_ui" / "app" / "dist" / "index.html"
         if not frontend.is_file():
             raise FileNotFoundError(f"Interface React não encontrada: {frontend}")
 
         self.bridge = CioLocalBridge()
-        self.window = webview.create_window(
+        self.window = self.webview.create_window(
             title=f"CIO {APP_VERSION}",
             url=f"{frontend}?cioDesktop=1",
             js_api=self.bridge,
@@ -250,11 +254,11 @@ class CIO40WebWindow:
         )
 
     def show(self) -> int:
-        webview.settings["ALLOW_DOWNLOADS"] = True
-        webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
-        webview.settings["OPEN_DEVTOOLS_IN_DEBUG"] = False
+        self.webview.settings["ALLOW_DOWNLOADS"] = True
+        self.webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+        self.webview.settings["OPEN_DEVTOOLS_IN_DEBUG"] = False
         try:
-            webview.start(
+            self.webview.start(
                 gui="edgechromium",
                 debug=False,
                 http_server=True,
