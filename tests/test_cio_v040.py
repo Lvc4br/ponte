@@ -30,12 +30,12 @@ def test_v040_shell_exposes_all_primary_modules_and_preferences(tmp_path):
     store, _, _ = _store_with_data(tmp_path / "v040-shell.sqlite3")
     window = CIO40MainWindow(store=store)
 
-    assert window.stack.currentWidget() is window.pages["Análise de engenharia"]
+    assert window.stack.currentWidget() is window.pages["Tabelas de engenharia"]
     assert set(window.v040_nav_buttons) == {
         "Tabelas de engenharia", "Importar dados", "Análise de engenharia",
         "Relatórios", "Preferências",
     }
-    assert window.v040_nav_buttons["Análise de engenharia"].isChecked()
+    assert window.v040_nav_buttons["Tabelas de engenharia"].isChecked()
     assert window.pages["Preferências"] in [
         window.stack.widget(index) for index in range(window.stack.count())
     ]
@@ -104,6 +104,9 @@ def test_v040_catalog_and_reports_use_real_workspace_records(tmp_path):
     assert catalog.v040_metrics["collections"].text() == "1"
     assert catalog.v040_metrics["records"].text() == "2"
     assert catalog.catalog_collection_filter.findData(project_id) >= 0
+    assert catalog.catalog_table.rowCount() == 1
+    assert catalog.catalog_table.item(0, 0).text() == "Quantitativos"
+    assert catalog.catalog_table.item(0, 2).text() == "2"
 
     window.navigate("Relatórios")
     assert window.report_preview_table.rowCount() == 2
