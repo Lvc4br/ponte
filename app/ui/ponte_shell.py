@@ -208,7 +208,8 @@ class PonteMainWindow(QMainWindow):
         self._update_theme_control()
 
         self._build_pages()
-        self.navigate("Importar dados")
+        # Open the updated analysis workspace directly for the preview workflow.
+        self.navigate("Análise de engenharia")
 
     def _stylesheet(self) -> str:
         return build_stylesheet(self.theme)
