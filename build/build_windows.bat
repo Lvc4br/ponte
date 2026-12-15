@@ -34,14 +34,6 @@ if exist "%OUTPUT_ROOT%\CIO.exe" (
 if not exist "%OUTPUT_ROOT%" mkdir "%OUTPUT_ROOT%"
 if not exist "%BUILD_ROOT%\spec" mkdir "%BUILD_ROOT%\spec"
 
-set "DIAG_PYI_ARGS="
-if exist "vendor\diagnostics\diagnostics_runtime.dll" (
-    echo Diagnostics Runtime encontrado; incluindo no CIO.exe.
-    set "DIAG_PYI_ARGS=--add-binary ""%CD%\vendor\diagnostics\diagnostics_runtime.dll;diagnostics"""
-) else (
-    echo Diagnostics Runtime ausente; CIO sera gerado sem o modulo nativo opcional.
-)
-
 echo.
 echo [1/5] Compilando a interface React original do Lovable...
 where node >nul 2>&1
@@ -100,7 +92,6 @@ echo [5/5] Gerando CIO.exe de arquivo unico...
     --add-data "%CD%\database\ponte.sql.example;database" ^
     --add-data "%CD%\desktop_ui\app\dist;desktop_ui\app\dist" ^
     --collect-all webview --collect-all pythonnet --collect-all clr_loader ^
-    %DIAG_PYI_ARGS% ^
     --exclude-module PySide6 --exclude-module PySide2 --exclude-module PyQt6 --exclude-module PyQt5 --exclude-module qtpy ^
     main.py
 
