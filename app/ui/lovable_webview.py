@@ -210,7 +210,7 @@ class CIO40WebWindow(QMainWindow):
 
     def _handle_download(self, download):
         suggested = download.downloadFileName() or "exportacao_CIO"
-        downloads = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation) or str(Path.home())
+        downloads = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation) or str(Path.home())
         destination, _ = QFileDialog.getSaveFileName(
             self, "Salvar arquivo do CIO", str(Path(downloads) / suggested),
             "Todos os arquivos (*.*)"
