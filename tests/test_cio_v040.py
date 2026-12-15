@@ -150,3 +150,29 @@ def test_v040_preferences_control_sidebar_density_and_contrast(tmp_path):
     )
     assert window.v040_sidebar.width() == 226
     window.close()
+
+def test_v040_real_import_opens_analysis_with_imported_table(monkeypatch, tmp_path):
+    _app()
+    store = WorkspaceStore(tmp_path / "v040-import.sqlite3")
+    window = CIO40MainWindow(store=store)
+    source = tmp_path / "concreto.csv"
+    source.write_text(
+        "Elemento,Consumo\nViga,18.5\nPilar,22.0\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "app.ui.ponte_shell.QMessageBox.information",
+        lambda *args: None,
+    )
+
+    window.select_import_file(str(source))
+
+    projects = store.list_projects()
+    assert len(projects) == 1
+    tables = store.list_tables(projects[0]["id"])
+    assert len(tables) == 1
+    assert tables[0]["name"] == "concreto"
+    assert window.stack.currentWidget() is window.pages["Análise de engenharia"]
+    assert window.analysis_dataset.currentData() == tables[0]["id"]
+    assert window.analysis_table.rowCount() == 2
+    window.close()
