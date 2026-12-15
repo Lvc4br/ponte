@@ -739,9 +739,17 @@ class WorkspaceStore:
         start = max(0, int(offset))
         return records[start:] if limit is None else records[start:start + max(0, int(limit))]
 
-    def create_relation(self, project_id: int, source_table_id: int,
-                        source_column_id: int, target_table_id: int,
-                        target_column_id: int, relation_type="many_to_one") -> int:
+    def create_relation(self, *args, relation_type="many_to_one") -> int:
+        # Accept the former six-argument signature during transition, but never
+        # use collection ownership to validate or persist a relationship.
+        if len(args) == 6:
+            _, source_table_id, source_column_id, target_table_id, target_column_id, relation_type = args
+        elif len(args) == 5:
+            source_table_id, source_column_id, target_table_id, target_column_id, relation_type = args
+        elif len(args) == 4:
+            source_table_id, source_column_id, target_table_id, target_column_id = args
+        else:
+            raise TypeError("Informe as duas tabelas e as duas colunas do relacionamento.")
         allowed = {"one_to_one", "one_to_many", "many_to_one", "many_to_many"}
         if relation_type not in allowed:
             raise ValueError("Tipo de relacionamento inválido.")
