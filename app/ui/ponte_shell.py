@@ -1007,7 +1007,7 @@ class PonteMainWindow(QMainWindow):
         manager_heading.setObjectName("panelTitle")
         manager_layout.addWidget(manager_heading)
         manager_intro = QLabel(
-            "Gerencie as tabelas deste projeto sem sair da tela de importação."
+            "Gerencie as tabelas do catálogo técnico sem sair da tela de importação."
         )
         manager_intro.setObjectName("muted")
         manager_intro.setObjectName("muted")
@@ -1822,11 +1822,10 @@ class PonteMainWindow(QMainWindow):
         value_index = self.report_value_field.findData(previous_value)
         self.report_value_field.setCurrentIndex(max(0, value_index))
         if hasattr(self, "report_scope_label"):
-            project = self.analysis_project.currentText() if hasattr(self, "analysis_project") else ""
             dataset = self.analysis_dataset.currentText() if hasattr(self, "analysis_dataset") else ""
             count = len(getattr(self, "analysis_filtered_records", []))
             self.report_scope_label.setText(
-                f"Coleção: {project or '—'} · Tabela: {dataset or '—'} · "
+                f"Catálogo técnico · Tabela: {dataset or '—'} · "
                 f"Registros no recorte: {count}"
             )
 
@@ -1844,7 +1843,7 @@ class PonteMainWindow(QMainWindow):
             )
             return
 
-        project_name = self.analysis_project.currentText()
+        project_name = "Catálogo técnico CIO"
         table_name = self.analysis_dataset.currentText().split(" · ", 1)[0]
         suggested = f"Relatorio_{table_name}".replace(" ", "_")
         filters_note = self.analysis_count.text()
@@ -1869,7 +1868,7 @@ class PonteMainWindow(QMainWindow):
             self,
             "Confirmar exportação",
             f"Serão exportados {len(records)} registro(s).\n\n"
-            f"Coleção técnica: {project_name}\nTabela: {table_name}\n"
+            f"Catálogo: CIO\nTabela: {table_name}\n"
             f"Formato: {extension.upper()}\n\n"
             f"Recorte aplicado:\n{filters_note}\n\n"
             "Deseja continuar?",
