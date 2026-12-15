@@ -10,8 +10,8 @@ from pathlib import Path
 import sys
 from datetime import datetime
 
-from PySide6.QtCore import QObject, Slot, QUrl
-from PySide6.QtWidgets import QMainWindow, QMessageBox
+from PySide6.QtCore import QObject, Slot, QUrl, QStandardPaths
+from PySide6.QtWidgets import QMainWindow, QMessageBox, QFileDialog
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
@@ -201,5 +201,21 @@ class CIO40WebWindow(QMainWindow):
         self.bridge = CioLocalBridge(store)
         self.channel.registerObject("cioBridge", self.bridge)
         self.view.page().setWebChannel(self.channel)
+        self.view.page().profile().downloadRequested.connect(self._handle_download)
         self.setCentralWidget(self.view)
         self.view.load(QUrl.fromLocalFile(str(frontend.resolve())))
+
+    def _handle_download(self, download):
+        suggested = download.downloadFileName() or "exportacao_CIO"
+        downloads = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation) or str(Path.home())
+        destination, _ = QFileDialog.getSaveFileName(
+            self, "Salvar arquivo do CIO", str(Path(downloads) / suggested),
+            "Todos os arquivos (*.*)"
+        )
+        if not destination:
+            download.cancel()
+            return
+        target = Path(destination)
+        download.setDownloadDirectory(str(target.parent))
+        download.setDownloadFileName(target.name)
+        download.accept()
