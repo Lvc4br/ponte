@@ -81,7 +81,7 @@ function useDemoState() {
   }, []);
   const reloadWorkspace = useCallback(async () => {
     const localTables = (() => { try { return JSON.parse(localStorage.getItem("cio-workspace-local") || "[]"); } catch { return []; } })();
-    const workspace = await bridgeCall<{ ok?: boolean; tables?: EngineeringTable[]; error?: string }>("loadWorkspace", { ok: true, tables: localTables });
+    const workspace = await bridgeCall<{ ok?: boolean; tables?: EngineeringTable[]; error?: string }>("loadWorkspace", { ok: !isDesktopHost(), tables: localTables, error: "Não foi possível abrir o banco SQLite local." });
     if (isDesktopHost() && !window.pywebview?.api) { const error = "A conexão com o CIO desktop ainda não está pronta."; setLoadError(error); return { ok: false, error }; }
     if (window.pywebview?.api && !workspace.ok) { const error = workspace.error || "Não foi possível atualizar a base local."; setLoadError(error); return { ok: false, error }; }
     const loaded = Array.isArray(workspace.tables) ? workspace.tables : [];
