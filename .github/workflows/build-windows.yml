@@ -115,7 +115,12 @@ jobs:
         run: |
           $journalDir = Join-Path $env:RUNNER_TEMP "cio-diagnostics-smoke"
           New-Item -ItemType Directory -Force -Path $journalDir | Out-Null
-          $process = Start-Process -FilePath (Resolve-Path "dist/CIO.exe") -ArgumentList @("--diagnostics-self-test", $journalDir) -Wait -PassThru
+          $process = Start-Process -FilePath (Resolve-Path "dist/CIO.exe") -ArgumentList @("--diagnostics-self-test", $journalDir) -PassThru
+          if (-not $process.WaitForExit(30000)) {
+            Stop-Process -Id $process.Id -Force
+            throw "CIO.exe nao concluiu o smoke Diagnostics em 30 segundos."
+          }
+          $process.Refresh()
           if ($process.ExitCode -ne 0) {
             throw "CIO.exe nao conseguiu concluir o smoke Diagnostics. Exit code: $($process.ExitCode)"
           }
