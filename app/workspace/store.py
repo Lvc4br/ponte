@@ -131,6 +131,16 @@ class WorkspaceStore:
                     db.execute("ALTER TABLE workspace_columns ADD COLUMN formula TEXT")
             if current_version < 4:
                 self._migrate_to_independent_catalog(db)
+            else:
+                # The bootstrap DDL above is retained only to support v1-v3 upgrades.
+                # Remove its empty legacy tables when opening an already migrated CIO DB.
+                for legacy_table in ("workspace_document_links", "workspace_projects"):
+                    exists = db.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                        (legacy_table,),
+                    ).fetchone()
+                    if exists:
+                        db.execute(f"DROP TABLE {legacy_table}")
             db.execute("PRAGMA foreign_keys = ON")
             violations = db.execute("PRAGMA foreign_key_check").fetchall()
             if violations:
