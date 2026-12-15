@@ -49,16 +49,33 @@ export function CatalogPage() {
   const exportDemo = (format: string) => {
     const selected = selection.length ? tables.filter(t => selection.includes(t.id)) : filtered;
     if (!selected.length) { toast.error('Não há tabelas para exportar.'); return; }
-    const workbook = XLSX.utils.book_new();
-    selected.forEach(table => {
-      const rows = table.rows.map(row => Object.fromEntries(Object.entries(row).filter(([key]) => !key.startsWith('__'))));
-      const sheet = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Informação: 'Tabela sem registros' }]);
-      XLSX.utils.book_append_sheet(workbook, sheet, table.name.slice(0, 31) || 'Tabela');
-    });
-    XLSX.writeFile(workbook, `catalogo_CIO.${format.toLowerCase()}`, { bookType: format.toLowerCase() as 'csv' | 'xlsx' });
+    if (format === 'CSV') {
+      const rows = selected.flatMap(table => table.rows.map(row => ({
+        Tabela: table.name, Coleção: table.collection,
+        ...Object.fromEntries(Object.entries(row).filter(([key]) => !key.startsWith('__'))),
+      })));
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), 'Catálogo');
+      XLSX.writeFile(workbook, 'catalogo_CIO.csv', { bookType: 'csv' });
+    } else {
+      const workbook = XLSX.utils.book_new();
+      selected.forEach((table, index) => {
+        const rows = table.rows.map(row => Object.fromEntries(Object.entries(row).filter(([key]) => !key.startsWith('__'))));
+        const sheet = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Informação: 'Tabela sem registros' }]);
+        const sheetName = table.name.replace(/[\\/?*\[\]:]/g, '_').slice(0, 31) || `Tabela ${index + 1}`;
+        XLSX.utils.book_append_sheet(workbook, sheet, sheetName);
+      });
+      XLSX.writeFile(workbook, 'catalogo_CIO.xlsx', { bookType: 'xlsx' });
+    }
     toast.success(`Catálogo exportado em ${format}.`, { description: `${selected.length} tabelas · dados da base local.` });
   };
-  const refresh = () => { setRefreshing(true); setTimeout(() => { setRefreshing(false); toast.success('Catálogo atualizado. A base local está sincronizada.'); }, 650); };
+  const refresh = async () => {
+    setRefreshing(true);
+    const result = await demo.reloadWorkspace();
+    setRefreshing(false);
+    if (result.ok) toast.success('Catálogo atualizado a partir do SQLite local.');
+    else toast.error(result.error || 'Não foi possível atualizar o catálogo.');
+  };
   const toggleSelection = (id: string) => setSelection(s => s.includes(id) ? s.filter(v => v !== id) : [...s, id]);
   return <>
     <PageHeading eyebrow="CATÁLOGO TÉCNICO" title="Tabelas de engenharia" description="Uma base organizada. Mais clareza para suas decisões."><Link to="/importar" className="btn btn-secondary"><Upload size={16}/>Importar dados</Link><Button variant="primary" onClick={() => openEditor()}><Plus size={17}/>Nova tabela</Button></PageHeading>
