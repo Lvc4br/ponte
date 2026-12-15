@@ -541,3 +541,48 @@ def test_v3_migration_refuses_duplicate_global_table_names_without_data_loss(tmp
         assert db.execute(
             "SELECT version FROM ponte_schema_version WHERE component='workspace'"
         ).fetchone()[0] == 3
+
+def test_preversioned_project_catalog_is_migrated_without_losing_tables(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "preversioned.sqlite3"
+    with sqlite3.connect(path) as db:
+        db.executescript("""
+            CREATE TABLE workspace_projects (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                metadata_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE workspace_tables (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+                name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(project_id, name)
+            );
+            INSERT INTO workspace_projects(id, name) VALUES (4, 'Base técnica');
+            INSERT INTO workspace_tables(id, project_id, name)
+                VALUES (9, 4, 'Tabela antiga');
+        """)
+
+    migrated = WorkspaceStore(path)
+
+    assert [(item["id"], item["name"]) for item in migrated.list_tables()] == [
+        (9, "Tabela antiga")
+    ]
+    with sqlite3.connect(path) as db:
+        assert db.execute(
+            "SELECT version FROM ponte_schema_version WHERE component='workspace'"
+        ).fetchone()[0] == 4
+        names = {
+            row[0] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        assert "workspace_projects" not in names
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
