@@ -149,12 +149,12 @@ def test_relationships_require_matching_column_types_without_project_ownership(t
     first_key = store.add_column(first, "Código", "integer")
     second_key = store.add_column(second, "Projeto", "integer")
     relation = store.create_relation(
-        project, first, first_key, second, second_key, "one_to_many"
+        first, first_key, second, second_key, relation_type="one_to_many"
     )
     assert store.list_relations(project)[0]["id"] == relation
     text_key = store.add_column(second, "Texto", "text")
     with pytest.raises(ValueError):
-        store.create_relation(project, first, first_key, second, text_key)
+        store.create_relation(first, first_key, second, text_key)
 
 
 def test_workspace_additive_schema_preserves_legacy_records_table(tmp_path):
