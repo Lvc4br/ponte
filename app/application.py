@@ -6,7 +6,7 @@ from pathlib import Path
 from PySide6.QtWidgets import QApplication
 
 from app.diagnostics import DiagnosticsRuntime
-from app.ui.cio_v040 import CIO40MainWindow
+from app.ui.lovable_webview import CIO40WebWindow
 
 
 def _run_diagnostics_self_test(storage_directory: str) -> int:
@@ -42,6 +42,6 @@ def main() -> int:
         diagnostics.emit_lifecycle(1)  # DIAG_EVENT_APP_START
     app.aboutToQuit.connect(diagnostics.close)
 
-    window = CIO40MainWindow()
+    window = CIO40WebWindow()
     window.show()
     return app.exec()
