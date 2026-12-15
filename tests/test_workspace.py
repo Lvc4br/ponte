@@ -460,21 +460,30 @@ def test_independent_catalog_schema_migrates_v3_and_preserves_data_ids(tmp_path)
                 PRIMARY KEY(project_id, document_id)
             );
             INSERT INTO workspace_projects(id, name) VALUES (7, 'Base técnica');
-            INSERT INTO workspace_tables(id, project_id, name) VALUES (11, 7, 'Base_limpa');
+            INSERT INTO workspace_tables(id, project_id, name)
+                VALUES (11, 7, 'Base_limpa'), (12, 7, 'Tabela_aux');
             INSERT INTO workspace_columns(id, table_id, name, data_type, position)
-                VALUES (13, 11, 'obra', 'integer', 0);
+                VALUES (13, 11, 'obra', 'integer', 0), (14, 12, 'obra_ref', 'integer', 0);
             INSERT INTO workspace_records(id, table_id, values_json)
                 VALUES (17, 11, '{"obra": 42}');
             INSERT INTO workspace_record_classifications(record_id, work_type)
                 VALUES (17, 'Viga biapoiada');
+            INSERT INTO workspace_relations
+                (id, project_id, source_table_id, source_column_id, target_table_id,
+                 target_column_id, relation_type)
+                VALUES (21, 7, 11, 13, 12, 14, 'one_to_many');
         """)
 
     migrated = WorkspaceStore(path)
-    assert migrated.list_tables() == [{
-        "id": 11, "name": "Base_limpa", "description": "",
-        "created_at": migrated.list_tables()[0]["created_at"],
-        "updated_at": migrated.list_tables()[0]["updated_at"],
-    }]
+    migrated_tables = migrated.list_tables()
+    assert [(item["id"], item["name"]) for item in migrated_tables] == [
+        (11, "Base_limpa"), (12, "Tabela_aux")
+    ]
+    relations = migrated.list_relations()
+    assert len(relations) == 1
+    assert relations[0]["id"] == 21
+    assert relations[0]["relation_type"] == "one_to_many"
+    assert "project_id" not in relations[0]
     assert migrated.list_columns(11)[0]["id"] == 13
     assert migrated.list_records(11)[0]["id"] == 17
     assert migrated.list_records(11)[0]["values"] == {"obra": 42}
