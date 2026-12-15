@@ -1,5 +1,3 @@
-import json
-
 from app.ui.lovable_webview import CioLocalBridge
 from app.workspace.store import WorkspaceStore
 
@@ -8,7 +6,7 @@ def test_lovable_bridge_round_trips_local_workspace(tmp_path):
     store = WorkspaceStore(tmp_path / "cio-local.db")
     bridge = CioLocalBridge(store)
 
-    initial = json.loads(bridge.loadWorkspace())
+    initial = bridge.loadWorkspace()
     assert initial == {"ok": True, "tables": []}
 
     payload = [{
@@ -24,12 +22,12 @@ def test_lovable_bridge_round_trips_local_workspace(tmp_path):
         "source": "CSV",
         "status": "Validada",
     }]
-    saved = json.loads(bridge.saveWorkspace(json.dumps(payload)))
+    saved = bridge.saveWorkspace(payload)
     assert saved["ok"] is True
     assert saved["id_map"]["local-123"]
     assert len(saved["record_ids"]["local-123"]) == 2
 
-    loaded = json.loads(bridge.loadWorkspace())
+    loaded = bridge.loadWorkspace()
     assert loaded["ok"] is True
     assert len(loaded["tables"]) == 1
     table = loaded["tables"][0]
@@ -40,11 +38,11 @@ def test_lovable_bridge_round_trips_local_workspace(tmp_path):
     assert table["rows"][0]["__record_id"]
 
     loaded["tables"][0]["rows"][0]["volume_m3"] = 10.75
-    saved = json.loads(bridge.saveWorkspace(json.dumps(loaded["tables"])))
+    saved = bridge.saveWorkspace(loaded["tables"])
     assert saved["ok"] is True
     refreshed = json.loads(bridge.loadWorkspace())
     assert refreshed["tables"][0]["rows"][0]["volume_m3"] == 10.75
 
-    deleted = json.loads(bridge.saveWorkspace("[]"))
+    deleted = bridge.saveWorkspace([])
     assert deleted["ok"] is True
-    assert json.loads(bridge.loadWorkspace())["tables"] == []
+    assert bridge.loadWorkspace()["tables"] == []
