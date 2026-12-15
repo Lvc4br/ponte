@@ -1664,6 +1664,10 @@ class PonteMainWindow(QMainWindow):
             field.setCurrentIndex(0)
             minimum.clear()
             maximum.clear()
+        if hasattr(self, "analysis_work_type_filter"):
+            self.analysis_work_type_filter.blockSignals(True)
+            self.analysis_work_type_filter.setCurrentIndex(0)
+            self.analysis_work_type_filter.blockSignals(False)
         self.analysis_search.clear()
         self._apply_analysis_filters()
 
