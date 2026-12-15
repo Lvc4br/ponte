@@ -97,8 +97,6 @@ echo [5/5] Gerando CIO.exe de arquivo unico...
 
 "%PYTHON_EXE%" -m PyInstaller --noconfirm --clean --onefile --windowed --name CIO ^
     --distpath "%OUTPUT_ROOT%" --workpath "%BUILD_ROOT%" --specpath "%BUILD_ROOT%\spec" ^
-    --collect-all pyxlsb --collect-all docx --collect-all pptx ^
-    --collect-all openpyxl --collect-all xlrd --collect-all matplotlib --collect-all reportlab ^
     --add-data "%CD%\database\ponte.sql.example;database" ^
     --add-data "%CD%\desktop_ui\app\dist;desktop_ui\app\dist" ^
     --collect-all PySide6.QtWebEngineCore --collect-all PySide6.QtWebEngineWidgets --collect-all PySide6.QtWebChannel ^
