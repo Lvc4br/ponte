@@ -274,7 +274,9 @@ class CIO40WebWindow:
                 f"Detalhe técnico: {exc}"
             )
             try:
-                if os.name == "nt":
+                if os.environ.get("CIO_WEBVIEW_SMOKE_TEST"):
+                    print(message, file=sys.stderr)
+                elif os.name == "nt":
                     ctypes.windll.user32.MessageBoxW(0, message, f"CIO {APP_VERSION}", 0x10)
                 else:
                     print(message, file=sys.stderr)
