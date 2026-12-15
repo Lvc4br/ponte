@@ -44,108 +44,194 @@ class WorkspaceStore:
     def _initialize(self):
         with self._connect() as db:
             db.execute("PRAGMA journal_mode = WAL")
-            db.executescript("""
+            db.execute("""
                 CREATE TABLE IF NOT EXISTS ponte_schema_version (
                     component TEXT PRIMARY KEY,
                     version INTEGER NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS workspace_projects (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    name TEXT NOT NULL,
-                    description TEXT NOT NULL DEFAULT '',
-                    metadata_json TEXT NOT NULL DEFAULT '{}',
-                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-                );
-                CREATE TABLE IF NOT EXISTS workspace_tables (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
-                    name TEXT NOT NULL,
-                    description TEXT NOT NULL DEFAULT '',
-                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    UNIQUE(project_id, name)
-                );
-                CREATE TABLE IF NOT EXISTS workspace_columns (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
-                    name TEXT NOT NULL,
-                    data_type TEXT NOT NULL,
-                    required INTEGER NOT NULL DEFAULT 0,
-                    default_json TEXT,
-                    formula TEXT,
-                    position INTEGER NOT NULL DEFAULT 0,
-                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    UNIQUE(table_id, name)
-                );
-                CREATE TABLE IF NOT EXISTS workspace_records (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
-                    values_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-                );
-                CREATE INDEX IF NOT EXISTS idx_workspace_records_table
-                    ON workspace_records(table_id, id);
-                CREATE TABLE IF NOT EXISTS workspace_record_classifications (
-                    record_id INTEGER PRIMARY KEY REFERENCES workspace_records(id) ON DELETE CASCADE,
-                    work_type TEXT NOT NULL,
-                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-                );
-                CREATE TABLE IF NOT EXISTS workspace_relations (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
-                    source_table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
-                    source_column_id INTEGER NOT NULL REFERENCES workspace_columns(id) ON DELETE CASCADE,
-                    target_table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
-                    target_column_id INTEGER NOT NULL REFERENCES workspace_columns(id) ON DELETE CASCADE,
-                    relation_type TEXT NOT NULL DEFAULT 'many_to_one',
-                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    UNIQUE(source_column_id, target_column_id)
-                );
-                CREATE TABLE IF NOT EXISTS workspace_document_links (
-                    project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
-                    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
-                    linked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    PRIMARY KEY(project_id, document_id)
-                );
+                )
             """)
             row = db.execute(
                 "SELECT version FROM ponte_schema_version WHERE component='workspace'"
             ).fetchone()
+
             if row is None:
-                # The bootstrap schema above is the last project-based schema.
+                # New CIO databases are created directly in the independent schema.
+                db.executescript("""
+                    CREATE TABLE IF NOT EXISTS workspace_tables (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                        description TEXT NOT NULL DEFAULT '',
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    );
+                    CREATE TABLE IF NOT EXISTS workspace_columns (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                        name TEXT NOT NULL,
+                        data_type TEXT NOT NULL,
+                        required INTEGER NOT NULL DEFAULT 0,
+                        default_json TEXT,
+                        formula TEXT,
+                        position INTEGER NOT NULL DEFAULT 0,
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        UNIQUE(table_id, name)
+                    );
+                    CREATE TABLE IF NOT EXISTS workspace_records (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                        values_json TEXT NOT NULL,
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_workspace_records_table
+                        ON workspace_records(table_id, id);
+                    CREATE TABLE IF NOT EXISTS workspace_record_classifications (
+                        record_id INTEGER PRIMARY KEY REFERENCES workspace_records(id) ON DELETE CASCADE,
+                        work_type TEXT NOT NULL,
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    );
+                    CREATE TABLE IF NOT EXISTS workspace_relations (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        source_table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                        source_column_id INTEGER NOT NULL REFERENCES workspace_columns(id) ON DELETE CASCADE,
+                        target_table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                        target_column_id INTEGER NOT NULL REFERENCES workspace_columns(id) ON DELETE CASCADE,
+                        relation_type TEXT NOT NULL DEFAULT 'many_to_one',
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        UNIQUE(source_column_id, target_column_id)
+                    );
+                """)
                 db.execute(
-                    "INSERT INTO ponte_schema_version(component, version) VALUES ('workspace', 3)"
+                    "INSERT INTO ponte_schema_version(component, version) VALUES ('workspace', ?)",
+                    (self.SCHEMA_VERSION,),
                 )
-                current_version = 3
             else:
                 current_version = int(row["version"])
-            if current_version > self.SCHEMA_VERSION:
-                raise RuntimeError("O banco foi criado por uma versão mais recente do CIO.")
-            if current_version < 2:
-                column_names = {
-                    item["name"] for item in db.execute("PRAGMA table_info(workspace_columns)")
-                }
-                if "formula" not in column_names:
-                    db.execute("ALTER TABLE workspace_columns ADD COLUMN formula TEXT")
-            if current_version < 4:
-                self._migrate_to_independent_catalog(db)
-            else:
-                # The bootstrap DDL above is retained only to support v1-v3 upgrades.
-                # Remove its empty legacy tables when opening an already migrated CIO DB.
-                for legacy_table in ("workspace_document_links", "workspace_projects"):
-                    exists = db.execute(
-                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
-                        (legacy_table,),
-                    ).fetchone()
-                    if exists:
-                        db.execute(f"DROP TABLE {legacy_table}")
+                if current_version > self.SCHEMA_VERSION:
+                    raise RuntimeError("O banco foi criado por uma versão mais recente do CIO.")
+                if current_version < 4:
+                    # Bootstrap the previous schema only when upgrading an existing database.
+                    db.executescript("""
+                        CREATE TABLE IF NOT EXISTS workspace_projects (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            name TEXT NOT NULL,
+                            description TEXT NOT NULL DEFAULT '',
+                            metadata_json TEXT NOT NULL DEFAULT '{}',
+                            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                        );
+                        CREATE TABLE IF NOT EXISTS workspace_tables (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+                            name TEXT NOT NULL,
+                            description TEXT NOT NULL DEFAULT '',
+                            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                            UNIQUE(project_id, name)
+                        );
+                        CREATE TABLE IF NOT EXISTS workspace_columns (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                            name TEXT NOT NULL,
+                            data_type TEXT NOT NULL,
+                            required INTEGER NOT NULL DEFAULT 0,
+                            default_json TEXT,
+                            formula TEXT,
+                            position INTEGER NOT NULL DEFAULT 0,
+                            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                            UNIQUE(table_id, name)
+                        );
+                        CREATE TABLE IF NOT EXISTS workspace_records (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                            values_json TEXT NOT NULL,
+                            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                        );
+                        CREATE INDEX IF NOT EXISTS idx_workspace_records_table
+                            ON workspace_records(table_id, id);
+                        CREATE TABLE IF NOT EXISTS workspace_record_classifications (
+                            record_id INTEGER PRIMARY KEY REFERENCES workspace_records(id) ON DELETE CASCADE,
+                            work_type TEXT NOT NULL,
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                        );
+                        CREATE TABLE IF NOT EXISTS workspace_relations (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+                            source_table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                            source_column_id INTEGER NOT NULL REFERENCES workspace_columns(id) ON DELETE CASCADE,
+                            target_table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                            target_column_id INTEGER NOT NULL REFERENCES workspace_columns(id) ON DELETE CASCADE,
+                            relation_type TEXT NOT NULL DEFAULT 'many_to_one',
+                            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                            UNIQUE(source_column_id, target_column_id)
+                        );
+                        CREATE TABLE IF NOT EXISTS workspace_document_links (
+                            project_id INTEGER NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+                            document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+                            linked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                            PRIMARY KEY(project_id, document_id)
+                        );
+                    """)
+                    if current_version < 2:
+                        column_names = {
+                            item["name"] for item in db.execute("PRAGMA table_info(workspace_columns)")
+                        }
+                        if "formula" not in column_names:
+                            db.execute("ALTER TABLE workspace_columns ADD COLUMN formula TEXT")
+                    self._migrate_to_independent_catalog(db)
+                else:
+                    # Idempotently ensure the current CIO schema without recreating project tables.
+                    db.executescript("""
+                        CREATE TABLE IF NOT EXISTS workspace_tables (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                            description TEXT NOT NULL DEFAULT '',
+                            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                        );
+                        CREATE TABLE IF NOT EXISTS workspace_columns (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                            name TEXT NOT NULL,
+                            data_type TEXT NOT NULL,
+                            required INTEGER NOT NULL DEFAULT 0,
+                            default_json TEXT,
+                            formula TEXT,
+                            position INTEGER NOT NULL DEFAULT 0,
+                            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                            UNIQUE(table_id, name)
+                        );
+                        CREATE TABLE IF NOT EXISTS workspace_records (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                            values_json TEXT NOT NULL,
+                            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                        );
+                        CREATE INDEX IF NOT EXISTS idx_workspace_records_table
+                            ON workspace_records(table_id, id);
+                        CREATE TABLE IF NOT EXISTS workspace_record_classifications (
+                            record_id INTEGER PRIMARY KEY REFERENCES workspace_records(id) ON DELETE CASCADE,
+                            work_type TEXT NOT NULL,
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                        );
+                        CREATE TABLE IF NOT EXISTS workspace_relations (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            source_table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                            source_column_id INTEGER NOT NULL REFERENCES workspace_columns(id) ON DELETE CASCADE,
+                            target_table_id INTEGER NOT NULL REFERENCES workspace_tables(id) ON DELETE CASCADE,
+                            target_column_id INTEGER NOT NULL REFERENCES workspace_columns(id) ON DELETE CASCADE,
+                            relation_type TEXT NOT NULL DEFAULT 'many_to_one',
+                            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                            UNIQUE(source_column_id, target_column_id)
+                        );
+                    """)
             db.execute("PRAGMA foreign_keys = ON")
             violations = db.execute("PRAGMA foreign_key_check").fetchall()
             if violations:
                 raise RuntimeError(
-                    f"A migração do catálogo deixou {len(violations)} violação(ões) de chave estrangeira."
+                    f"A inicialização do catálogo deixou {len(violations)} violação(ões) de chave estrangeira."
                 )
 
     @staticmethod
