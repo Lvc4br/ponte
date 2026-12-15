@@ -243,6 +243,6 @@ class CIO40WebWindow(QMainWindow):
 
     def _on_pdf_printed(self, file_path, success):
         if success:
-            QMessageBox.information(self, "Relatório exportado", f"PDF salvo em:\\n{file_path}")
+            QMessageBox.information(self, "Relatório exportado", f"PDF salvo em:\n{file_path}")
         else:
             QMessageBox.warning(self, "Falha na exportação", "O CIO não conseguiu gerar o arquivo PDF.")
