@@ -13,7 +13,7 @@ export function AnalysisPage() {
   const d = useDemo();
   const { selectedTable, filteredRows, filters, setFilters, query, setQuery, workType, setWorkType, filtersOpen, setFiltersOpen, clearAnalysis } = d;
   const candidates = useMemo(() => numericFields(selectedTable?.rows ?? []), [selectedTable]);
-  const fields = useMemo(() => [...new Set((selectedTable?.rows ?? []).flatMap(Object.keys))], [selectedTable]);
+  const fields = useMemo(() => [...new Set((selectedTable?.rows ?? []).flatMap(Object.keys).filter(field => !field.startsWith('__')))], [selectedTable]);
   const [hidden, setHidden] = useState<string[]>([]); const [columnsOpen, setColumnsOpen] = useState(false); const [statsOpen, setStatsOpen] = useState(false);
   const [sort, setSort] = useState(''); const [asc, setAsc] = useState(true); const [row, setRow] = useState<RecordRow | null>(null);
   const sorted = useMemo(() => !sort ? filteredRows : [...filteredRows].sort((a, b) => { const av = a[sort] ?? ''; const bv = b[sort] ?? ''; return (typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv), 'pt-BR', { numeric: true })) * (asc ? 1 : -1); }), [filteredRows, sort, asc]);
