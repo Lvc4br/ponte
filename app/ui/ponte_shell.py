@@ -208,8 +208,7 @@ class PonteMainWindow(QMainWindow):
         self._update_theme_control()
 
         self._build_pages()
-        # Open the updated analysis workspace directly for the preview workflow.
-        self.navigate("Análise de engenharia")
+        self.navigate("Importar dados")
 
     def _stylesheet(self) -> str:
         return build_stylesheet(self.theme)
@@ -1665,6 +1664,10 @@ class PonteMainWindow(QMainWindow):
             field.setCurrentIndex(0)
             minimum.clear()
             maximum.clear()
+        if hasattr(self, "analysis_work_type_filter"):
+            self.analysis_work_type_filter.blockSignals(True)
+            self.analysis_work_type_filter.setCurrentIndex(0)
+            self.analysis_work_type_filter.blockSignals(False)
         self.analysis_search.clear()
         self._apply_analysis_filters()
 

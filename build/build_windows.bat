@@ -71,8 +71,23 @@ echo [4/4] Gerando CIO.exe de arquivo unico...
 
 "%PYTHON_EXE%" -m PyInstaller --noconfirm --clean --onefile --windowed --name CIO ^
     --distpath "%OUTPUT_ROOT%" --workpath "%BUILD_ROOT%" --specpath "%BUILD_ROOT%\spec" ^
-    --collect-all pyxlsb --collect-all docx --collect-all pptx ^
-    --collect-all openpyxl --collect-all xlrd --collect-all matplotlib --collect-all reportlab ^
+    --collect-data docx --collect-data pptx ^
+    --collect-data matplotlib --collect-data reportlab ^
+    --optimize 2 ^
+    --exclude-module tkinter --exclude-module _tkinter ^
+    --exclude-module matplotlib.backends.backend_pdf ^
+    --exclude-module matplotlib.backends.backend_ps ^
+    --exclude-module matplotlib.backends.backend_svg ^
+    --exclude-module matplotlib.backends.backend_cairo ^
+    --exclude-module matplotlib.backends.backend_gtk3agg ^
+    --exclude-module matplotlib.backends.backend_gtk3cairo ^
+    --exclude-module matplotlib.backends.backend_tkagg ^
+    --exclude-module matplotlib.backends.backend_wxagg ^
+    --exclude-module matplotlib.backends.backend_macosx ^
+    --exclude-module matplotlib.backends.backend_nbagg ^
+    --exclude-module matplotlib.backends.backend_webagg ^
+    --exclude-module matplotlib.backends.backend_template ^
+    --exclude-module matplotlib.backends.backend_qt5agg ^
     --add-data "%CD%\database\ponte.sql.example;database" ^
     %DIAG_PYI_ARGS% ^
     --exclude-module PySide6.QtOpenGL ^
@@ -89,10 +104,18 @@ if not exist "%OUTPUT_ROOT%\CIO.exe" (
     exit /b 1
 )
 
+for %%I in ("%OUTPUT_ROOT%\CIO.exe") do set "EXE_SIZE=%%~zI"
+echo Tamanho do CIO.exe: %EXE_SIZE% bytes
+if %EXE_SIZE% GTR 100000000 (
+    echo ERRO: CIO.exe excede o limite de 100 MB.
+    echo Reduza os componentes do pacote antes de publicar.
+    exit /b 1
+)
+
 echo.
 echo BUILD CONCLUIDO.
 echo Executavel: "%OUTPUT_ROOT%\CIO.exe"
-echo Versao: 0.3.3
+echo Versao: 0.4.0
 
 certutil -hashfile "%OUTPUT_ROOT%\CIO.exe" SHA256
 
