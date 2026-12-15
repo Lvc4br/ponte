@@ -1,0 +1,179 @@
+"""Qt WebEngine host for the original CIO React interface.
+
+The approved React/CSS frontend runs locally. This bridge keeps all engineering
+records inside the existing SQLite WorkspaceStore; no cloud service is used.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from PySide6.QtCore import QObject, Slot, QUrl
+from PySide6.QtWidgets import QMainWindow, QMessageBox
+from PySide6.QtWebChannel import QWebChannel
+from PySide6.QtWebEngineWidgets import QWebEngineView
+
+from app.data.sql_loader import APP_DIR
+from app.workspace.store import WorkspaceStore
+from app.version import APP_VERSION
+
+
+class CioLocalBridge(QObject):
+    def __init__(self, store: WorkspaceStore | None = None):
+        super().__init__()
+        self.store = store or WorkspaceStore()
+
+    @Slot(result=str)
+    def loadWorkspace(self) -> str:
+        try:
+            result = []
+            for project in self.store.list_projects():
+                for table in self.store.list_tables(project["id"]):
+                    columns = self.store.list_columns(table["id"])
+                    work_types = self.store.list_record_work_types(table["id"])
+                    rows = []
+                    for record in self.store.list_records(table["id"]):
+                        row = dict(record["values"])
+                        row["__record_id"] = str(record["id"])
+                        classification = work_types.get(int(record["id"]))
+                        if classification and not row.get("tipo_obra"):
+                            row["tipo_obra"] = classification
+                        rows.append(row)
+                    updated = str(table.get("updated_at") or "")
+                    result.append({
+                        "id": str(table["id"]),
+                        "name": table["name"],
+                        "collection": project["name"],
+                        "description": table.get("description", ""),
+                        "rows": rows,
+                        "updated": updated[:10],
+                        "source": "LOCAL",
+                        "status": "Validada",
+                        "columns": [c["name"] for c in columns],
+                    })
+            return json.dumps({"ok": True, "tables": result}, ensure_ascii=False, default=str)
+        except Exception as exc:
+            return json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False)
+
+    @Slot(str, result=str)
+    def saveWorkspace(self, payload: str) -> str:
+        try:
+            tables = json.loads(payload)
+            if not isinstance(tables, list):
+                raise ValueError("Formato inválido para a base de tabelas.")
+            projects = {p["name"]: p["id"] for p in self.store.list_projects()}
+            existing_tables = {}
+            for project in self.store.list_projects():
+                for table in self.store.list_tables(project["id"]):
+                    existing_tables[str(table["id"])] = (project, table)
+            retained = set()
+
+            for item in tables:
+                name = str(item.get("name") or "").strip()
+                collection = str(item.get("collection") or "Sem coleção").strip()
+                if not name:
+                    continue
+                project_id = projects.get(collection)
+                if project_id is None:
+                    project_id = self.store.create_project(collection)
+                    projects[collection] = project_id
+
+                raw_id = str(item.get("id", ""))
+                current = existing_tables.get(raw_id)
+                if current:
+                    project, table = current
+                    table_id = int(table["id"])
+                    retained.add(raw_id)
+                    if int(project["id"]) != int(project_id):
+                        self.store.update_table(table_id, name=name, description=str(item.get("description", "")))
+                    else:
+                        self.store.update_table(table_id, name=name, description=str(item.get("description", "")))
+                else:
+                    table_id = self.store.create_table(
+                        project_id, name, str(item.get("description", ""))
+                    )
+
+                schema = self.store.list_columns(table_id)
+                schema_names = {column["name"] for column in schema}
+                formula_names = {column["name"] for column in schema if column.get("formula")}
+                rows = item.get("rows") or []
+                for row in rows:
+                    if not isinstance(row, dict):
+                        continue
+                    values = {
+                        str(key): value for key, value in row.items()
+                        if key not in {"__record_id", "__work_type", "__record_updated"}
+                        and key not in formula_names
+                    }
+                    for field in values:
+                        if field not in schema_names:
+                            self.store.add_column(table_id, field, "text")
+                            schema_names.add(field)
+                    record_id = row.get("__record_id")
+                    existing_ids = {
+                        str(record["id"])
+                        for record in self.store.list_records(table_id)
+                    }
+                    if record_id is not None and str(record_id) in existing_ids:
+                        self.store.update_record(int(record_id), values)
+                    else:
+                        record_id = self.store.insert_record(table_id, values)
+                    work_type = row.get("__work_type") or row.get("tipo_obra")
+                    if work_type in self.store.WORK_TYPES:
+                        self.store.set_record_work_type(int(record_id), work_type)
+
+            for table_id, (_project, _table) in existing_tables.items():
+                if table_id not in retained:
+                    self.store.delete_table(int(table_id))
+            return json.dumps({"ok": True})
+        except Exception as exc:
+            return json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False)
+
+    @Slot(result=str)
+    def loadPreferences(self) -> str:
+        from PySide6.QtCore import QSettings
+        settings = QSettings("EGT", "CIO")
+        return json.dumps({
+            "theme": settings.value("cio/theme", "light"),
+            "density": settings.value("cio/density", "comfortable"),
+            "sidebar": settings.value("cio/sidebar", "expanded"),
+            "contrast": settings.value("cio/contrast", False, type=bool),
+        })
+
+    @Slot(str, result=str)
+    def savePreferences(self, payload: str) -> str:
+        try:
+            from PySide6.QtCore import QSettings
+            values = json.loads(payload)
+            settings = QSettings("EGT", "CIO")
+            for key in ("theme", "density", "sidebar", "contrast"):
+                if key in values:
+                    settings.setValue("cio/" + key, values[key])
+            return json.dumps({"ok": True})
+        except Exception as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+
+class CIO40WebWindow(QMainWindow):
+    def __init__(self, store: WorkspaceStore | None = None):
+        super().__init__()
+        self.setWindowTitle(f"CIO — Estação local de dados técnicos · v{APP_VERSION}")
+        self.resize(1440, 900)
+        self.setMinimumSize(1024, 680)
+
+        frontend = APP_DIR / "desktop_ui" / "app" / "dist" / "index.html"
+        if not frontend.is_file():
+            QMessageBox.critical(
+                self, "Interface do CIO não encontrada",
+                "A interface aprovada ainda não foi compilada.\n\n"
+                "Execute o build da interface em desktop_ui/app antes de abrir o CIO."
+            )
+            raise FileNotFoundError(frontend)
+
+        self.view = QWebEngineView(self)
+        self.channel = QWebChannel(self.view.page())
+        self.bridge = CioLocalBridge(store)
+        self.channel.registerObject("cioBridge", self.bridge)
+        self.view.page().setWebChannel(self.channel)
+        self.setCentralWidget(self.view)
+        self.view.load(QUrl.fromLocalFile(str(frontend.resolve())))
