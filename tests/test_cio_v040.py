@@ -149,7 +149,11 @@ def test_v040_preferences_control_sidebar_density_and_contrast(tmp_path):
         window.v040_sidebar_combo.findData("expanded")
     )
     assert window.v040_sidebar.maximumWidth() == 226
-\n    window.v040_density_combo.setCurrentIndex(window.v040_density_combo.findData("comfortable"))\n    window.v040_contrast_check.setChecked(False)\n    window.close()
+    window.v040_density_combo.setCurrentIndex(
+        window.v040_density_combo.findData("comfortable")
+    )
+    window.v040_contrast_check.setChecked(False)
+    window.close()
 
 def test_v040_real_import_opens_analysis_with_imported_table(monkeypatch, tmp_path):
     _app()
