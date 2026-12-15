@@ -34,8 +34,12 @@ export function CatalogPage() {
     } else return;
     const saved = await demo.persistTables(next);
     if (!saved.ok) { toast.error(saved.error || 'Não foi possível salvar na base local.'); return; }
-    setTables(next);
-    if (editing !== 'new' && editing && demo.selectedId === editing.id && form.collection !== editing.collection) demo.selectTable({ ...editing, ...form });
+    const persistedTables = saved.tables ?? next;
+    setTables(persistedTables);
+    if (editing !== 'new' && editing && demo.selectedId === editing.id && form.collection !== editing.collection) {
+      const persistedTable = persistedTables.find(table => table.id === editing.id);
+      if (persistedTable) demo.selectTable(persistedTable);
+    }
     toast.success(editing === 'new' ? 'Tabela criada na base local.' : 'Tabela atualizada na base local.');
     setEditing(null);
   };
@@ -44,7 +48,7 @@ export function CatalogPage() {
     const next = [copy, ...tables];
     const saved = await demo.persistTables(next);
     if (!saved.ok) { toast.error(saved.error || 'Não foi possível duplicar a tabela.'); return; }
-    setTables(next); setMenu(''); toast.success('Cópia salva na base local.');
+    setTables(saved.tables ?? next); setMenu(''); toast.success('Cópia salva na base local.');
   };
   const exportCatalog = (format: string) => {
     const selected = selection.length ? tables.filter(t => selection.includes(t.id)) : filtered;
