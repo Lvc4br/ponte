@@ -63,7 +63,6 @@ class TechnicalCatalogPage(QWidget):
         self.exchange = SpreadsheetExchange(store)
         self.tables = []
         self.columns = []
-        self.project_id = None
         self.table_id = None
         self.loading = False
         self.dirty = False
@@ -175,7 +174,7 @@ class TechnicalCatalogPage(QWidget):
         if selected_index >= 0:
             self.table_list.setCurrentRow(selected_index)
         else:
-            self.table_id = self.project_id = None
+            self.table_id = None
             self.columns = []
             self.grid.setRowCount(0)
             self.grid.setColumnCount(0)
@@ -200,7 +199,7 @@ class TechnicalCatalogPage(QWidget):
                 return
         table = self.tables[index]
         self.dirty = False
-        self.table_id, self.project_id = table["id"], table["project_id"]
+        self.table_id = table["id"]
         self.table_title.setText(table["name"])
         self.search.clear()
         self.refresh_grid()
@@ -487,7 +486,7 @@ class TechnicalCatalogPage(QWidget):
         relation_type, ok = QInputDialog.getItem(self, "Relacionar", "Tipo:", ["many_to_one", "one_to_one", "one_to_many", "many_to_many"], 0, False)
         if ok:
             try:
-                self.store.create_relation(self.project_id, self.table_id, source_column["id"], target["id"], compatible[target_labels.index(target_column)]["id"], relation_type)
+                self.store.create_relation(self.table_id, source_column["id"], target["id"], compatible[target_labels.index(target_column)]["id"], relation_type=relation_type)
                 self.status.setText("Relacionamento salvo.")
                 self._notify_catalog_changed()
             except Exception as exc:
