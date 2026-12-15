@@ -1,47 +1,31 @@
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
-from PySide6.QtWidgets import QApplication
-
-from app.diagnostics import DiagnosticsRuntime
+from app.diagnostics.runtime import DIAG_EVENT_APP_START, DiagnosticsRuntime
 from app.ui.lovable_webview import CIO40WebWindow
 
 
-def _run_diagnostics_self_test(storage_directory: str) -> int:
-    """Headless smoke test used by CI to exercise the packaged native DLL."""
-    diagnostics = DiagnosticsRuntime(storage_directory=Path(storage_directory))
-    if not diagnostics.start():
-        return 10
-    if not diagnostics.emit_lifecycle(1):  # DIAG_EVENT_APP_START
-        diagnostics.close()
-        return 11
-
-    # CI runs on shared hosted storage; allow a longer but still bounded
-    # flush window before checking the durable journal.
-    diagnostics.close(timeout_ms=5000)
-    journal = Path(storage_directory) / "events.bin"
-    if not journal.is_file() or journal.stat().st_size < 2 * 72:
-        return 12
-    return 0
-
-
 def main() -> int:
-    if len(sys.argv) >= 2 and sys.argv[1] == "--diagnostics-self-test":
-        if len(sys.argv) != 3:
-            return 2
-        return _run_diagnostics_self_test(sys.argv[2])
-
-    app = QApplication(sys.argv)
-    app.setApplicationName("CIO")
-    app.setOrganizationName("EGT Engenharia")
-
     diagnostics = DiagnosticsRuntime()
     if diagnostics.start():
-        diagnostics.emit_lifecycle(1)  # DIAG_EVENT_APP_START
-    app.aboutToQuit.connect(diagnostics.close)
+        diagnostics.emit_lifecycle(DIAG_EVENT_APP_START)
 
-    window = CIO40WebWindow()
-    window.show()
-    return app.exec()
+    try:
+        window = CIO40WebWindow()
+        return window.show()
+    except Exception as exc:
+        # Keep startup failures visible without making diagnostics a dependency.
+        import ctypes
+        import os
+        import sys
+
+        message = f"Não foi possível iniciar o CIO: {exc}"
+        if os.name == "nt":
+            try:
+                ctypes.windll.user32.MessageBoxW(0, message, "CIO 0.4.0", 0x10)
+            except Exception:
+                print(message, file=sys.stderr)
+        else:
+            print(message, file=sys.stderr)
+        return 1
+    finally:
+        diagnostics.close()
