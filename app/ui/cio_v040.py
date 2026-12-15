@@ -511,9 +511,9 @@ class CIO40MainWindow(PonteMainWindow):
         self._update_theme_control()
 
     def _v040_change_sidebar(self):
-        compact = self.v040_sidebar_combo.currentData() == "compact"
-        if compact != self._v040_sidebar_compact:
-            self._v040_toggle_sidebar()
+        self._v040_sidebar_mode = self.v040_sidebar_combo.currentData()
+        self.settings.setValue("appearance/sidebar", self._v040_sidebar_mode)
+        self._v040_apply_sidebar_mode()
 
     def toggle_theme(self):
         self.theme = "dark" if self.theme == "light" else "light"
@@ -533,6 +533,11 @@ class CIO40MainWindow(PonteMainWindow):
             f"CIO — Catálogo de Informações de Obras\nVersão {APP_VERSION}\n"
             "Aplicação desktop local · EGT Engenharia",
         )
+
+    def refresh_pages(self):
+        super().refresh_pages()
+        if hasattr(self, "v040_sidebar"):
+            self._v040_apply_density()
 
     def _analysis_page(self):
         page = super()._analysis_page()
