@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QLabel, QMainWindow, QMessageBox,
     QPushButton, QStackedWidget, QTableWidget, QTableWidgetItem, QHeaderView,
     QVBoxLayout, QWidget, QScrollArea, QComboBox, QLineEdit,
-    QFileDialog, QTabWidget,
+    QFileDialog, QTabWidget, QSizePolicy,
 )
 
 from app.workspace.store import WorkspaceStore
@@ -1373,8 +1373,11 @@ class PonteMainWindow(QMainWindow):
         filters = Panel("FILTROS AVANÇADOS")
         filters.body.setContentsMargins(12, 9, 12, 9)
         filters.body.setSpacing(6)
-        # Keep the complete filter controls visible when the workspace is resized.
-        filters.setMinimumHeight(250)
+        # Reserve enough vertical space for every filter row and its action bar.
+        filters.setFixedHeight(292)
+        filters.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
 
         self.analysis_work_type_filter = QComboBox()
         self.analysis_work_type_filter.addItem("Todos os tipos", None)
@@ -1477,6 +1480,7 @@ class PonteMainWindow(QMainWindow):
         summary = Panel("RESUMO ESTATÍSTICO")
         summary.body.setContentsMargins(10, 7, 10, 8)
         summary.body.setSpacing(5)
+        self.analysis_summary_panel = summary
         self.analysis_total_label = QLabel("REGISTROS NO RECORTE: 0")
         self.analysis_total_label.setObjectName("summaryCount")
         self.analysis_total_label.setMinimumHeight(22)
@@ -1490,11 +1494,8 @@ class PonteMainWindow(QMainWindow):
         summary.body.addLayout(metric_grid)
         layout.addWidget(summary)
 
-        self.analysis_filters_toggle.toggled.connect(filters.setVisible)
         self.analysis_filters_toggle.toggled.connect(
-            lambda checked: self.analysis_filters_toggle.setText(
-                "Ocultar filtros avançados" if checked else "Mostrar filtros avançados"
-            )
+            self._set_analysis_filters_visible
         )
         self.analysis_project.currentIndexChanged.connect(self._refresh_analysis_tables)
         self.analysis_dataset.currentIndexChanged.connect(self._analysis_dataset_changed)
@@ -1502,6 +1503,16 @@ class PonteMainWindow(QMainWindow):
         self.analysis_search.textChanged.connect(self._apply_analysis_filters)
         self._refresh_analysis_tables()
         return page
+
+    def _set_analysis_filters_visible(self, visible: bool) -> None:
+        """Show filters without allowing them to overlap or crush the data grid."""
+        self.analysis_filters_panel.setVisible(visible)
+        # The statistics cards return when filters close; while filtering, give
+        # the controls and the results table the available vertical space.
+        self.analysis_summary_panel.setVisible(not visible)
+        self.analysis_filters_toggle.setText(
+            "Ocultar filtros avançados" if visible else "Mostrar filtros avançados"
+        )
 
     def _refresh_analysis_tables(self, *_):
         if not hasattr(self, "analysis_dataset"):
