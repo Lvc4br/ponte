@@ -43,7 +43,33 @@ if exist "vendor\diagnostics\diagnostics_runtime.dll" (
 )
 
 echo.
-echo [1/4] Instalando dependencias declaradas...
+echo [1/5] Compilando a interface React original do Lovable...
+where node >nul 2>&1
+if errorlevel 1 (
+    echo ERRO: Node.js nao encontrado no PATH.
+    exit /b 1
+)
+pushd desktop_ui\app
+call npm install --no-audit --no-fund
+if errorlevel 1 (
+    popd
+    echo ERRO: falha ao instalar dependencias da interface.
+    exit /b 1
+)
+call npm run build
+if errorlevel 1 (
+    popd
+    echo ERRO: falha ao compilar a interface React.
+    exit /b 1
+)
+popd
+if not exist "desktop_ui\app\dist\index.html" (
+    echo ERRO: a interface React nao gerou dist\index.html.
+    exit /b 1
+)
+
+echo.
+echo [2/5] Instalando dependencias declaradas...
 "%PYTHON_EXE%" -m pip install -r requirements.txt
 if errorlevel 1 (
     echo ERRO: falha ao instalar dependencias.
@@ -51,7 +77,7 @@ if errorlevel 1 (
 )
 
 echo.
-echo [2/4] Verificando sintaxe...
+echo [3/5] Verificando sintaxe...
 "%PYTHON_EXE%" -m compileall -q app tests main.py
 if errorlevel 1 (
     echo ERRO: falha na verificacao de sintaxe.
@@ -59,7 +85,7 @@ if errorlevel 1 (
 )
 
 echo.
-echo [3/4] Executando testes...
+echo [4/5] Executando testes...
 "%PYTHON_EXE%" -m pytest -q
 if errorlevel 1 (
     echo ERRO: os testes falharam. O executavel nao sera gerado.
@@ -67,13 +93,15 @@ if errorlevel 1 (
 )
 
 echo.
-echo [4/4] Gerando CIO.exe de arquivo unico...
+echo [5/5] Gerando CIO.exe de arquivo unico...
 
 "%PYTHON_EXE%" -m PyInstaller --noconfirm --clean --onefile --windowed --name CIO ^
     --distpath "%OUTPUT_ROOT%" --workpath "%BUILD_ROOT%" --specpath "%BUILD_ROOT%\spec" ^
     --collect-all pyxlsb --collect-all docx --collect-all pptx ^
     --collect-all openpyxl --collect-all xlrd --collect-all matplotlib --collect-all reportlab ^
     --add-data "%CD%\database\ponte.sql.example;database" ^
+    --add-data "%CD%\desktop_ui\app\dist;desktop_ui\app\dist" ^
+    --collect-all PySide6.QtWebEngineCore --collect-all PySide6.QtWebEngineWidgets --collect-all PySide6.QtWebChannel ^
     %DIAG_PYI_ARGS% ^
     --exclude-module PySide6.QtOpenGL ^
     --exclude-module PySide6.QtOpenGLWidgets ^
