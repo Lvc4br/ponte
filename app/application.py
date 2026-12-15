@@ -34,8 +34,8 @@ def main() -> int:
         return _run_diagnostics_self_test(sys.argv[2])
 
     app = QApplication(sys.argv)
-    app.setApplicationName("Cadastro Índice Obras")
-    app.setOrganizationName("Cadastro Índice Obras")
+    app.setApplicationName("CIO")
+    app.setOrganizationName("EGT Engenharia")
 
     diagnostics = DiagnosticsRuntime()
     if diagnostics.start():
