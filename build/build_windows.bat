@@ -99,7 +99,7 @@ echo [5/5] Gerando CIO.exe de arquivo unico...
     --distpath "%OUTPUT_ROOT%" --workpath "%BUILD_ROOT%" --specpath "%BUILD_ROOT%\spec" ^
     --add-data "%CD%\database\ponte.sql.example;database" ^
     --add-data "%CD%\desktop_ui\app\dist;desktop_ui\app\dist" ^
-    --collect-all PySide6.QtWebEngineCore --collect-all PySide6.QtWebEngineWidgets --collect-all PySide6.QtWebChannel ^
+    --collect-all webview --collect-all pythonnet --collect-all clr_loader ^
     %DIAG_PYI_ARGS% ^
     --exclude-module PySide6.QtOpenGL ^
     --exclude-module PySide6.QtOpenGLWidgets ^
