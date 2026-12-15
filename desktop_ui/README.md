@@ -14,11 +14,11 @@ Set-Location ..\..
 python main.py
 ```
 
-A janela desktop usa Qt WebEngine para renderizar o frontend compilado. O bridge Qt WebChannel lê e grava os dados na `WorkspaceStore` SQLite local. CSV/XLSX são lidos no navegador embarcado; exportações são salvas em arquivo local e relatórios PDF são gerados pelo Qt WebEngine.
+A janela desktop usa o WebView2 já instalado no Windows (via pywebview), sem empacotar outro Chromium. A API Python/JavaScript lê e grava os dados na `WorkspaceStore` SQLite local. CSV/XLSX são lidos no navegador embarcado; exportações são salvas em arquivo local e relatórios PDF são gerados pelo Qt WebEngine.
 
 ## Executável
 
-Execute `build\build_windows.bat` na raiz do repositório. O script compila o frontend antes do empacotamento PyInstaller e inclui os arquivos estáticos no CIO.exe.
+Execute `build\build_windows.bat` na raiz do repositório. O script compila o frontend antes do empacotamento PyInstaller e inclui os arquivos estáticos no CIO.exe. O WebView2 Runtime e o .NET Framework 4.6.2+ são pré-requisitos do host; o WebView2 já vem no Windows 11 e na maioria dos Windows 10.
 
 ## Regras de dados
 
