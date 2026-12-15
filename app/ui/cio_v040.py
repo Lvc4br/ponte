@@ -6,9 +6,9 @@ This module changes presentation and adds analysis affordances without replacing
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout,
+    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QMenu, QMessageBox, QPushButton, QSizePolicy, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QWidget, QHeaderView,
 )
@@ -128,7 +128,11 @@ class CIO40MainWindow(PonteMainWindow):
         super().__init__(store=store)
         self.setWindowTitle("CIO — Catálogo de Informações de Obras")
         self.setMinimumSize(1024, 680)
-        self._v040_sidebar_compact = False
+        self._v040_sidebar_mode = str(self.settings.value("appearance/sidebar", "expanded"))
+        if self._v040_sidebar_mode not in {"expanded", "compact", "hidden"}:
+            self._v040_sidebar_mode = "expanded"
+        self._v040_density = str(self.settings.value("appearance/density", "comfortable"))
+        self._v040_high_contrast = self.settings.value("appearance/high_contrast", False, type=bool)
         self._v040_build_preferences_page()
         self._v040_build_shell()
         self.navigate("Análise de engenharia")
@@ -173,10 +177,29 @@ class CIO40MainWindow(PonteMainWindow):
         self.v040_sidebar_combo = QComboBox()
         self.v040_sidebar_combo.addItem("Expandido", "expanded")
         self.v040_sidebar_combo.addItem("Compacto", "compact")
+        self.v040_sidebar_combo.addItem("Oculto", "hidden")
+        self.v040_sidebar_combo.setCurrentIndex(max(0, self.v040_sidebar_combo.findData(self._v040_sidebar_mode)))
         self.v040_sidebar_combo.currentIndexChanged.connect(self._v040_change_sidebar)
         sidebar_row.addWidget(sidebar_label, 1)
         sidebar_row.addWidget(self.v040_sidebar_combo)
         appearance.body.addLayout(sidebar_row)
+
+        density_row = QHBoxLayout()
+        density_label = QLabel("Densidade da interface")
+        density_label.setObjectName("v040Body")
+        self.v040_density_combo = QComboBox()
+        self.v040_density_combo.addItem("Confortável", "comfortable")
+        self.v040_density_combo.addItem("Compacta", "compact")
+        self.v040_density_combo.setCurrentIndex(max(0, self.v040_density_combo.findData(self._v040_density)))
+        self.v040_density_combo.currentIndexChanged.connect(self._v040_change_density)
+        density_row.addWidget(density_label, 1)
+        density_row.addWidget(self.v040_density_combo)
+        appearance.body.addLayout(density_row)
+
+        self.v040_contrast_check = QCheckBox("Aumentar contraste dos elementos")
+        self.v040_contrast_check.setChecked(self._v040_high_contrast)
+        self.v040_contrast_check.toggled.connect(self._v040_change_contrast)
+        appearance.body.addWidget(self.v040_contrast_check)
         layout.addWidget(appearance)
 
         security = Panel(
@@ -338,6 +361,9 @@ class CIO40MainWindow(PonteMainWindow):
         if old_root is not None:
             old_root.deleteLater()
         self.setStyleSheet(self._v040_stylesheet())
+        self._v040_apply_sidebar_mode()
+        self._v040_apply_density()
+        self._v040_install_shortcuts()
         self._v040_sync_navigation()
 
     def _v040_stylesheet(self):
@@ -354,6 +380,11 @@ class CIO40MainWindow(PonteMainWindow):
             "header": "#26364a" if dark else "#edf2f7",
             "input": "#172435" if dark else "#ffffff",
         }
+        if self._v040_high_contrast:
+            colors["text"] = "#000000" if not dark else "#ffffff"
+            colors["muted"] = "#334155" if not dark else "#e2e8f0"
+            colors["border"] = "#64748b" if not dark else "#cbd5e1"
+            colors["primary"] = "#004b87" if not dark else "#69c4ff"
         c = colors
         return f"""
         QWidget#v040Root, QWidget#v040Main, QWidget#v040ContentHost {{
@@ -410,15 +441,67 @@ class CIO40MainWindow(PonteMainWindow):
         self._v040_sync_navigation()
 
     def _v040_toggle_sidebar(self):
-        self._v040_sidebar_compact = not self._v040_sidebar_compact
-        self.v040_sidebar.setFixedWidth(72 if self._v040_sidebar_compact else 226)
-        for button in self.v040_nav_buttons.values():
-            button.setText(button.text().split("    ")[0] if self._v040_sidebar_compact else
-                           next(f"{symbol}    {title}" for title, symbol in V040_NAVIGATION if self.v040_nav_buttons[title] is button))
+        order = ("expanded", "compact", "hidden")
+        current = getattr(self, "_v040_sidebar_mode", "expanded")
+        self._v040_sidebar_mode = order[(order.index(current) + 1) % len(order)]
+        if hasattr(self, "v040_sidebar_combo"):
+            self.v040_sidebar_combo.blockSignals(True)
+            self.v040_sidebar_combo.setCurrentIndex(
+                max(0, self.v040_sidebar_combo.findData(self._v040_sidebar_mode))
+            )
+            self.v040_sidebar_combo.blockSignals(False)
+        self._v040_apply_sidebar_mode()
+
+    def _v040_change_sidebar(self):
+        self._v040_sidebar_mode = self.v040_sidebar_combo.currentData()
+        self.settings.setValue("appearance/sidebar", self._v040_sidebar_mode)
+        self._v040_apply_sidebar_mode()
+
+    def _v040_apply_sidebar_mode(self):
+        mode = getattr(self, "_v040_sidebar_mode", "expanded")
+        self.v040_sidebar.setFixedWidth({"expanded": 226, "compact": 72, "hidden": 0}[mode])
+        compact = mode != "expanded"
+        hidden_labels = {
+            "v040BrandSub", "v040SidebarSection", "v040LocalTitle",
+            "v040LocalDetail", "v040Privacy", "v040SidebarFooter",
+        }
         for widget in self.v040_sidebar.findChildren(QLabel):
-            if widget.objectName() in {"v040BrandSub", "v040SidebarSection", "v040LocalTitle", "v040LocalDetail", "v040Privacy", "v040SidebarFooter"}:
-                widget.setVisible(not self._v040_sidebar_compact)
-        self.v040_menu_button.setText("☰" if self._v040_sidebar_compact else "☷")
+            if widget.objectName() in hidden_labels:
+                widget.setVisible(not compact)
+        for title, button in self.v040_nav_buttons.items():
+            symbol = next(symbol for label, symbol in V040_NAVIGATION if label == title)
+            button.setText(symbol if compact else f"{symbol}    {title}")
+            button.setToolTip(title if compact else "")
+        self.v040_menu_button.setText("☰" if mode == "hidden" else "☷" if compact else "☰")
+
+    def _v040_change_density(self):
+        self._v040_density = self.v040_density_combo.currentData()
+        self.settings.setValue("appearance/density", self._v040_density)
+        self._v040_apply_density()
+
+    def _v040_apply_density(self):
+        compact = getattr(self, "_v040_density", "comfortable") == "compact"
+        for table in self.findChildren(QTableWidget):
+            table.verticalHeader().setDefaultSectionSize(23 if compact else 30)
+        for button in self.findChildren(QPushButton):
+            if button.objectName() == "v040NavButton":
+                button.setMinimumHeight(34 if compact else 40)
+
+    def _v040_change_contrast(self, enabled):
+        self._v040_high_contrast = bool(enabled)
+        self.settings.setValue("appearance/high_contrast", self._v040_high_contrast)
+        self.setStyleSheet(self._v040_stylesheet())
+
+    def _v040_install_shortcuts(self):
+        self._v040_shortcut_sidebar = QShortcut(QKeySequence("Ctrl+B"), self)
+        self._v040_shortcut_sidebar.activated.connect(self._v040_toggle_sidebar)
+        self._v040_shortcut_search = QShortcut(QKeySequence("Ctrl+K"), self)
+        self._v040_shortcut_search.activated.connect(
+            lambda: self.analysis_search.setFocus()
+            if hasattr(self, "analysis_search") else None
+        )
+        self._v040_shortcut_help = QShortcut(QKeySequence("?"), self)
+        self._v040_shortcut_help.activated.connect(self._v040_about)
 
     def _v040_change_theme(self):
         self.theme = self.v040_theme_combo.currentData()
