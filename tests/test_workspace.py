@@ -71,6 +71,8 @@ def test_cio_catalog_has_no_project_deletion_or_project_storage(tmp_path):
     store.insert_record(table, {"Campo": "Preservado"})
     assert not store.delete_project(1)
     assert store.list_records(table)[0]["values"]["Campo"] == "Preservado"
+    reopened = WorkspaceStore(store.path)
+    assert reopened.list_records(table)[0]["values"]["Campo"] == "Preservado"
     with sqlite3.connect(store.path) as db:
         names = {
             row[0] for row in db.execute(
