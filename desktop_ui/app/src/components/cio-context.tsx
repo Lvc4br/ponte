@@ -4,32 +4,36 @@ import { emptyFilters, filterRecords, type EngineeringTable, type NumericFilter 
 export type Preferences = { theme: "light" | "dark" | "system"; density: "comfortable" | "compact"; sidebar: "expanded" | "compact" | "hidden"; contrast: boolean };
 export const defaultPreferences: Preferences = { theme: "light", density: "comfortable", sidebar: "expanded", contrast: false };
 
+type CioApi = {
+  loadWorkspace: () => Promise<{ ok?: boolean; tables?: EngineeringTable[]; error?: string }>;
+  saveWorkspace: (tables: EngineeringTable[]) => Promise<{ ok: boolean; error?: string; id_map?: Record<string, string>; record_ids?: Record<string, string[]> }>;
+  loadPreferences: () => Promise<Preferences>;
+  savePreferences: (preferences: Preferences) => Promise<{ ok: boolean; error?: string }>;
+};
 declare global {
   interface Window {
-    cioBridge?: {
-      loadWorkspace: (callback: (value: string) => void) => void;
-      saveWorkspace: (payload: string, callback: (value: string) => void) => void;
-      loadPreferences: (callback: (value: string) => void) => void;
-      savePreferences: (payload: string, callback: (value: string) => void) => void;
-    };
+    pywebview?: { api?: CioApi };
   }
 }
-function bridgeCall<T>(method: "loadWorkspace" | "loadPreferences", fallback: T): Promise<T> {
-  return new Promise(resolve => {
-    const bridge = window.cioBridge;
-    if (!bridge) { resolve(fallback); return; }
-    bridge[method]((raw: string) => {
-      try { resolve(JSON.parse(raw) as T); } catch { resolve(fallback); }
-    });
-  });
+const isDesktopHost = () => new URLSearchParams(window.location.search).has("cioDesktop");
+async function bridgeCall<T>(method: "loadWorkspace" | "loadPreferences", fallback: T): Promise<T> {
+  const api = window.pywebview?.api;
+  if (!api) return fallback;
+  try {
+    return (method === "loadWorkspace" ? await api.loadWorkspace() : await api.loadPreferences()) as T;
+  } catch {
+    return fallback;
+  }
 }
 function persistBridge(method: "saveWorkspace" | "savePreferences", value: unknown) {
-  const raw = JSON.stringify(value);
-  if (window.cioBridge) {
-    window.cioBridge[method](raw, () => undefined);
-  } else {
-    localStorage.setItem(method === "saveWorkspace" ? "cio-workspace-local" : "cio-preferences-local", raw);
+  const api = window.pywebview?.api;
+  if (api) {
+    if (method === "saveWorkspace") void api.saveWorkspace(value as EngineeringTable[]);
+    else void api.savePreferences(value as Preferences);
+    return;
   }
+  if (isDesktopHost()) return;
+  localStorage.setItem(method === "saveWorkspace" ? "cio-workspace-local" : "cio-preferences-local", JSON.stringify(value));
 }
 
 function useDemoState() {
@@ -52,37 +56,34 @@ function useDemoState() {
   const setPreferences = useCallback((action: SetStateAction<Preferences>) => {
     setPreferencesState(previous => typeof action === "function" ? (action as (value: Preferences) => Preferences)(previous) : action);
   }, []);
-  const persistTables = useCallback((next: EngineeringTable[]) => new Promise<{ ok: boolean; error?: string; tables?: EngineeringTable[] }>(resolve => {
-    if (!window.cioBridge) {
+  const persistTables = useCallback(async (next: EngineeringTable[]): Promise<{ ok: boolean; error?: string; tables?: EngineeringTable[] }> => {
+    const api = window.pywebview?.api;
+    if (!api) {
+      if (isDesktopHost()) return { ok: false, error: "A conexão com o CIO desktop ainda não está pronta." };
       localStorage.setItem("cio-workspace-local", JSON.stringify(next));
-      resolve({ ok: true, tables: next });
-      return;
+      return { ok: true, tables: next };
     }
-    window.cioBridge.saveWorkspace(JSON.stringify(next), raw => {
-      try {
-        const result = JSON.parse(raw) as {
-          ok: boolean; error?: string; id_map?: Record<string, string>;
-          record_ids?: Record<string, string[]>;
-        };
-        if (!result.ok) { resolve({ ok: false, error: result.error || "Falha ao gravar no SQLite." }); return; }
-        const normalized = next.map(table => ({
-          ...table,
-          id: result.id_map?.[table.id] ?? table.id,
-          rows: table.rows.map((row, index) => {
-            const recordId = result.record_ids?.[table.id]?.[index];
-            return recordId ? { ...row, __record_id: recordId } : row;
-          }),
-        }));
-        resolve({ ok: true, tables: normalized });
-      } catch {
-        resolve({ ok: false, error: "Resposta inválida da base local." });
-      }
-    });
-  }), []);
+    try {
+      const result = await api.saveWorkspace(next);
+      if (!result.ok) return { ok: false, error: result.error || "Falha ao gravar no SQLite." };
+      const normalized = next.map(table => ({
+        ...table,
+        id: result.id_map?.[table.id] ?? table.id,
+        rows: table.rows.map((row, index) => {
+          const recordId = result.record_ids?.[table.id]?.[index];
+          return recordId ? { ...row, __record_id: recordId } : row;
+        }),
+      }));
+      return { ok: true, tables: normalized };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "Falha ao gravar no SQLite." };
+    }
+  }, []);
   const reloadWorkspace = useCallback(async () => {
     const localTables = (() => { try { return JSON.parse(localStorage.getItem("cio-workspace-local") || "[]"); } catch { return []; } })();
     const workspace = await bridgeCall<{ ok?: boolean; tables?: EngineeringTable[]; error?: string }>("loadWorkspace", { ok: true, tables: localTables });
-    if (window.cioBridge && !workspace.ok) { const error = workspace.error || "Não foi possível atualizar a base local."; setLoadError(error); return { ok: false, error }; }
+    if (isDesktopHost() && !window.pywebview?.api) { const error = "A conexão com o CIO desktop ainda não está pronta."; setLoadError(error); return { ok: false, error }; }
+    if (window.pywebview?.api && !workspace.ok) { const error = workspace.error || "Não foi possível atualizar a base local."; setLoadError(error); return { ok: false, error }; }
     const loaded = Array.isArray(workspace.tables) ? workspace.tables : [];
     setTablesState(loaded);
     setLoadError(null);
@@ -103,7 +104,8 @@ function useDemoState() {
       const localPreferences = (() => { try { return JSON.parse(localStorage.getItem("cio-preferences-local") || "null"); } catch { return null; } })();
       const savedPreferences = await bridgeCall<Preferences | null>("loadPreferences", localPreferences);
       if (cancelled) return;
-      if (window.cioBridge && !workspace.ok) {
+      if (isDesktopHost() && !window.pywebview?.api) return;
+      if (window.pywebview?.api && !workspace.ok) {
         const message = workspace.error || "Não foi possível abrir o banco SQLite local.";
         console.error("CIO SQLite load failed:", message);
         setLoadError(message);
@@ -119,8 +121,8 @@ function useDemoState() {
       setReady(true);
     };
     initialize();
-    if (!window.cioBridge) window.addEventListener("cio-bridge-ready", initialize, { once: true });
-    return () => { cancelled = true; window.removeEventListener("cio-bridge-ready", initialize); };
+    window.addEventListener("pywebviewready", initialize, { once: true });
+    return () => { cancelled = true; window.removeEventListener("pywebviewready", initialize); };
   }, []);
 
   useEffect(() => {
