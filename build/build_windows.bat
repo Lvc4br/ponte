@@ -71,8 +71,23 @@ echo [4/4] Gerando CIO.exe de arquivo unico...
 
 "%PYTHON_EXE%" -m PyInstaller --noconfirm --clean --onefile --windowed --name CIO ^
     --distpath "%OUTPUT_ROOT%" --workpath "%BUILD_ROOT%" --specpath "%BUILD_ROOT%\spec" ^
-    --collect-data docx --collect-data pptx --collect-data openpyxl ^
+    --collect-data docx --collect-data pptx ^
     --collect-data matplotlib --collect-data reportlab ^
+    --optimize 2 ^
+    --exclude-module tkinter --exclude-module _tkinter ^
+    --exclude-module matplotlib.backends.backend_pdf ^
+    --exclude-module matplotlib.backends.backend_ps ^
+    --exclude-module matplotlib.backends.backend_svg ^
+    --exclude-module matplotlib.backends.backend_cairo ^
+    --exclude-module matplotlib.backends.backend_gtk3agg ^
+    --exclude-module matplotlib.backends.backend_gtk3cairo ^
+    --exclude-module matplotlib.backends.backend_tkagg ^
+    --exclude-module matplotlib.backends.backend_wxagg ^
+    --exclude-module matplotlib.backends.backend_macosx ^
+    --exclude-module matplotlib.backends.backend_nbagg ^
+    --exclude-module matplotlib.backends.backend_webagg ^
+    --exclude-module matplotlib.backends.backend_template ^
+    --exclude-module matplotlib.backends.backend_qt5agg ^
     --add-data "%CD%\database\ponte.sql.example;database" ^
     %DIAG_PYI_ARGS% ^
     --exclude-module PySide6.QtOpenGL ^
