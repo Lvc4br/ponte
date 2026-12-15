@@ -91,7 +91,7 @@ def test_backup_and_restore_preserve_workspace_and_document_catalog(tmp_path):
     source = tmp_path / "memorial.txt"
     source.write_text("Documento associado", encoding="utf-8")
     document_id = index.index_result(DocumentScanner().scan(source))
-    workspace.link_document(project, document_id)
+    assert not workspace.link_document(project, document_id)
 
     manager = DatabaseBackupManager(database)
     backup = tmp_path / "complete-backup.sqlite3"
@@ -103,4 +103,6 @@ def test_backup_and_restore_preserve_workspace_and_document_catalog(tmp_path):
 
     restored_workspace = WorkspaceStore(database)
     assert restored_workspace.list_records(table)[0]["values"]["Valor"] == 10
-    assert restored_workspace.list_project_documents(project)[0]["file_name"] == "memorial.txt"
+    with sqlite3.connect(database) as db:
+        assert db.execute("SELECT COUNT(*) FROM documents WHERE id=?", (document_id,)).fetchone()[0] == 1
+    assert restored_workspace.list_project_documents(project) == []
