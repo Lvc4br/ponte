@@ -50,11 +50,14 @@ export function ImportPage() {
     setBusy(true); setProgress(100);
     try {
       const table: EngineeringTable = { id: `local-${Date.now()}`, name: name.trim(), collection, description: `Importado localmente de ${file}.`, rows: result.rows, source: file.toLowerCase().endsWith('.csv') ? 'CSV' : 'XLSX', status: 'Validada', updated: new Date().toLocaleDateString('pt-BR') };
-      demo.setTables(prev => [table, ...prev]);
+      const nextTables = [table, ...demo.tables];
+      const saved = await demo.persistTables(nextTables);
+      if (!saved.ok) throw new Error(saved.error || 'Falha ao gravar no SQLite.');
+      demo.setTables(nextTables);
       demo.selectTable(table);
       setImported(table); setStep(5);
       toast.success('Importação concluída. Os dados foram gravados na base local.');
-    } catch { toast.error('Não foi possível gravar a tabela na base local.'); }
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível gravar a tabela na base local.'); }
     finally { setBusy(false); }
   };
   const reset = () => { setStep(0); setFile(''); setRows([]); setImported(null); setName('Concreto — importação demo'); setProgress(0); };
