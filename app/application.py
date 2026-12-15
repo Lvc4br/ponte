@@ -5,7 +5,6 @@ import sys
 from pathlib import Path
 
 from app.diagnostics.runtime import DIAG_EVENT_APP_START, DiagnosticsRuntime
-from app.ui.lovable_webview import CIO40WebWindow
 
 
 def _run_diagnostics_self_test(storage_directory: str) -> int:
@@ -30,9 +29,12 @@ def main() -> int:
 
     if "--webview-smoke-test" in sys.argv:
         os.environ["CIO_WEBVIEW_SMOKE_TEST"] = "1"
+        from app.ui.lovable_webview import CIO40WebWindow
         window = CIO40WebWindow()
         window.window.events.loaded += lambda *_: window.window.destroy()
         return window.show()
+
+    from app.ui.lovable_webview import CIO40WebWindow
 
     diagnostics = DiagnosticsRuntime()
     if diagnostics.start():
