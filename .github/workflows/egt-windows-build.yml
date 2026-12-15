@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - ui/ponte-design-system-shell
+      - "release/cio-**"
     paths:
       - "app/**"
       - "tests/**"
