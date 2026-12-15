@@ -15,3 +15,4 @@ pytest>=8,<10
 pyinstaller>=6,<7
 matplotlib>=3.8,<4
 reportlab>=4,<5
+pywebview==6.2.1
