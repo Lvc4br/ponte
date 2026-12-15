@@ -403,10 +403,36 @@ class CIO40MainWindow(PonteMainWindow):
         toolbar.insertWidget(1, self.analysis_columns_button)
         self.analysis_table.cellDoubleClicked.connect(self._v040_show_record)
         self.analysis_table.setSortingEnabled(True)
+        self._apply_analysis_filters()
         return page
 
+    def _build_analysis_indicator_cards(self, columns=None):
+        super()._build_analysis_indicator_cards(columns)
+        grid = getattr(self, "analysis_metric_grid", None)
+        if grid is None:
+            return
+        cards = []
+        while grid.count():
+            item = grid.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.setMinimumHeight(66)
+                cards.append(widget)
+        for index, card in enumerate(cards):
+            grid.addWidget(card, 0, index)
+        for column in range(max(1, len(cards))):
+            grid.setColumnStretch(column, 1)
+
     def _apply_analysis_filters(self, *_):
+        if hasattr(self, "analysis_table"):
+            self.analysis_table.setSortingEnabled(False)
         super()._apply_analysis_filters(*_)
+        if hasattr(self, "analysis_table"):
+            for row, record in enumerate(getattr(self, "analysis_filtered_records", [])):
+                item = self.analysis_table.item(row, 0)
+                if item is not None:
+                    item.setData(Qt.ItemDataRole.UserRole, record.get("id"))
+            self.analysis_table.setSortingEnabled(True)
         if not hasattr(self, "analysis_kpi_labels"):
             return
         records = getattr(self, "analysis_filtered_records", [])
