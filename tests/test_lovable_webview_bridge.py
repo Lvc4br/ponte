@@ -26,6 +26,8 @@ def test_lovable_bridge_round_trips_local_workspace(tmp_path):
     }]
     saved = json.loads(bridge.saveWorkspace(json.dumps(payload)))
     assert saved["ok"] is True
+    assert saved["id_map"]["local-123"]
+    assert len(saved["record_ids"]["local-123"]) == 2
 
     loaded = json.loads(bridge.loadWorkspace())
     assert loaded["ok"] is True
