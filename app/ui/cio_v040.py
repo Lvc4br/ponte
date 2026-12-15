@@ -266,6 +266,9 @@ class CIO40MainWindow(PonteMainWindow):
 
     def __init__(self, store=None):
         super().__init__(store=store)
+        self.theme = str(self.settings.value("appearance/cio_v040_theme", "light")).casefold()
+        if self.theme not in {"light", "dark"}:
+            self.theme = "light"
         self.setWindowTitle("CIO — Catálogo de Informações de Obras")
         self.setMinimumSize(1024, 680)
         self._v040_sidebar_mode = str(self.settings.value("appearance/sidebar", "expanded"))
@@ -537,7 +540,7 @@ class CIO40MainWindow(PonteMainWindow):
             font-family: 'Inter', 'Segoe UI', sans-serif; font-size: 9pt;
         }}
         QFrame#v040Sidebar {{ background: {c['sidebar']}; border-right: 1px solid {c['border']}; }}
-        QLabel#v040Brand {{ color: {c['primary']}; font-size: 34px; font-weight: 750; letter-spacing: -2px; }}
+        QLabel#v040Brand {{ color: {c['primary']}; font-size: 36pt; font-weight: 750; letter-spacing: -2px; }}
         QLabel#v040Brand span {{ color: #80a98a; }}
         QLabel#v040BrandSub {{ color: {c['muted']}; font-size: 7pt; font-weight: 600; letter-spacing: 1.7px; }}
         QLabel#v040SidebarSection {{ color: {c['muted']}; font-size: 7pt; font-weight: 650; letter-spacing: 1.2px; padding: 15px 14px 12px; }}
@@ -671,7 +674,7 @@ class CIO40MainWindow(PonteMainWindow):
 
     def toggle_theme(self):
         self.theme = "dark" if self.theme == "light" else "light"
-        self.settings.setValue("appearance/theme", self.theme)
+        self.settings.setValue("appearance/cio_v040_theme", self.theme)
         self.setStyleSheet(self._v040_stylesheet())
         if hasattr(self, "v040_theme_combo"):
             self.v040_theme_combo.setCurrentIndex(max(0, self.v040_theme_combo.findData(self.theme)))
