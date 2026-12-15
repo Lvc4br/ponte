@@ -115,8 +115,8 @@ class PonteMainWindow(QMainWindow):
     def __init__(self, store=None):
         super().__init__()
         self.setWindowTitle("CIO — EGT Engenharia")
-        self.resize(1440, 900)
-        self.setMinimumSize(1120, 720)
+        self.resize(1280, 800)
+        self.setMinimumSize(1024, 640)
 
         self.store = store or WorkspaceStore()
         self.settings = QSettings("EGT", "CIO")
@@ -134,15 +134,15 @@ class PonteMainWindow(QMainWindow):
 
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(218)
+        sidebar.setFixedWidth(202)
         side = QVBoxLayout(sidebar)
-        side.setContentsMargins(13, 22, 13, 16)
-        side.setSpacing(7)
+        side.setContentsMargins(12, 18, 12, 14)
+        side.setSpacing(6)
 
-        brand = QLabel("EGT")
+        brand = QLabel("CIO")
         brand.setObjectName("brand")
         side.addWidget(brand)
-        tagline = QLabel("ENGENHARIA • INTELIGÊNCIA")
+        tagline = QLabel("CATÁLOGO DE ENGENHARIA")
         tagline.setObjectName("tagline")
         side.addWidget(tagline)
         logo_status = QLabel("LOGOTIPO OFICIAL NÃO CONFIGURADO")
@@ -166,7 +166,7 @@ class PonteMainWindow(QMainWindow):
             self.nav_buttons[title] = button
 
         side.addStretch(1)
-        side_status = QLabel("WORKSPACE LOCAL\nDados armazenados neste dispositivo")
+        side_status = QLabel("BASE LOCAL\nDados neste dispositivo")
         side_status.setObjectName("workspaceNote")
         side_status.setWordWrap(True)
         side.addWidget(side_status)
@@ -177,8 +177,8 @@ class PonteMainWindow(QMainWindow):
         content = QWidget()
         content.setObjectName("content")
         content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(28, 18, 28, 22)
-        content_layout.setSpacing(18)
+        content_layout.setContentsMargins(22, 16, 22, 18)
+        content_layout.setSpacing(14)
 
         top = QHBoxLayout()
         self.breadcrumb = QLabel("CIO  /  Tabelas de engenharia")
@@ -195,7 +195,7 @@ class PonteMainWindow(QMainWindow):
         top.addWidget(org)
         content_layout.addLayout(top)
 
-        self.page_title = QLabel("Cat\u00e1logo t\u00e9cnico e econ\u00f4mico")
+        self.page_title = QLabel("Catálogo de tabelas técnicas")
         self.page_title.setObjectName("pageTitle")
         content_layout.addWidget(self.page_title)
         content_layout.addWidget(self.stack, 1)
@@ -207,7 +207,7 @@ class PonteMainWindow(QMainWindow):
         self._update_theme_control()
 
         self._build_pages()
-        self.navigate("Importar dados")
+        self.navigate("Tabelas de engenharia")
 
     def _stylesheet(self) -> str:
         return build_stylesheet(self.theme)
