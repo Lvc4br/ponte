@@ -15,6 +15,11 @@ def main() -> int:
         print("diagnostics-self-test: ok")
         return 0
 
+    if "--webview-smoke-test" in sys.argv:
+        window = CIO40WebWindow()
+        window.window.events.loaded += window.window.destroy
+        return window.show()
+
     diagnostics = DiagnosticsRuntime()
     if diagnostics.start():
         diagnostics.emit_lifecycle(DIAG_EVENT_APP_START)
