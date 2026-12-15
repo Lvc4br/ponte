@@ -18,11 +18,14 @@ export function ImportPage() {
     if (!/\.(csv|xlsx)$/i.test(source.name)) { toast.error('Escolha um arquivo CSV ou XLSX.'); return; }
     try {
       const workbook = XLSX.read(await source.arrayBuffer(), { type: 'array', cellDates: true });
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const firstSheet = workbook.SheetNames[0];
+      if (!firstSheet) throw new Error('A planilha não contém uma aba legível.');
+      const sheet = workbook.Sheets[firstSheet];
       if (!sheet) throw new Error('A planilha não contém uma aba legível.');
       const parsed = XLSX.utils.sheet_to_json<RecordRow>(sheet, { defval: '' });
-      if (!parsed.length) throw new Error('O arquivo não contém registros.');
-      const sourceFields = Object.keys(parsed[0]);
+      const firstRow = parsed[0];
+      if (!firstRow) throw new Error('O arquivo não contém registros.');
+      const sourceFields = Object.keys(firstRow);
       setRows(parsed);
       setMapping(Object.fromEntries(sourceFields.map(field => [field, importTargets.includes(field) ? field : ''])));
       setFile(source.name);
