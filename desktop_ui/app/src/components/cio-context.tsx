@@ -96,7 +96,7 @@ function useDemoState() {
     let cancelled = false;
     const initialize = async () => {
       const localTables = (() => { try { return JSON.parse(localStorage.getItem("cio-workspace-local") || "[]"); } catch { return []; } })();
-      const workspace = await bridgeCall<{ ok?: boolean; tables?: EngineeringTable[] }>("loadWorkspace", { ok: true, tables: localTables });
+      const workspace = await bridgeCall<{ ok?: boolean; tables?: EngineeringTable[]; error?: string }>("loadWorkspace", { ok: true, tables: localTables });
       const localPreferences = (() => { try { return JSON.parse(localStorage.getItem("cio-preferences-local") || "null"); } catch { return null; } })();
       const savedPreferences = await bridgeCall<Preferences | null>("loadPreferences", localPreferences);
       if (cancelled) return;
