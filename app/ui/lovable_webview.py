@@ -202,7 +202,8 @@ class CIO40WebWindow(QMainWindow):
         self.bridge = CioLocalBridge(store)
         self.channel.registerObject("cioBridge", self.bridge)
         self.view.page().setWebChannel(self.channel)
-        self.view.page().profile().downloadRequested.connect(self._handle_download)\n        self.view.page().printRequested.connect(lambda *_: self._handle_print_request())
+        self.view.page().profile().downloadRequested.connect(self._handle_download)
+        self.view.page().printRequested.connect(lambda *_: self._handle_print_request())
         self.setCentralWidget(self.view)
         self.view.load(QUrl.fromLocalFile(str(frontend.resolve())))
 
