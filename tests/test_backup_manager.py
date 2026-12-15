@@ -25,6 +25,7 @@ def test_backup_contains_consistent_sqlite_snapshot_and_manifest(tmp_path):
     destination = tmp_path / "backup.sqlite3"
     result = manager.create_backup(destination)
     assert result["integrity"] == "ok"
+    assert result["application_profile"] == "PONTE"
     assert result["sha256"]
     assert destination.is_file()
     assert destination.with_suffix(".sqlite3.json").is_file()
