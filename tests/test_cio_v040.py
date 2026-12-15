@@ -126,3 +126,27 @@ def test_v040_analysis_layout_fits_required_desktop_resolutions(tmp_path):
         assert window.analysis_table.verticalScrollBarPolicy().name == "ScrollBarAsNeeded"
 
     window.close()
+
+def test_v040_preferences_control_sidebar_density_and_contrast(tmp_path):
+    _app()
+    store, _, _ = _store_with_data(tmp_path / "v040-preferences.sqlite3")
+    window = CIO40MainWindow(store=store)
+
+    window.v040_density_combo.setCurrentIndex(
+        window.v040_density_combo.findData("compact")
+    )
+    assert window._v040_density == "compact"
+
+    window.v040_contrast_check.setChecked(True)
+    assert window._v040_high_contrast is True
+
+    window.v040_sidebar_combo.setCurrentIndex(
+        window.v040_sidebar_combo.findData("hidden")
+    )
+    assert window.v040_sidebar.width() == 0
+
+    window.v040_sidebar_combo.setCurrentIndex(
+        window.v040_sidebar_combo.findData("expanded")
+    )
+    assert window.v040_sidebar.width() == 226
+    window.close()
