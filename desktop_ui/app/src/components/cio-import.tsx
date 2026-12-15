@@ -53,9 +53,11 @@ export function ImportPage() {
       const nextTables = [table, ...demo.tables];
       const saved = await demo.persistTables(nextTables);
       if (!saved.ok) throw new Error(saved.error || 'Falha ao gravar no SQLite.');
-      demo.setTables(nextTables);
-      demo.selectTable(table);
-      setImported(table); setStep(5);
+      const persistedTables = saved.tables ?? nextTables;
+      const persistedTable = persistedTables[0] ?? table;
+      demo.setTables(persistedTables);
+      demo.selectTable(persistedTable);
+      setImported(persistedTable); setStep(5);
       toast.success('Importação concluída. Os dados foram gravados na base local.');
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível gravar a tabela na base local.'); }
     finally { setBusy(false); }
