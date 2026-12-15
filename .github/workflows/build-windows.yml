@@ -32,6 +32,12 @@ jobs:
       - name: Baixar codigo
         uses: actions/checkout@v4
 
+      - name: Configurar Node.js para a interface Lovable
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+
       - name: Validar sintaxe do runner de teste local
         shell: pwsh
         run: |
@@ -61,6 +67,12 @@ jobs:
             throw "Diagnostics Inspector SHA-256 mismatch: $inspectorHash"
           }
           Get-Item "$directory/diagnostics_runtime.dll", "$directory/diag_inspect.exe" | Select-Object Name, Length
+
+      - name: Compilar interface React original
+        working-directory: desktop_ui/app
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
 
       - name: Configurar Python
         uses: actions/setup-python@v5
