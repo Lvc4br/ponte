@@ -71,6 +71,10 @@ function useDemoState() {
       const localPreferences = (() => { try { return JSON.parse(localStorage.getItem("cio-preferences-local") || "null"); } catch { return null; } })();
       const savedPreferences = await bridgeCall<Preferences | null>("loadPreferences", localPreferences);
       if (cancelled) return;
+      if (window.cioBridge && !workspace.ok) {
+        console.error("CIO SQLite load failed:", workspace.error || "unknown error");
+        return;
+      }
       const loadedTables = workspace.ok && Array.isArray(workspace.tables) ? workspace.tables : [];
       setTablesState(loadedTables);
       const first = loadedTables[0];
