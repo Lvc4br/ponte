@@ -1,0 +1,91 @@
+from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox
+
+from app.ui.cio_v040 import CIO40MainWindow
+from app.workspace.store import WorkspaceStore
+
+
+def _app():
+    return QApplication.instance() or QApplication([])
+
+
+def _store_with_data(path):
+    store = WorkspaceStore(path)
+    project_id = store.create_project("Coleção de concreto")
+    table_id = store.create_table(project_id, "Quantitativos")
+    store.add_column(table_id, "tipo_obra", "text")
+    store.add_column(table_id, "volume_m3", "decimal")
+    store.add_column(table_id, "area_m2", "decimal")
+    store.insert_record(table_id, {
+        "tipo_obra": "Edificação", "volume_m3": 12.5, "area_m2": 80.0
+    })
+    store.insert_record(table_id, {
+        "tipo_obra": "Ponte", "volume_m3": 25.0, "area_m2": 120.0
+    })
+    return store, project_id, table_id
+
+
+def test_v040_shell_exposes_all_primary_modules_and_preferences(tmp_path):
+    _app()
+    store, _, _ = _store_with_data(tmp_path / "v040-shell.sqlite3")
+    window = CIO40MainWindow(store=store)
+
+    assert window.stack.currentWidget() is window.pages["Análise de engenharia"]
+    assert set(window.v040_nav_buttons) == {
+        "Tabelas de engenharia", "Importar dados", "Análise de engenharia",
+        "Relatórios", "Preferências",
+    }
+    assert window.v040_nav_buttons["Análise de engenharia"].isChecked()
+    assert window.pages["Preferências"] in [
+        window.stack.widget(index) for index in range(window.stack.count())
+    ]
+    assert window.minimumWidth() == 1024
+    window.close()
+
+
+def test_v040_analysis_keeps_metrics_visible_with_advanced_filters(tmp_path):
+    _app()
+    store, project_id, table_id = _store_with_data(tmp_path / "v040-analysis.sqlite3")
+    window = CIO40MainWindow(store=store)
+
+    assert window.analysis_project.currentData() == project_id
+    assert window.analysis_dataset.currentData() == table_id
+    assert window.analysis_table.rowCount() == 2
+    assert window.analysis_kpi_labels["records"].text() == "2"
+    assert window.analysis_kpi_labels["volume"].text() == "37,50"
+    assert window.analysis_kpi_labels["area"].text() == "100,00"
+
+    window.analysis_filters_toggle.click()
+    _app().processEvents()
+    assert not window.analysis_filters_panel.isHidden()
+    assert not window.analysis_summary_panel.isHidden()
+    assert not window.analysis_kpi_panel.isHidden()
+
+    field, minimum, maximum = window.analysis_filter_rows[0]
+    field.setCurrentIndex(field.findData("volume_m3"))
+    minimum.setText("20")
+    maximum.setText("30")
+    window._apply_analysis_filters()
+
+    assert window.analysis_table.rowCount() == 1
+    assert window.analysis_kpi_labels["records"].text() == "1"
+    assert window.analysis_kpi_labels["volume"].text() == "25,00"
+    assert window.analysis_kpi_labels["area"].text() == "120,00"
+    window.close()
+
+
+def test_v040_clear_preserves_selected_collection_and_table(tmp_path):
+    _app()
+    store, project_id, table_id = _store_with_data(tmp_path / "v040-clear.sqlite3")
+    window = CIO40MainWindow(store=store)
+    field, minimum, maximum = window.analysis_filter_rows[0]
+    field.setCurrentIndex(field.findData("volume_m3"))
+    minimum.setText("20")
+    window._apply_analysis_filters()
+    assert window.analysis_table.rowCount() == 1
+
+    window._clear_analysis_filters()
+
+    assert window.analysis_project.currentData() == project_id
+    assert window.analysis_dataset.currentData() == table_id
+    assert window.analysis_table.rowCount() == 2
+    window.close()
