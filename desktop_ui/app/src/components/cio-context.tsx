@@ -96,10 +96,13 @@ function useDemoState() {
   const clearAnalysis = () => { setQuery(""); setWorkType(""); setFilters(emptyFilters()); };
   const selectTable = (table: EngineeringTable) => { setSelectedId(table.id); setCollection(table.collection); clearAnalysis(); };
   const selectCollection = (value: string) => { setCollection(value); setSelectedId(tables.find(t => t.collection === value)?.id ?? ""); clearAnalysis(); };
-  const removeTables = (ids: string[]) => {
+  const removeTables = async (ids: string[]) => {
     const next = tables.filter(t => !ids.includes(t.id));
+    const saved = await persistTables(next);
+    if (!saved.ok) return false;
     setTablesState(next);
     if (ids.includes(selectedId)) { const first = next.find(t => t.collection === collection) ?? next[0]; setSelectedId(first?.id ?? ""); setCollection(first?.collection ?? ""); clearAnalysis(); }
+    return true;
   };
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
