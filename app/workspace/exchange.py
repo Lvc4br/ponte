@@ -254,7 +254,7 @@ class SpreadsheetExchange:
                     if rows:
                         header_index = self._detect_header_row(rows)
                         created.append(self._create_from_rows(
-                            project_id, (table_names or {}).get(name, name),
+                            (table_names or {}).get(name, name),
                             rows[header_index], rows[header_index + 1:],
                             f"Importado de {path.name}, aba {name}",
                         ))
