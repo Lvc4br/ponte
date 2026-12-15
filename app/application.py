@@ -29,7 +29,7 @@ def main() -> int:
 
     if "--webview-smoke-test" in sys.argv:
         window = CIO40WebWindow()
-        window.window.events.loaded += window.window.destroy
+        window.window.events.loaded += lambda *_: window.window.destroy()
         return window.show()
 
     diagnostics = DiagnosticsRuntime()
