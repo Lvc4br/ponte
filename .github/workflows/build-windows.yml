@@ -138,6 +138,19 @@ jobs:
             throw "O journal nao contem exatamente os dois eventos esperados."
           }
 
+      - name: Abrir e fechar a interface CIO via WebView2
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath (Resolve-Path "dist/CIO.exe") -ArgumentList @("--webview-smoke-test") -PassThru
+          if (-not $process.WaitForExit(30000)) {
+            Stop-Process -Id $process.Id -Force
+            throw "O CIO nao concluiu o smoke WebView2 em 30 segundos."
+          }
+          $process.Refresh()
+          if ($process.ExitCode -ne 0) {
+            throw "O CIO nao abriu a interface WebView2. Exit code: $($process.ExitCode)"
+          }
+
       - name: Verificar arquivos do pacote
         shell: pwsh
         run: |
