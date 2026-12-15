@@ -158,7 +158,8 @@ def test_required_window_resolutions_keep_analysis_inside_view(tmp_path):
         name for name in window.pages if name.startswith("An")
     )
 
-    for width, height in ((1280, 720), (1366, 768), (1600, 900), (1920, 1080)):
+    assert window.minimumWidth() == 1024
+    for width, height in ((1024, 768), (1280, 960), (1366, 768), (1600, 900), (1920, 1080)):
         window.resize(width, height)
         window.navigate(analysis_name)
         app.processEvents()
@@ -182,7 +183,9 @@ def test_required_window_resolutions_keep_analysis_inside_view(tmp_path):
         window.analysis_filters_toggle.click()
         app.processEvents()
         assert not window.analysis_filters_panel.isHidden()
-        assert window.analysis_summary_panel.isHidden()
+        assert not window.analysis_summary_panel.isHidden()
+        assert window.analysis_generate_report_button.text() == "Gerar relatório"
+        assert window.analysis_export_data_button.text() == "Exportar dados"
         assert (
             window.analysis_filters_panel.geometry().bottom()
             < window.analysis_results_panel.geometry().top()
