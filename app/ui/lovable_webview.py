@@ -10,7 +10,8 @@ from pathlib import Path
 import sys
 from datetime import datetime
 
-from PySide6.QtCore import QObject, Slot, QUrl, QStandardPaths\nfrom PySide6.QtGui import QPageLayout, QPageSize, QMarginsF
+from PySide6.QtCore import QObject, Slot, QUrl, QStandardPaths
+from PySide6.QtGui import QPageLayout, QPageSize, QMarginsF
 from PySide6.QtWidgets import QMainWindow, QMessageBox, QFileDialog
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
