@@ -46,7 +46,7 @@ export function CatalogPage() {
     if (!saved.ok) { toast.error(saved.error || 'Não foi possível duplicar a tabela.'); return; }
     setTables(next); setMenu(''); toast.success('Cópia salva na base local.');
   };
-  const exportDemo = (format: string) => {
+  const exportCatalog = (format: string) => {
     const selected = selection.length ? tables.filter(t => selection.includes(t.id)) : filtered;
     if (!selected.length) { toast.error('Não há tabelas para exportar.'); return; }
     if (format === 'CSV') {
