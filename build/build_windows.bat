@@ -71,8 +71,8 @@ echo [4/4] Gerando CIO.exe de arquivo unico...
 
 "%PYTHON_EXE%" -m PyInstaller --noconfirm --clean --onefile --windowed --name CIO ^
     --distpath "%OUTPUT_ROOT%" --workpath "%BUILD_ROOT%" --specpath "%BUILD_ROOT%\spec" ^
-    --collect-all pyxlsb --collect-all docx --collect-all pptx ^
-    --collect-all openpyxl --collect-all xlrd ^
+    --collect-all pyxlsb ^
+    --collect-data docx --collect-data pptx --collect-data openpyxl ^
     --collect-data matplotlib --collect-data reportlab ^
     --add-data "%CD%\database\ponte.sql.example;database" ^
     %DIAG_PYI_ARGS% ^
