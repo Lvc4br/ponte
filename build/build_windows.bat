@@ -72,7 +72,8 @@ echo [4/4] Gerando CIO.exe de arquivo unico...
 "%PYTHON_EXE%" -m PyInstaller --noconfirm --clean --onefile --windowed --name CIO ^
     --distpath "%OUTPUT_ROOT%" --workpath "%BUILD_ROOT%" --specpath "%BUILD_ROOT%\spec" ^
     --collect-all pyxlsb --collect-all docx --collect-all pptx ^
-    --collect-all openpyxl --collect-all xlrd --collect-all matplotlib --collect-all reportlab ^
+    --collect-all openpyxl --collect-all xlrd ^
+    --collect-data matplotlib --collect-data reportlab ^
     --add-data "%CD%\database\ponte.sql.example;database" ^
     %DIAG_PYI_ARGS% ^
     --exclude-module PySide6.QtOpenGL ^
@@ -86,6 +87,14 @@ if errorlevel 1 (
 
 if not exist "%OUTPUT_ROOT%\CIO.exe" (
     echo ERRO: PyInstaller terminou sem gerar CIO.exe.
+    exit /b 1
+)
+
+for %%I in ("%OUTPUT_ROOT%\CIO.exe") do set "EXE_SIZE=%%~zI"
+echo Tamanho do CIO.exe: %EXE_SIZE% bytes
+if %EXE_SIZE% GTR 100000000 (
+    echo ERRO: CIO.exe excede o limite de 100 MB.
+    echo Reduza os componentes do pacote antes de publicar.
     exit /b 1
 )
 
