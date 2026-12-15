@@ -151,6 +151,7 @@ def test_catalog_data_appears_in_analysis_import_manager_and_reports(tmp_path):
 def test_required_window_resolutions_keep_analysis_inside_view(tmp_path):
     app = _application()
     window = PonteMainWindow(store=WorkspaceStore(tmp_path / "layout.sqlite3"))
+    window.show()
     app.processEvents()
 
     analysis_name = next(
@@ -175,15 +176,22 @@ def test_required_window_resolutions_keep_analysis_inside_view(tmp_path):
         assert workspace_layout.indexOf(window.analysis_results_panel) == 1
         assert window.analysis_filters_panel.isHidden()
         assert not window.analysis_filters_toggle.isChecked()
-        assert window.analysis_filters_panel.minimumHeight() >= 250
+        assert window.analysis_filters_panel.height() == 292
         filter_grid = window.analysis_filters_panel.body.itemAt(2).layout()
         assert all(filter_grid.rowMinimumHeight(row) >= 30 for row in range(4))
         window.analysis_filters_toggle.click()
         app.processEvents()
         assert not window.analysis_filters_panel.isHidden()
+        assert window.analysis_summary_panel.isHidden()
+        assert (
+            window.analysis_filters_panel.geometry().bottom()
+            < window.analysis_results_panel.geometry().top()
+        )
+        assert window.analysis_search.geometry().bottom() < window.analysis_filters_panel.height()
         window.analysis_filters_toggle.click()
         app.processEvents()
         assert window.analysis_filters_panel.isHidden()
+        assert not window.analysis_summary_panel.isHidden()
         page_layout = window.pages[analysis_name].layout()
         assert page_layout.indexOf(window.analysis_workspace) < page_layout.indexOf(
             window.analysis_total_label.parentWidget()
