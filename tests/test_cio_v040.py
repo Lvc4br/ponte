@@ -107,3 +107,22 @@ def test_v040_catalog_and_reports_use_real_workspace_records(tmp_path):
     assert "2 registro(s)" in window.report_preview_label.text()
     assert window.report_scope_label.text().find("Quantitativos") >= 0
     window.close()
+
+def test_v040_analysis_layout_fits_required_desktop_resolutions(tmp_path):
+    app = _app()
+    store, _, _ = _store_with_data(tmp_path / "v040-layout.sqlite3")
+    window = CIO40MainWindow(store=store)
+    window.show()
+    app.processEvents()
+    window.analysis_filters_toggle.click()
+    app.processEvents()
+
+    for width, height in ((1024, 768), (1280, 960)):
+        window.resize(width, height)
+        app.processEvents()
+        assert window.analysis_table.height() >= 80
+        assert not window.analysis_summary_panel.isHidden()
+        assert not window.analysis_kpi_panel.isHidden()
+        assert window.analysis_table.verticalScrollBarPolicy().name == "ScrollBarAsNeeded"
+
+    window.close()
