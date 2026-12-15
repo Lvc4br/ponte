@@ -204,6 +204,7 @@ class CIO40WebWindow(QMainWindow):
         self.view.page().setWebChannel(self.channel)
         self.view.page().profile().downloadRequested.connect(self._handle_download)
         self.view.page().printRequested.connect(lambda *_: self._handle_print_request())
+        self.view.page().pdfPrintingFinished.connect(self._on_pdf_printed)
         self.setCentralWidget(self.view)
         self.view.load(QUrl.fromLocalFile(str(frontend.resolve())))
 
@@ -239,3 +240,9 @@ class CIO40WebWindow(QMainWindow):
             QMarginsF(12, 12, 12, 12),
         )
         self.view.page().printToPdf(destination, layout)
+
+    def _on_pdf_printed(self, file_path, success):
+        if success:
+            QMessageBox.information(self, "Relatório exportado", f"PDF salvo em:\\n{file_path}")
+        else:
+            QMessageBox.warning(self, "Falha na exportação", "O CIO não conseguiu gerar o arquivo PDF.")
