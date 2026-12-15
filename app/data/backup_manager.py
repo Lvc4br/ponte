@@ -16,7 +16,11 @@ class BackupError(RuntimeError):
 
 
 class DatabaseBackupManager:
-    REQUIRED_TABLES = {"records"}
+    LEGACY_REQUIRED_TABLES = {"records"}
+    CIO_REQUIRED_TABLES = {
+        "workspace_tables", "workspace_columns", "workspace_records",
+        "ponte_schema_version",
+    }
 
     def __init__(self, database_path):
         self.database_path = Path(database_path).expanduser().resolve()
@@ -50,12 +54,19 @@ class DatabaseBackupManager:
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 )
             }
-            if require_application_tables:
-                missing = cls.REQUIRED_TABLES - tables
-                if missing:
-                    raise BackupError(
-                        "Backup não contém tabelas obrigatórias: " + ", ".join(sorted(missing))
-                    )
+            profile = None
+            if cls.CIO_REQUIRED_TABLES.issubset(tables):
+                profile = "CIO"
+            elif cls.LEGACY_REQUIRED_TABLES.issubset(tables):
+                profile = "PONTE"
+            if require_application_tables and profile is None:
+                cio_missing = cls.CIO_REQUIRED_TABLES - tables
+                legacy_missing = cls.LEGACY_REQUIRED_TABLES - tables
+                raise BackupError(
+                    "Backup não contém um esquema CIO ou PONTE reconhecido. "
+                    "Ausentes no CIO: " + ", ".join(sorted(cio_missing)) +
+                    "; ausentes no PONTE: " + ", ".join(sorted(legacy_missing))
+                )
             version = None
             if "ponte_schema_version" in tables:
                 db.row_factory = sqlite3.Row
@@ -69,6 +80,7 @@ class DatabaseBackupManager:
                 "table_count": len(tables),
                 "tables": sorted(tables),
                 "schema_versions": version or [],
+                "application_profile": profile,
                 "size_bytes": path.stat().st_size,
                 "sha256": cls._hash(path),
             }
@@ -102,7 +114,7 @@ class DatabaseBackupManager:
             os.replace(temp_path, destination)
             details = self.inspect(destination)
             manifest = {
-                "product": "PONTE",
+                "product": details.get("application_profile") or "UNKNOWN",
                 "format": 1,
                 "created_at": datetime.now(timezone.utc).isoformat(),
                 "source_database": self.database_path.name,
