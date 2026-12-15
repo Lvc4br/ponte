@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import threading
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -46,7 +47,6 @@ class CioLocalBridge:
     def _load_workspace(self) -> dict[str, Any]:
         try:
             projects = {project["id"]: project for project in self.store.list_projects()}
-            rows_by_project: dict[int, list[dict[str, Any]]] = {}
             result: list[dict[str, Any]] = []
 
             for project_id, project in projects.items():
@@ -63,7 +63,6 @@ class CioLocalBridge:
 
                     updated_raw = str(table.get("updated_at") or "")
                     try:
-                        from datetime import datetime
                         updated = datetime.fromisoformat(updated_raw.replace("Z", "")).strftime("%d/%m/%Y")
                     except ValueError:
                         updated = updated_raw[:10]
@@ -257,13 +256,15 @@ class CIO40WebWindow:
         self.webview.settings["ALLOW_DOWNLOADS"] = True
         self.webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
         self.webview.settings["OPEN_DEVTOOLS_IN_DEBUG"] = False
+        storage_path = self.bridge.user_data_dir / "WebView2"
+        storage_path.mkdir(parents=True, exist_ok=True)
         try:
             self.webview.start(
                 gui="edgechromium",
                 debug=False,
                 http_server=True,
                 private_mode=False,
-                storage_path=str(self.bridge.user_data_dir / "WebView2"),
+                storage_path=str(storage_path),
             )
             return 0
         except Exception as exc:
