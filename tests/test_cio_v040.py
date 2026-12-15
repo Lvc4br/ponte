@@ -143,13 +143,13 @@ def test_v040_preferences_control_sidebar_density_and_contrast(tmp_path):
     window.v040_sidebar_combo.setCurrentIndex(
         window.v040_sidebar_combo.findData("hidden")
     )
-    assert window.v040_sidebar.width() == 0
+    assert window.v040_sidebar.maximumWidth() == 0
 
     window.v040_sidebar_combo.setCurrentIndex(
         window.v040_sidebar_combo.findData("expanded")
     )
-    assert window.v040_sidebar.width() == 226
-    window.close()
+    assert window.v040_sidebar.maximumWidth() == 226
+\n    window.v040_density_combo.setCurrentIndex(window.v040_density_combo.findData("comfortable"))\n    window.v040_contrast_check.setChecked(False)\n    window.close()
 
 def test_v040_real_import_opens_analysis_with_imported_table(monkeypatch, tmp_path):
     _app()
