@@ -8,7 +8,6 @@ declare global {
   interface Window {
     qt?: { webChannelTransport?: unknown };
     QWebChannel?: new (transport: unknown, callback: (channel: any) => void) => void;
-    cioBridge?: Record<string, (...args: any[]) => void>;
   }
 }
 
