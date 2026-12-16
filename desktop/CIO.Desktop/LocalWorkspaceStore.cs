@@ -10,13 +10,52 @@ internal sealed class LocalWorkspaceStore
     private readonly string _preferencesPath;
     private readonly object _sync = new();
 
-    public LocalWorkspaceStore()
+    public LocalWorkspaceStore(string? dataDirectory = null)
     {
-        var dataDirectory = Path.Combine(AppContext.BaseDirectory, "data");
+        dataDirectory ??= Path.Combine(AppContext.BaseDirectory, "data");
         Directory.CreateDirectory(dataDirectory);
         _databasePath = Path.Combine(dataDirectory, "registros.sqlite3");
         _preferencesPath = Path.Combine(dataDirectory, "preferences.json");
         Initialize();
+    }
+
+    public static void RunSelfTest()
+    {
+        var temporaryRoot = Path.Combine(Path.GetTempPath(), "CIO-0.4.0-SQLite-Test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new LocalWorkspaceStore(temporaryRoot);
+            using var sample = JsonDocument.Parse("""
+                [{
+                  "id":"self-test-table",
+                  "name":"Teste de persistência",
+                  "collection":"Estruturas de concreto",
+                  "description":"Teste automatizado isolado",
+                  "rows":[
+                    {"obra":"TESTE-001","comprimento_m":12.5,"volume_m3":8.2},
+                    {"obra":"TESTE-002","comprimento_m":9.0,"volume_m3":4.1}
+                  ]
+                }]
+                """);
+            var saved = JsonSerializer.SerializeToElement(store.SaveWorkspace(sample.RootElement));
+            if (!saved.GetProperty("ok").GetBoolean())
+                throw new InvalidOperationException("Não foi possível gravar o teste no SQLite.");
+
+            var loaded = JsonSerializer.SerializeToElement(store.LoadWorkspace());
+            var tables = loaded.GetProperty("tables");
+            if (tables.GetArrayLength() != 1 || tables[0].GetProperty("rows").GetArrayLength() != 2)
+                throw new InvalidOperationException("A leitura do SQLite não retornou os dois registros esperados.");
+
+            using var empty = JsonDocument.Parse("[]");
+            var cleared = JsonSerializer.SerializeToElement(store.SaveWorkspace(empty.RootElement));
+            if (!cleared.GetProperty("ok").GetBoolean())
+                throw new InvalidOperationException("Não foi possível limpar os dados temporários do teste.");
+        }
+        finally
+        {
+            if (Directory.Exists(temporaryRoot))
+                Directory.Delete(temporaryRoot, true);
+        }
     }
 
     private SqliteConnection Open()
