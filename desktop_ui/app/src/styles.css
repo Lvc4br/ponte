@@ -41,6 +41,11 @@
 .high-contrast .preference-section .switch:not(.on) { background: #e4e9e5; }
 .high-contrast .preference-section .switch.on { border-color: #174f37; background: #176b49; }
 .dark.high-contrast .preference-section .switch { border-color: #e6eee8; box-shadow: 0 0 0 1px #17221b; }
+.preference-section .switch { border: 2px solid #34483c; background: #dce5df; box-shadow: 0 0 0 1px #ffffff; }
+.preference-section .switch > span { background: #ffffff; border: 1px solid #34483c; }
+.preference-section .switch.on { border-color: #174f37; background: #176b49; }
+.dark .preference-section .switch { border-color: #e6eee8; background: #35443b; box-shadow: 0 0 0 1px #17221b; }
+.dark .preference-section .switch > span { border-color: #17221b; }
 * { box-sizing: border-box; border-color: var(--border); }
 body { margin: 0; font-family: var(--font-sans); font-size: 13px; color: var(--foreground); background: var(--background); -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; } button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
