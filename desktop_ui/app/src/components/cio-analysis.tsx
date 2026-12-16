@@ -58,8 +58,8 @@ export function AnalysisPage() {
   const spanField = useMemo(() => findDimensionField(rows, 'span') || selectedTable?.columns?.map(column => column.name).find(field => /vao|span/i.test(normalize(field))) || '', [selectedTable]);
   const widthField = useMemo(() => findDimensionField(rows, 'width') || selectedTable?.columns?.map(column => column.name).find(field => /largura|width/i.test(normalize(field))) || '', [selectedTable]);
   const fields = useMemo(() => [...new Set([...(selectedTable?.columns?.map(column => column.name) ?? []), ...rows.flatMap(Object.keys).filter(field => !field.startsWith('__'))])], [selectedTable]);
-  const bridgeTypeField = useMemo(() => fields.find(field => /tipodeponte|tipoponte|tipodeobra|tipoobra|pontetipo/i.test(normalize(field).replace(/[^a-z0-9]/g, ''))) ?? '', [fields]);
-  const bridgeTypes = useMemo(() => [...new Set(rows.map(record => String(record[bridgeTypeField] ?? '')).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'pt-BR')), [rows, bridgeTypeField]);
+  const bridgeTypeOptions = ['Viga biapoiada', 'Viga contínua', 'Laje', 'Seção celular', 'Estaiada', 'Consolos sucessivos'];
+  const bridgeTypeField = useMemo(() => fields.find(field => /tipodeponte|tipoponte|tipodeobra|tipoobra|pontetipo/i.test(normalize(field).replace(/[^a-z0-9]/g, ''))) ?? fields.find(field => rows.some(record => bridgeTypeOptions.some(option => normalize(record[field]) === normalize(option)))) ?? '', [fields, rows]);
   const [hidden, setHidden] = useState<string[]>([]);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -115,7 +115,7 @@ export function AnalysisPage() {
       {filtersOpen && <div className="filter-panel-body">
         <div className="dataset-row analysis-dataset-row analysis-selector-pair">
           <DatasetSelectors/>
-          <label className="analysis-table-selector">Tipo de ponte<select aria-label="Tipo de ponte" value={workType} disabled={!bridgeTypeField} onChange={event => setWorkType(event.target.value)}><option value="">Todos os tipos</option>{bridgeTypes.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+          <label className="analysis-table-selector">Tipo de ponte<select aria-label="Tipo de ponte" value={workType} onChange={event => setWorkType(event.target.value)}><option value="">Todos os tipos</option>{bridgeTypeOptions.map(value => <option key={value} value={value}>{value}</option>)}</select>{!bridgeTypeField && <small className="dimension-unavailable">A tabela selecionada não possui uma coluna de tipo de ponte reconhecida.</small>}</label>
         </div>
         <div className="numeric-filter-row analysis-dimension-filters">
           {dimensionFilters.map((item, index) => <div className={`numeric-filter dimension-filter dimension-filter--${item.tone} ${item.filter.min !== '' && item.filter.max !== '' && Number(item.filter.min) > Number(item.filter.max) ? 'invalid-filter' : ''}`} key={item.tone}>
