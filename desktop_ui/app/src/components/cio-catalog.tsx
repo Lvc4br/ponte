@@ -33,10 +33,11 @@ export function CatalogPage() {
     setSaving(true);
     const result = await demo.persistTables(next);
     setSaving(false);
-    if (!result.ok) { toast.error(result.error || 'Não foi possível salvar na base local.'); return false; }
-    setTables(result.tables ?? next);
+    if (!result.ok) { toast.error(result.error || 'Não foi possível salvar na base local.'); return null; }
+    const persisted = result.tables ?? next;
+    setTables(persisted);
     toast.success(success);
-    return true;
+    return persisted;
   };
   const openEditor = (table: EngineeringTable) => {
     setEditing(table);
@@ -55,8 +56,10 @@ export function CatalogPage() {
     if (!columns.length) { toast.error('Informe pelo menos uma coluna.'); return; }
     if (tables.some(table => table.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) { toast.error('Já existe uma tabela com esse nome.'); return; }
     const table: EngineeringTable = { id: `local-${Date.now()}`, name, collection: createForm.collection, description: 'Tabela criada manualmente no projeto.', columns, rows: [], source: 'LOCAL', status: 'Validada', updated: new Date().toLocaleDateString('pt-BR') };
-    if (await saveTables([table, ...tables], 'Tabela criada no projeto.')) {
-      demo.selectTable(table);
+    const persisted = await saveTables([table, ...tables], 'Tabela criada no projeto.');
+    if (persisted) {
+      const created = persisted.find(item => item.name === name);
+      if (created) demo.selectTable(created);
       setCreating(false);
       setCreateForm({ name: '', collection: collections[0]!, columns: 'id:text\nnome_obra:text\ntipo_ponte:text\nvao_m:decimal\nlargura_m:decimal' });
     }
