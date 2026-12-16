@@ -41,7 +41,7 @@ export function CatalogPage() {
   const exportSpreadsheet = async (fileName: string, matrix: string[][], existingPath?: string): Promise<string | null> => {
     const workbook = XLSX.utils.book_new();
     const worksheet = XLSX.utils.aoa_to_sheet(matrix);
-    const sheetName = fileName.replace(/[\\\\/?*\\[\\]:]/g, ' ').slice(0, 31) || 'Planilha';
+    const sheetName = [...fileName].map(character => '\\\\/?*[]:'.includes(character) ? ' ' : character).join('').slice(0, 31) || 'Planilha';
     XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
     const base64 = XLSX.write(workbook, { bookType: 'xlsx', type: 'base64' });
     const api = window.pywebview?.api;
