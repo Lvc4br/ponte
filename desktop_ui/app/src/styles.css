@@ -271,3 +271,21 @@ h1, h2, h3, p { margin: 0; } h2 { font-size: 15px; font-weight: 600; } h3 { font
 .spreadsheet-editor td input { color: var(--foreground); font-size: 11px; }
 .spreadsheet-editor td input:hover { background: color-mix(in oklch, var(--accent) 55%, var(--card)); }
 .spreadsheet-editor td input:focus { background: var(--accent); }
+
+
+/* Criação de tabelas em grade de planilha */
+.create-sheet-name { margin-bottom: 12px; }
+.create-sheet-name label { display: grid; gap: 6px; color: var(--foreground); font-size: 11px; font-weight: 650; }
+.create-sheet-name input { max-width: 440px; }
+.create-spreadsheet-wrap { max-height: min(52vh, 490px); overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--background); }
+.create-spreadsheet { min-width: max-content; width: 100%; border-collapse: separate; border-spacing: 0; }
+.create-spreadsheet thead { position: sticky; top: 0; z-index: 3; }
+.create-spreadsheet th { height: 30px; min-width: 130px; text-align: center; background: var(--grid-head); color: var(--foreground); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); font-size: 10px; font-weight: 700; }
+.create-spreadsheet th:first-child { position: sticky; left: 0; z-index: 4; min-width: 42px; width: 42px; }
+.create-spreadsheet td { height: 34px; min-width: 130px; padding: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.create-spreadsheet .sheet-row-number { position: sticky; left: 0; z-index: 2; width: 42px; min-width: 42px; text-align: center; background: var(--grid-head); color: var(--muted-foreground); font-size: 10px; font-variant-numeric: tabular-nums; }
+.create-spreadsheet td input { display: block; width: 100%; height: 33px; min-width: 130px; padding: 6px 8px; border: 0; border-radius: 0; background: var(--card); color: var(--foreground); font-size: 11px; }
+.create-spreadsheet td input:hover { background: color-mix(in oklch, var(--accent) 45%, var(--card)); }
+.create-spreadsheet td input:focus { position: relative; z-index: 1; outline: 2px solid var(--ring); outline-offset: -2px; background: var(--accent); }
+.create-spreadsheet td input.sheet-header-cell { background: color-mix(in oklch, var(--success-bg) 65%, var(--card)); color: var(--foreground); font-weight: 700; }
+.create-spreadsheet td input.sheet-header-cell::placeholder { color: var(--muted-foreground); font-weight: 500; }
