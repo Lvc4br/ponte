@@ -1,4 +1,5 @@
 import { useMemo, useState, type ClipboardEvent } from 'react';
+import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import { Pencil, Save, X, Table2, Plus, Trash2, Rows3, Columns3 } from 'lucide-react';
 import { useDemo } from './cio-context';
@@ -37,6 +38,21 @@ export function CatalogPage() {
     const next = tables.map(table => table.id === editing.id ? { ...table, name: form.name.trim(), description: form.description.trim(), updated: new Date().toLocaleDateString('pt-BR') } : table);
     if (await saveTables(next, 'Tabela atualizada na base local.')) setEditing(null);
   };
+  const exportSpreadsheet = async (fileName: string, matrix: string[][], existingPath?: string): Promise<string | null> => {
+    const workbook = XLSX.utils.book_new();
+    const worksheet = XLSX.utils.aoa_to_sheet(matrix);
+    const sheetName = fileName.replace(/[\\\\/?*\\[\\]:]/g, ' ').slice(0, 31) || 'Planilha';
+    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+    const base64 = XLSX.write(workbook, { bookType: 'xlsx', type: 'base64' });
+    const api = window.pywebview?.api;
+    if (!api) { toast.error('O salvamento XLSX está disponível no CIO desktop.'); return null; }
+    const result = await api.saveSpreadsheet(`${fileName}.xlsx`, base64, existingPath);
+    if (!result.ok || !result.path) {
+      if (!result.cancelled) toast.error(result.error || 'Não foi possível salvar o arquivo XLSX.');
+      return null;
+    }
+    return result.path;
+  };
   const create = async () => {
     const name = createName.trim();
     if (!name) { toast.error('Informe o nome da tabela.'); return; }
@@ -57,10 +73,15 @@ export function CatalogPage() {
       .filter(row => row.some(value => value.trim() !== ''))
       .map(row => Object.fromEntries(columns.map((column, index) => [column.name, row[index] ?? ''])));
     const table: EngineeringTable = { id: `local-${Date.now()}`, name, collection: '', description: '', columns: columns as EngineeringColumn[], rows, source: 'LOCAL', status: 'Validada', updated: new Date().toLocaleDateString('pt-BR') };
-    const persisted = await saveTables([table, ...tables], 'Planilha criada e salva.');
+    const workbookPath = await exportSpreadsheet(name, createGrid);
+    if (!workbookPath) return;
+    const persisted = await saveTables([table, ...tables], 'Planilha XLSX criada e adicionada ao catálogo.');
     if (persisted) {
       const created = persisted.find(item => item.name === name);
-      if (created) demo.selectTable(created);
+      if (created) {
+        localStorage.setItem(`cio-xlsx-path:${created.id}`, workbookPath);
+        demo.selectTable(created);
+      }
       setCreating(false);
       setCreateName('');
       setCreateGrid(Array.from({ length: 20 }, () => Array(8).fill('')));
@@ -143,8 +164,13 @@ export function CatalogPage() {
       ...(row['__record_updated'] ? { __record_updated: row['__record_updated'] } : {}),
     }));
     const updated = { ...gridTable, columns, rows, updated: new Date().toLocaleDateString('pt-BR') };
+    const matrix = rows.map(row => columns.map(column => String(row[column.name] ?? '')));
+    const existingPath = localStorage.getItem(`cio-xlsx-path:${updated.id}`) ?? undefined;
+    const workbookPath = await exportSpreadsheet(updated.name, matrix, existingPath);
+    if (!workbookPath) return;
+    localStorage.setItem(`cio-xlsx-path:${updated.id}`, workbookPath);
     const next = tables.map(table => table.id === updated.id ? updated : table);
-    const persisted = await saveTables(next, 'Alterações da planilha salvas na base local.');
+    const persisted = await saveTables(next, 'Planilha XLSX e catálogo local atualizados.');
     if (persisted) setGridTable(persisted.find(table => table.id === updated.id) ?? updated);
   };
   const deleteTable = async () => {
