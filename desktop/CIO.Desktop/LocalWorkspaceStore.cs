@@ -60,6 +60,9 @@ internal sealed class LocalWorkspaceStore
         }
         finally
         {
+            // Microsoft.Data.Sqlite pools native connections; release them before
+            // deleting the temporary database directory on Windows.
+            SqliteConnection.ClearAllPools();
             if (Directory.Exists(temporaryRoot))
                 Directory.Delete(temporaryRoot, true);
         }
