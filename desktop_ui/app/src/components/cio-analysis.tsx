@@ -1,39 +1,175 @@
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Search, SlidersHorizontal, ChevronUp, ChevronDown, RotateCcw, Table2, X, ChartNoAxesCombined, Sigma, ArrowUpDown, Info } from 'lucide-react';
+import { SlidersHorizontal, ChevronUp, ChevronDown, RotateCcw, Table2, ChartNoAxesCombined, Sigma, ArrowUpDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDemo } from './cio-context';
-import { Button, IconButton, Badge, DataGrid, Chip, EmptyState, Modal } from './cio-ui';
-import { collections, fieldLabel, formatNumber, invalidRange, numericFields, summarize, type RecordRow } from '@/lib/cio-model';
-export function DatasetSelectors() {
-  const { tables, collection, selectCollection, selectedId, selectTable } = useDemo();
-  return <><label>Coleção técnica<select aria-label="Coleção técnica" value={collection} onChange={e => selectCollection(e.target.value)}>{collections.map(c => <option key={c}>{c}</option>)}</select></label><label>Tabela importada<select aria-label="Tabela importada" value={selectedId} onChange={e => { const table = tables.find(t => t.id === e.target.value); if (table) selectTable(table); }}>{!tables.some(t => t.collection === collection) && <option value="">Nenhuma tabela disponível</option>}{tables.filter(t => t.collection === collection).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label></>;
+import { Button, IconButton, Badge, DataGrid, EmptyState, Modal } from './cio-ui';
+import { fieldLabel, formatNumber, numericValue, normalize, summarize, type RecordRow } from '@/lib/cio-model';
+
+type Dimension = 'span' | 'width';
+
+function findDimensionField(rows: RecordRow[], dimension: Dimension) {
+  const fields = [...new Set(rows.flatMap(Object.keys))].filter(field => !field.startsWith('__'));
+  const aliases = dimension === 'span'
+    ? ['vao', 'vaom', 'span', 'vão']
+    : ['largura', 'width'];
+  return fields.find(field => {
+    const key = normalize(field).replace(/[^a-z0-9]/g, '');
+    return aliases.some(alias => key.includes(normalize(alias).replace(/[^a-z0-9]/g, '')))
+      && rows.some(row => numericValue(row[field]) !== null);
+  }) ?? '';
 }
+
+function unitForField(field: string) {
+  const key = normalize(field);
+  if (/(m2|m²|area)/.test(key)) return 'm²';
+  if (/(m3|m³|volume)/.test(key)) return 'm³';
+  if (/(kg|massa|peso)/.test(key)) return 'kg';
+  if (/(mpa|resistencia)/.test(key)) return 'MPa';
+  if (/(kn|carga)/.test(key)) return 'kN';
+  if (/(mm)/.test(key)) return 'mm';
+  if (/(cm)/.test(key)) return 'cm';
+  if (/(vao|largura|comprimento|altura|espessura|diametro|profundidade|width|span)/.test(key)) return 'm';
+  return '';
+}
+
+function quantity(value: number, unit: string) {
+  return `${formatNumber(value)}${unit ? ` ${unit}` : ''}`;
+}
+
+function summarizeDerivedArea(rows: RecordRow[], spanField: string, widthField: string) {
+  if (!spanField || !widthField) return null;
+  const values = rows
+    .map(row => {
+      const span = numericValue(row[spanField]);
+      const width = numericValue(row[widthField]);
+      return span === null || width === null ? null : span * width;
+    })
+    .filter((value): value is number => value !== null && Number.isFinite(value));
+  if (!values.length) return null;
+  const sum = values.reduce((total, value) => total + value, 0);
+  return { count: values.length, min: Math.min(...values), max: Math.max(...values), average: sum / values.length, sum };
+}
+
+export function DatasetSelectors() {
+  const { tables, selectedId, selectTable } = useDemo();
+  return <label className="analysis-table-selector">Tabela para análise
+    <select aria-label="Tabela para análise" value={selectedId} onChange={e => {
+      const table = tables.find(item => item.id === e.target.value);
+      if (table) selectTable(table);
+    }}>
+      {!selectedId && <option value="">Selecione uma tabela</option>}
+      {tables.map(table => <option key={table.id} value={table.id}>{table.name}</option>)}
+    </select>
+  </label>;
+}
+
 export function AnalysisPage() {
   const d = useDemo();
-  const { selectedTable, filteredRows, filters, setFilters, query, setQuery, workType, setWorkType, filtersOpen, setFiltersOpen, clearAnalysis } = d;
-  const candidates = useMemo(() => numericFields(selectedTable?.rows ?? []), [selectedTable]);
-  const fields = useMemo(() => [...new Set((selectedTable?.rows ?? []).flatMap(Object.keys).filter(field => !field.startsWith('__')))], [selectedTable]);
-  const [hidden, setHidden] = useState<string[]>([]); const [columnsOpen, setColumnsOpen] = useState(false); const [statsOpen, setStatsOpen] = useState(false);
-  const [sort, setSort] = useState(''); const [asc, setAsc] = useState(true); const [row, setRow] = useState<RecordRow | null>(null);
-  const sorted = useMemo(() => !sort ? filteredRows : [...filteredRows].sort((a, b) => { const av = a[sort] ?? ''; const bv = b[sort] ?? ''; return (typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv), 'pt-BR', { numeric: true })) * (asc ? 1 : -1); }), [filteredRows, sort, asc]);
-  const activeFilters = filters.filter(f => f.field && (f.min !== '' || f.max !== ''));
-  const activeCount = activeFilters.length + (query ? 1 : 0) + (workType ? 1 : 0);
-  const errors = filters.some(invalidRange);
-  const volumeField = candidates.find(f => /volume/i.test(f)) ?? candidates[0] ?? '';
-  const areaField = candidates.find(f => /area/i.test(f)) ?? candidates[1] ?? '';
-  const volume = summarize(filteredRows, volumeField); const area = summarize(filteredRows, areaField);
-  const updateFilter = (i: number, key: 'field' | 'min' | 'max', value: string) => setFilters(prev => prev.map((f, index) => index === i ? { ...f, [key]: value } : f));
+  const { selectedTable, filteredRows, filters, setFilters, filtersOpen, setFiltersOpen, clearAnalysis } = d;
+  const rows = selectedTable?.rows ?? [];
+  const spanField = useMemo(() => findDimensionField(rows, 'span'), [selectedTable]);
+  const widthField = useMemo(() => findDimensionField(rows, 'width'), [selectedTable]);
+  const fields = useMemo(() => [...new Set(rows.flatMap(Object.keys).filter(field => !field.startsWith('__')))], [selectedTable]);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [sort, setSort] = useState('');
+  const [asc, setAsc] = useState(true);
+  const [row, setRow] = useState<RecordRow | null>(null);
+  const sorted = useMemo(() => !sort ? filteredRows : [...filteredRows].sort((a, b) => {
+    const av = a[sort] ?? '';
+    const bv = b[sort] ?? '';
+    return (typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv), 'pt-BR', { numeric: true })) * (asc ? 1 : -1);
+  }), [filteredRows, sort, asc]);
+
+  const dimensionFilters = [
+    { label: 'Vão', field: spanField, filter: filters[0] ?? { field: '', min: '', max: '' }, tone: 'span' },
+    { label: 'Largura', field: widthField, filter: filters[1] ?? { field: '', min: '', max: '' }, tone: 'width' },
+  ];
+  const activeFilters = dimensionFilters.filter(item => item.field && (item.filter.min !== '' || item.filter.max !== ''));
+  const activeCount = activeFilters.length;
+  const errors = dimensionFilters.some(item => item.filter.min !== '' && item.filter.max !== '' && Number(item.filter.min) > Number(item.filter.max));
+
+  const updateDimension = (index: number, key: 'min' | 'max', value: string, field: string) => {
+    setFilters(previous => previous.map((filter, i) => i === index ? { field, ...filter, [key]: value } : filter));
+  };
+  const clearDimension = (index: number) => {
+    setFilters(previous => previous.map((filter, i) => i === index ? { field: dimensionFilters[index]?.field ?? '', min: '', max: '' } : filter));
+  };
+
+  const areaField = fields.find(field => /(area|m2|m²)/.test(normalize(field))) ?? '';
+  const areaStats = areaField ? summarize(filteredRows, areaField) : summarizeDerivedArea(filteredRows, spanField, widthField);
+  const widthStats = widthField ? summarize(filteredRows, widthField) : null;
+  const spanStats = spanField ? summarize(filteredRows, spanField) : null;
+
   return <>
-    <section className="analysis-filters"><div className="filter-panel-header"><h2><SlidersHorizontal size={16}/>Critérios de análise{activeCount > 0 && <Badge tone="green">{activeCount} ativos</Badge>}</h2><div><button className="text-link" onClick={clearAnalysis}><RotateCcw size={13}/>Limpar filtros</button><IconButton label={filtersOpen ? 'Recolher filtros' : 'Expandir filtros'} onClick={() => setFiltersOpen(!filtersOpen)}>{filtersOpen ? <ChevronUp size={17}/> : <ChevronDown size={17}/>}</IconButton></div></div>
-    {filtersOpen && <div className="filter-panel-body"><div className="dataset-row"><DatasetSelectors/><label>Tipo de obra<select value={workType} onChange={e => setWorkType(e.target.value)}><option value="">Todos os tipos</option>{[...new Set((selectedTable?.rows ?? []).map(r => String(r['tipo_obra'] ?? '')).filter(Boolean))].map(type => <option key={type}>{type}</option>)}</select></label><label>Busca global<div className="search-input"><Search size={15}/><input data-global-search aria-label="Busca global em todos os campos" placeholder="Buscar em todos os campos..." value={query} onChange={e => setQuery(e.target.value)}/>{query && <button aria-label="Limpar busca global" onClick={() => setQuery('')}><X size={13}/></button>}</div></label></div>
-    <div className="numeric-filter-row">{filters.map((f, i) => <div className={`numeric-filter ${invalidRange(f) ? 'invalid-filter' : ''}`} key={i}><label>Filtro numérico <span>{String(i + 1).padStart(2, '0')}</span><select aria-label={`Campo do filtro ${i + 1}`} value={f.field} onChange={e => updateFilter(i, 'field', e.target.value)}><option value="">Nulo (não aplicar)</option>{candidates.map(field => <option key={field} value={field}>{fieldLabel(field)}</option>)}</select></label><div className="range-inputs"><input type="number" step="any" aria-label={`Mínimo do filtro ${i + 1}`} placeholder="Mínimo" value={f.min} onChange={e => updateFilter(i, 'min', e.target.value)} disabled={!f.field}/><span>—</span><input type="number" step="any" aria-label={`Máximo do filtro ${i + 1}`} placeholder="Máximo" value={f.max} onChange={e => updateFilter(i, 'max', e.target.value)} disabled={!f.field}/></div>{invalidRange(f) && <small role="alert">O mínimo deve ser menor ou igual ao máximo.</small>}</div>)}</div><p className="filter-hint"><Info size={12}/> Apenas grandezas técnicas numéricas. Cada filtro é independente e atua sobre a mesma base.</p></div>}
-    {activeCount > 0 && <div className="active-filters"><span>Aplicados:</span>{query && <Chip onClear={() => setQuery('')}>Busca: {query}</Chip>}{workType && <Chip onClear={() => setWorkType('')}>{workType}</Chip>}{filters.map((f, i) => f.field && (f.min || f.max) ? <Chip key={i} onClear={() => setFilters(prev => prev.map((filter, index) => index === i ? { field: '', min: '', max: '' } : filter))}>{`${fieldLabel(f.field)}: ${f.min || '−∞'} a ${f.max || '+∞'}`}</Chip> : null)}<button className="text-link" onClick={clearAnalysis}>Limpar todos</button></div>}{errors && <div className="inline-error" role="alert">Há um intervalo inválido. Esse critério não foi aplicado; corrija-o antes de gerar um relatório.</div>}</section>
-    <div className="analysis-summary"><div><span className="summary-icon"><Table2 size={18}/></span><span><small>Registros encontrados</small><strong data-testid="analysis-count">{formatNumber(filteredRows.length)}<em> / {formatNumber(selectedTable?.rows.length ?? 0)}</em></strong></span></div><div><span className="summary-icon"><Sigma size={19}/></span><span><small>{volumeField ? `${fieldLabel(volumeField)} · total` : 'Resumo numérico'}</small><strong>{volume ? formatNumber(volume.sum) : '—'}</strong></span></div><div><span className="summary-icon"><ChartNoAxesCombined size={18}/></span><span><small>{areaField ? `${fieldLabel(areaField)} · média` : 'Média numérica'}</small><strong>{area ? formatNumber(area.average) : '—'}</strong></span></div><button className="summary-stats-link" onClick={() => setStatsOpen(true)}>Ver estatísticas<ArrowUpDown size={14}/></button></div>
-    <section className="analysis-grid-panel"><div className="grid-panel-header"><div><Table2 size={16}/><h2>{selectedTable?.name ?? 'Nenhuma tabela selecionada'}</h2><Badge>{filteredRows.length} registros</Badge></div><div className="popover-wrap"><Button onClick={() => setColumnsOpen(!columnsOpen)}><Table2 size={14}/>Colunas<ChevronDown size={12}/></Button>{columnsOpen && <div className="small-menu columns-menu">{fields.map(field => <label key={field} className="check-label"><input type="checkbox" checked={!hidden.includes(field)} onChange={() => { if (!hidden.includes(field) && fields.filter(f => !hidden.includes(f)).length <= 1) { toast.error('Mantenha pelo menos uma coluna visível.'); return; } setHidden(prev => prev.includes(field) ? prev.filter(f => f !== field) : [...prev, field]); }}/>{fieldLabel(field)}</label>)}</div>}</div></div>
-    {!selectedTable ? <EmptyState title="Selecione uma tabela para começar" description="Escolha uma coleção técnica ou importe uma tabela técnica."><Link to="/importar" className="btn btn-primary">Importar dados</Link></EmptyState> : <DataGrid rows={sorted} fields={fields.filter(f => !hidden.includes(f))} sortField={sort} onSort={field => { setAsc(sort === field ? !asc : true); setSort(field); }} onSelect={setRow} selected={row ? String(row['id']) : ''}/>}
-    <div className="grid-panel-footer"><span>{activeCount ? 'Dados filtrados' : 'Todos os registros da tabela'} · Clique em uma linha para ver detalhes</span><span>Dados locais <span className="connection-dot"/></span></div></section>
-    <Modal wide open={statsOpen} onClose={() => setStatsOpen(false)} title="Estatísticas da análise" description={`${filteredRows.length} registros · mesmos critérios da grade e dos relatórios`}><div className="preview-grid"><table className="data-grid"><thead><tr><th>Grandeza técnica</th><th>Válidos</th><th>Mínimo</th><th>Máximo</th><th>Média</th><th>Total</th></tr></thead><tbody>{candidates.map(field => { const stats = summarize(filteredRows, field); return <tr key={field}><td>{fieldLabel(field)}</td><td>{stats?.count ?? 0}</td><td>{stats ? formatNumber(stats.min) : '—'}</td><td>{stats ? formatNumber(stats.max) : '—'}</td><td>{stats ? formatNumber(stats.average) : '—'}</td><td>{stats ? formatNumber(stats.sum) : '—'}</td></tr>; })}</tbody></table></div><p className="info-text">Cálculos feitos somente com valores numéricos válidos; campos vazios não são considerados.</p></Modal>
-    <Modal open={row !== null} onClose={() => setRow(null)} title="Detalhes do registro" description="Registro da tabela local selecionada."><dl className="record-details">{Object.entries(row ?? {}).filter(([field]) => !field.startsWith('__')).map(([field, value]) => <div key={field}><dt>{fieldLabel(field)}</dt><dd>{typeof value === 'number' ? formatNumber(value) : value}</dd></div>)}</dl></Modal>
+    <section className="analysis-filters">
+      <div className="filter-panel-header">
+        <h2><SlidersHorizontal size={16}/>Filtros da análise{activeCount > 0 && <Badge tone="green">{activeCount} ativos</Badge>}</h2>
+        <div>
+          <button className="text-link" onClick={clearAnalysis}><RotateCcw size={13}/>Limpar filtros</button>
+          <IconButton label={filtersOpen ? 'Recolher filtros' : 'Expandir filtros'} onClick={() => setFiltersOpen(!filtersOpen)}>
+            {filtersOpen ? <ChevronUp size={17}/> : <ChevronDown size={17}/>}
+          </IconButton>
+        </div>
+      </div>
+      {filtersOpen && <div className="filter-panel-body">
+        <div className="dataset-row analysis-dataset-row"><DatasetSelectors/></div>
+        <div className="numeric-filter-row analysis-dimension-filters">
+          {dimensionFilters.map((item, index) => <div className={`numeric-filter dimension-filter dimension-filter--${item.tone} ${item.filter.min !== '' && item.filter.max !== '' && Number(item.filter.min) > Number(item.filter.max) ? 'invalid-filter' : ''}`} key={item.tone}>
+            <div className="dimension-filter-heading">
+              <label htmlFor={`analysis-${item.tone}-min`}>{item.label} <span>(m)</span></label>
+              <strong>{item.field ? fieldLabel(item.field) : 'Coluna não encontrada na tabela'}</strong>
+            </div>
+            <div className="range-inputs">
+              <label><small>Mínimo (m)</small><input id={`analysis-${item.tone}-min`} type="number" step="any" placeholder="Ex.: 5,00" value={item.filter.min} disabled={!item.field} onChange={e => updateDimension(index, 'min', e.target.value, item.field)}/></label>
+              <label><small>Máximo (m)</small><input type="number" step="any" placeholder="Ex.: 20,00" value={item.filter.max} disabled={!item.field} onChange={e => updateDimension(index, 'max', e.target.value, item.field)}/></label>
+            </div>
+            {!item.field && <small className="dimension-unavailable">Esta tabela não possui uma coluna numérica identificada para {item.label.toLowerCase()}.</small>}
+            {item.filter.min !== '' && item.filter.max !== '' && Number(item.filter.min) > Number(item.filter.max) && <small role="alert">O mínimo deve ser menor ou igual ao máximo.</small>}
+            {(item.filter.min !== '' || item.filter.max !== '') && <button className="dimension-clear" onClick={() => clearDimension(index)}>Limpar este filtro</button>}
+          </div>)}
+        </div>
+        <p className="filter-hint">Preencha mínimo e/ou máximo. Os campos coloridos são entradas do engenheiro; a tabela e os resultados são atualizados automaticamente.</p>
+      </div>}
+      {activeCount > 0 && <div className="active-filters"><span>Aplicados:</span>{activeFilters.map(item => <span className="filter-chip" key={item.label}>{item.label}: {item.filter.min || 'sem mínimo'} a {item.filter.max || 'sem máximo'}</span>)}<button className="text-link" onClick={clearAnalysis}>Limpar todos</button></div>}
+      {errors && <div className="inline-error" role="alert">Há um intervalo inválido. Corrija os valores antes de continuar.</div>}
+    </section>
+
+    <div className="analysis-summary">
+      <div><span className="summary-icon"><Table2 size={18}/></span><span><small>Registros encontrados</small><strong data-testid="analysis-count">{formatNumber(filteredRows.length)}<em> / {formatNumber(rows.length)}</em></strong></span></div>
+      <div><span className="summary-icon"><Sigma size={19}/></span><span><small>Área média</small><strong>{areaStats ? quantity(areaStats.average, 'm²') : '—'}</strong></span></div>
+      <div><span className="summary-icon"><ChartNoAxesCombined size={18}/></span><span><small>Largura média</small><strong>{widthStats ? quantity(widthStats.average, unitForField(widthField) || 'm') : '—'}</strong></span></div>
+      <button className="summary-stats-link" onClick={() => setStatsOpen(true)}>Ver estatísticas<ArrowUpDown size={14}/></button>
+    </div>
+
+    <section className="analysis-grid-panel">
+      <div className="grid-panel-header">
+        <div><Table2 size={16}/><h2>{selectedTable?.name ?? 'Nenhuma tabela selecionada'}</h2><Badge>{filteredRows.length} registros</Badge></div>
+        <div className="popover-wrap"><Button onClick={() => setColumnsOpen(!columnsOpen)}><Table2 size={14}/>Colunas<ChevronDown size={12}/></Button>{columnsOpen && <div className="small-menu columns-menu">{fields.map(field => <label key={field} className="check-label"><input type="checkbox" checked={!hidden.includes(field)} onChange={() => {
+          if (!hidden.includes(field) && fields.filter(f => !hidden.includes(f)).length <= 1) { toast.error('Mantenha pelo menos uma coluna visível.'); return; }
+          setHidden(prev => prev.includes(field) ? prev.filter(f => f !== field) : [...prev, field]);
+        }}/>{fieldLabel(field)}</label>)}</div>}</div>
+      </div>
+      {!selectedTable ? <EmptyState title="Selecione uma tabela para começar" description="Escolha uma tabela importada ou cadastrada para analisar."><Link to="/importar" className="btn btn-primary">Importar dados</Link></EmptyState> : <DataGrid rows={sorted} fields={fields.filter(field => !hidden.includes(field))} sortField={sort} onSort={field => { setAsc(sort === field ? !asc : true); setSort(field); }} onSelect={setRow} selected={row ? String(row['id']) : ''}/>}
+      <div className="grid-panel-footer"><span>{activeCount ? 'Dados filtrados' : 'Todos os registros da tabela'} · Clique em uma linha para ver detalhes</span><span>Dados locais <span className="connection-dot"/></span></div>
+    </section>
+
+    <Modal wide open={statsOpen} onClose={() => setStatsOpen(false)} title="Estatísticas da análise" description={`${filteredRows.length} registros · mesmos critérios aplicados à tabela`}>
+      <div className="preview-grid"><table className="data-grid"><thead><tr><th>Grandeza técnica</th><th>Válidos</th><th>Mínimo</th><th>Máximo</th><th>Média</th><th>Total</th></tr></thead><tbody>{fields.filter(field => filteredRows.some(record => numericValue(record[field]) !== null)).map(field => {
+        const stats = summarize(filteredRows, field);
+        const unit = unitForField(field);
+        return <tr key={field}><td>{fieldLabel(field)}{unit ? ` (${unit})` : ''}</td><td>{stats?.count ?? 0}</td><td>{stats ? quantity(stats.min, unit) : '—'}</td><td>{stats ? quantity(stats.max, unit) : '—'}</td><td>{stats ? quantity(stats.average, unit) : '—'}</td><td>{stats ? quantity(stats.sum, unit) : '—'}</td></tr>;
+      })}</tbody></table></div>
+      {!areaField && spanStats && widthStats && <p className="info-text">Área calculada por registro: vão × largura. Unidade resultante: m².</p>}
+      <p className="info-text">Cálculos feitos somente com valores numéricos válidos; campos vazios não são considerados.</p>
+    </Modal>
+    <Modal open={row !== null} onClose={() => setRow(null)} title="Detalhes do registro" description="Registro da tabela local selecionada.">
+      <dl className="record-details">{Object.entries(row ?? {}).filter(([field]) => !field.startsWith('__')).map(([field, value]) => {
+        const unit = unitForField(field);
+        return <div key={field}><dt>{fieldLabel(field)}</dt><dd>{typeof value === 'number' ? quantity(value, unit) : value}</dd></div>;
+      })}</dl>
+    </Modal>
   </>;
 }
