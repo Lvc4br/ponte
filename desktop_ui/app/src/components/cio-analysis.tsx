@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { SlidersHorizontal, ChevronUp, ChevronDown, RotateCcw, Table2, ChartNoAxesCombined, Sigma, ArrowUpDown } from 'lucide-react';
 import { toast } from 'sonner';
@@ -67,6 +67,9 @@ export function AnalysisPage() {
   const rows = selectedTable?.rows ?? [];
   const spanField = useMemo(() => findDimensionField(rows, 'span') || selectedTable?.columns?.map(column => column.name).find(field => /vao|span/i.test(normalize(field))) || '', [selectedTable]);
   const widthField = useMemo(() => findDimensionField(rows, 'width') || selectedTable?.columns?.map(column => column.name).find(field => /largura|width/i.test(normalize(field))) || '', [selectedTable]);
+  useEffect(() => {
+    setFilters(previous => previous.map((filter, index) => index === 0 && spanField ? { ...filter, field: spanField } : index === 1 && widthField ? { ...filter, field: widthField } : filter));
+  }, [spanField, widthField, setFilters]);
   const fields = useMemo(() => [...new Set([...(selectedTable?.columns?.map(column => column.name) ?? []), ...rows.flatMap(Object.keys).filter(field => !field.startsWith('__'))])], [selectedTable]);
   const bridgeTypeOptions = ['Viga biapoiada', 'Viga contínua', 'Laje', 'Seção celular', 'Estaiada', 'Consolos sucessivos'];
   const bridgeTypeField = useMemo(() => fields.find(field => /tipodeponte|tipoponte|tipodeobra|tipoobra|pontetipo/i.test(normalize(field).replace(/[^a-z0-9]/g, ''))) ?? fields.find(field => rows.some(record => bridgeTypeOptions.some(option => normalize(record[field]) === normalize(option)))) ?? '', [fields, rows]);
