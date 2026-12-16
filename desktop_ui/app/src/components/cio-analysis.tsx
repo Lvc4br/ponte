@@ -78,7 +78,12 @@ export function AnalysisPage() {
   ];
   const activeFilters = dimensionFilters.filter(item => item.field && (item.filter.min !== '' || item.filter.max !== ''));
   const activeCount = activeFilters.length + (workType ? 1 : 0);
-  const errors = dimensionFilters.some(item => item.filter.min !== '' && item.filter.max !== '' && Number(item.filter.min) > Number(item.filter.max));
+  const errors = dimensionFilters.some(item => {
+    if (item.filter.min === '' || item.filter.max === '') return false;
+    const min = numericValue(item.filter.min);
+    const max = numericValue(item.filter.max);
+    return min !== null && max !== null && min > max;
+  });
 
   const updateDimension = (index: number, key: 'min' | 'max', value: string, field: string) => {
     setFilters(previous => previous.map((filter, i) => i === index ? { ...filter, field, [key]: value } : filter));
@@ -118,17 +123,17 @@ export function AnalysisPage() {
           <label className="analysis-table-selector">Tipo de ponte<select aria-label="Tipo de ponte" value={workType} onChange={event => setWorkType(event.target.value)}><option value="">Todos os tipos</option>{bridgeTypeOptions.map(value => <option key={value} value={value}>{value}</option>)}</select>{!bridgeTypeField && <small className="dimension-unavailable">A tabela selecionada não possui uma coluna de tipo de ponte reconhecida.</small>}</label>
         </div>
         <div className="numeric-filter-row analysis-dimension-filters">
-          {dimensionFilters.map((item, index) => <div className={`numeric-filter dimension-filter dimension-filter--${item.tone} ${item.filter.min !== '' && item.filter.max !== '' && Number(item.filter.min) > Number(item.filter.max) ? 'invalid-filter' : ''}`} key={item.tone}>
+          {dimensionFilters.map((item, index) => <div className={`numeric-filter dimension-filter dimension-filter--${item.tone} ${item.filter.min !== '' && item.filter.max !== '' && numericValue(item.filter.min) !== null && numericValue(item.filter.max) !== null && numericValue(item.filter.min)! > numericValue(item.filter.max)! ? 'invalid-filter' : ''}`} key={item.tone}>
             <div className="dimension-filter-heading">
               <label htmlFor={`analysis-${item.tone}-min`}>{item.label} <span>(m)</span></label>
               <strong>{item.field ? fieldLabel(item.field) : 'Coluna não encontrada na tabela'}</strong>
             </div>
             <div className="range-inputs">
-              <label><small>Mínimo (m)</small><input id={`analysis-${item.tone}-min`} type="number" step="any" placeholder="Ex.: 5,00" value={item.filter.min} disabled={!item.field} onChange={e => updateDimension(index, 'min', e.target.value, item.field)}/></label>
-              <label><small>Máximo (m)</small><input type="number" step="any" placeholder="Ex.: 20,00" value={item.filter.max} disabled={!item.field} onChange={e => updateDimension(index, 'max', e.target.value, item.field)}/></label>
+              <label><small>Mínimo (m)</small><input id={`analysis-${item.tone}-min`} type="text" inputMode="decimal" placeholder="Ex.: 5,00" value={item.filter.min} disabled={!item.field} onChange={e => updateDimension(index, 'min', e.target.value, item.field)}/></label>
+              <label><small>Máximo (m)</small><input type="text" inputMode="decimal" placeholder="Ex.: 20,00" value={item.filter.max} disabled={!item.field} onChange={e => updateDimension(index, 'max', e.target.value, item.field)}/></label>
             </div>
             {!item.field && <small className="dimension-unavailable">Esta tabela não possui uma coluna numérica identificada para {item.label.toLowerCase()}.</small>}
-            {item.filter.min !== '' && item.filter.max !== '' && Number(item.filter.min) > Number(item.filter.max) && <small role="alert">O mínimo deve ser menor ou igual ao máximo.</small>}
+            {item.filter.min !== '' && item.filter.max !== '' && numericValue(item.filter.min) !== null && numericValue(item.filter.max) !== null && numericValue(item.filter.min)! > numericValue(item.filter.max)! && <small role="alert">O mínimo deve ser menor ou igual ao máximo.</small>}
             {(item.filter.min !== '' || item.filter.max !== '') && <button className="dimension-clear" onClick={() => clearDimension(index)}>Limpar este filtro</button>}
           </div>)}
         </div>
