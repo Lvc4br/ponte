@@ -6,7 +6,7 @@ import { Button, Modal, EmptyState } from './cio-ui';
 import { collections, formatNumber, type EngineeringTable, type EngineeringColumn, type RecordRow } from '@/lib/cio-model';
 
 const parseColumns = (source: string): EngineeringColumn[] => {
-  const names = source.split(/[,;\\n]+/).map(value => value.trim()).filter(Boolean);
+  const names = source.split(/[,;\n]+/).map(value => value.trim()).filter(Boolean);
   const seen = new Set<string>();
   return names.map(item => {
     const [rawName, rawType] = item.split(':').map(value => value.trim());
@@ -25,7 +25,7 @@ export function CatalogPage() {
   const [creating, setCreating] = useState(false);
   const [recordTable, setRecordTable] = useState<EngineeringTable | null>(null);
   const [form, setForm] = useState({ name: '', description: '' });
-  const [createForm, setCreateForm] = useState({ name: '', collection: collections[0]!, columns: 'id:text\\nnome_obra:text\\ntipo_ponte:text\\nvao_m:decimal\\nlargura_m:decimal' });
+  const [createForm, setCreateForm] = useState({ name: '', collection: collections[0]!, columns: 'id:text\nnome_obra:text\ntipo_ponte:text\nvao_m:decimal\nlargura_m:decimal' });
   const [recordValues, setRecordValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
@@ -58,7 +58,7 @@ export function CatalogPage() {
     if (await saveTables([table, ...tables], 'Tabela criada no projeto.')) {
       demo.selectTable(table);
       setCreating(false);
-      setCreateForm({ name: '', collection: collections[0]!, columns: 'id:text\\nnome_obra:text\\ntipo_ponte:text\\nvao_m:decimal\\nlargura_m:decimal' });
+      setCreateForm({ name: '', collection: collections[0]!, columns: 'id:text\nnome_obra:text\ntipo_ponte:text\nvao_m:decimal\nlargura_m:decimal' });
     }
   };
   const openRecord = (table: EngineeringTable) => {
