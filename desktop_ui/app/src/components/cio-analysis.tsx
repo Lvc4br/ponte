@@ -10,14 +10,24 @@ type Dimension = 'span' | 'width';
 
 function findDimensionField(rows: RecordRow[], dimension: Dimension) {
   const fields = [...new Set(rows.flatMap(Object.keys))].filter(field => !field.startsWith('__'));
-  const aliases = dimension === 'span'
-    ? ['vao', 'vaom', 'span', 'vão']
-    : ['largura', 'width'];
-  return fields.find(field => {
+  const candidates = fields.map(field => {
     const key = normalize(field).replace(/[^a-z0-9]/g, '');
-    return aliases.some(alias => key.includes(normalize(alias).replace(/[^a-z0-9]/g, '')))
-      && rows.some(row => numericValue(row[field]) !== null);
-  }) ?? '';
+    const isRatio = /(relacao|ratio|proporcao|indice)/.test(key);
+    if (isRatio) return { field, score: -1 };
+    if (dimension === 'span') {
+      if (/^(vao|vaom|span|spanm)$/.test(key)) return { field, score: 100 };
+      if (/^(comprimentovao|comprimentovaom|vaoobra|vaodaobra)$/.test(key)) return { field, score: 90 };
+      if (/^(vao|span)/.test(key)) return { field, score: 70 };
+      if (/vao/.test(key) && !/largura/.test(key)) return { field, score: 40 };
+    } else {
+      if (/^(largura|larguram|width|widthm)$/.test(key)) return { field, score: 100 };
+      if (/^(larguradaobra|larguraobra)$/.test(key)) return { field, score: 90 };
+      if (/^(largura|width)/.test(key)) return { field, score: 70 };
+    }
+    return { field, score: 0 };
+  }).filter(item => item.score > 0 && rows.some(row => numericValue(row[item.field]) !== null));
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0]?.field ?? '';
 }
 
 function unitForField(field: string) {
