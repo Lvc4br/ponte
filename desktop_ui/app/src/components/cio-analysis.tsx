@@ -165,7 +165,6 @@ export function AnalysisPage() {
         const unit = unitForField(field);
         return <tr key={field}><td>{fieldLabel(field)}{unit ? ` (${unit})` : ''}</td><td>{stats?.count ?? 0}</td><td>{stats ? quantity(stats.min, unit) : '—'}</td><td>{stats ? quantity(stats.max, unit) : '—'}</td><td>{stats ? quantity(stats.average, unit) : '—'}</td><td>{stats ? quantity(stats.sum, unit) : '—'}</td></tr>;
       })}</tbody></table></div>
-      {!areaField && spanStats && widthStats && <p className="info-text">Área calculada por registro: vão × largura. Unidade resultante: m².</p>}
       <p className="info-text">Cálculos feitos somente com valores numéricos válidos; campos vazios não são considerados.</p>
     </Modal>
     <Modal open={row !== null} onClose={() => setRow(null)} title="Detalhes do registro" description="Registro da tabela local selecionada.">
