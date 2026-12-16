@@ -46,7 +46,7 @@ export function ImportPage() {
       const sourceFields = [...new Set(parsed.flatMap(row => Object.keys(row)))];
       if (!sourceFields.length) throw new Error('Não foram encontrados cabeçalhos na planilha.');
       const bridgeType = canonicalField(sourceFields, /^(tipoponte|tipodeponte|ponte|tipobra|tipodeobra)$/);
-      const span = canonicalField(sourceFields, /^(vao|vaom|vaolivre|span|spanm|comprimentom)$/);
+      const span = canonicalField(sourceFields, /^(vao|vaom|vaolivre|vaolivrem|span|spanm|comprimentom)$/);
       const width = canonicalField(sourceFields, /^(largura|larguram|width|widthm)$/);
       const normalizedRows = parsed.map(sourceRow => {
         const row: RecordRow = {};
@@ -56,7 +56,7 @@ export function ImportPage() {
         if (width && !sourceFields.includes('largura_m')) row.largura_m = convertCell(sourceRow[width]);
         return row;
       });
-      const schema = sourceFields.map(field => ({ name: field, data_type: inferType(parsed.map(row => row[field])) }));
+      const schema = sourceFields.map(field => ({ name: field, data_type: field === bridgeType ? 'text' as const : field === span || field === width ? 'decimal' as const : inferType(parsed.map(row => row[field])) }));
       for (const [canonical, sourceField] of [['tipo_ponte', bridgeType], ['vao_m', span], ['largura_m', width]] as const) {
         if (sourceField && !sourceFields.includes(canonical)) schema.push({ name: canonical, data_type: canonical === 'tipo_ponte' ? 'text' : 'decimal' });
       }
