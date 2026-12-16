@@ -644,6 +644,27 @@ internal sealed class LocalWorkspaceStore
                         .Distinct(StringComparer.Ordinal)
                         .ToList();
 
+                    // Remover do SQLite colunas que foram excluídas na grade.
+                    // Mantém os metadados das colunas que continuam presentes.
+                    var existingColumnNames = new List<string>();
+                    using (var readColumns = db.CreateCommand())
+                    {
+                        readColumns.Transaction = transaction;
+                        readColumns.CommandText = "SELECT name FROM workspace_columns WHERE table_id=$table;";
+                        readColumns.Parameters.AddWithValue("$table", tableId);
+                        using var reader = readColumns.ExecuteReader();
+                        while (reader.Read()) existingColumnNames.Add(reader.GetString(0));
+                    }
+                    foreach (var existingName in existingColumnNames.Where(name => !fieldNames.Contains(name, StringComparer.Ordinal)))
+                    {
+                        using var removeColumn = db.CreateCommand();
+                        removeColumn.Transaction = transaction;
+                        removeColumn.CommandText = "DELETE FROM workspace_columns WHERE table_id=$table AND name=$name;";
+                        removeColumn.Parameters.AddWithValue("$table", tableId);
+                        removeColumn.Parameters.AddWithValue("$name", existingName);
+                        removeColumn.ExecuteNonQuery();
+                    }
+
                     foreach (var field in fieldNames)
                     {
                         using var ensureColumn = db.CreateCommand();
