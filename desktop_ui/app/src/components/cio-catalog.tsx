@@ -121,14 +121,15 @@ export function CatalogPage() {
   };
   const openGrid = (table: EngineeringTable) => {
     setGridTable(table);
-    const isFreeform = table.columns.length > 0 && table.columns.every((column, index) => {
+    const columns = table.columns ?? [];
+    const isFreeform = columns.length > 0 && columns.every((column, index) => {
       let n = index + 1, label = '';
-      while (n > 0) { const remainder = (n - 1) % 26; label = String.fromCharCode(65 + remainder) + label; n = Math.floor((n - 1) / 26); }
+      while (n > 0) { const remainder = (n - 1) % 26; label = String.fromCharCode(65 + remainder) + label; n = Math.floor(n / 26); }
       return column.name === label;
     });
-    const rows = table.rows.map(row => ({ ...row }));
+    const rows = (table.rows ?? []).map(row => ({ ...row }));
     setGridRows(isFreeform && rows.length === 0
-      ? Array.from({ length: 20 }, () => Object.fromEntries(table.columns.map(column => [column.name, ''])))
+      ? Array.from({ length: 20 }, () => Object.fromEntries(columns.map(column => [column.name, ''])))
       : rows);
   };
   const fields = useMemo(() => gridTable?.columns?.map(column => column.name) ?? [...new Set(gridRows.flatMap(row => Object.keys(row).filter(key => !key.startsWith('__'))))], [gridTable, gridRows]);
