@@ -41,13 +41,40 @@ export function ImportPage() {
       const workbook = XLSX.read(await source.arrayBuffer(), { type: 'array', cellDates: true });
       const firstSheet = workbook.SheetNames[0];
       if (!firstSheet || !workbook.Sheets[firstSheet]) throw new Error('A planilha não contém uma aba legível.');
-      const parsed = XLSX.utils.sheet_to_json<Record<string, unknown>>(workbook.Sheets[firstSheet]!, { defval: '' });
-      if (!parsed.length) throw new Error('O arquivo não contém registros.');
-      const sourceFields = [...new Set(parsed.flatMap(row => Object.keys(row)))];
+      // Ler como matriz para detectar cabeçalhos abaixo de linhas de título/grupo
+      // (comuns em planilhas de engenharia com células mescladas).
+      const matrix = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[firstSheet]!, {
+        header: 1, defval: '', blankrows: false, raw: true
+      });
+      if (!matrix.length) throw new Error('O arquivo não contém registros.');
+
+      const nonEmpty = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== '';
+      const headerCandidates = matrix.slice(0, Math.min(matrix.length, 25)).map((row, index) => {
+        const values = row.filter(nonEmpty);
+        const textCount = values.filter(value => typeof value === 'string' && Number.isNaN(Number(String(value).replace(',', '.')))).length;
+        const uniqueCount = new Set(values.map(value => normalize(String(value)))).size;
+        return { index, values, score: values.length * 3 + textCount * 2 + uniqueCount };
+      }).filter(candidate => candidate.values.length >= 2);
+      if (!headerCandidates.length) throw new Error('Não foram encontrados cabeçalhos na planilha.');
+
+      // A linha de cabeçalho real costuma ter mais campos nomeados que a linha
+      // superior de agrupamento. Em empate, prioriza a linha mais abaixo.
+      const header = headerCandidates.sort((a, b) => b.score - a.score || b.index - a.index)[0]!;
+      const headers: string[] = [];
+      const used = new Set<string>();
+      for (let index = 0; index < matrix[header.index]!.length; index++) {
+        const raw = matrix[header.index]![index];
+        let name = nonEmpty(raw) ? String(raw).trim() : `Coluna ${index + 1}`;
+        if (used.has(normalize(name))) name = `${name} ${index + 1}`;
+        used.add(normalize(name));
+        headers.push(name);
+      }
+      const parsed: Record<string, unknown>[] = matrix.slice(header.index + 1)
+        .filter(row => row.some(nonEmpty))
+        .map(row => Object.fromEntries(headers.map((name, index) => [name, row[index] ?? ''])));
+      if (!parsed.length) throw new Error('O cabeçalho foi identificado, mas não há registros abaixo dele.');
+      const sourceFields = headers;
       if (!sourceFields.length) throw new Error('Não foram encontrados cabeçalhos na planilha.');
-      const bridgeType = canonicalField(sourceFields, /^(tipoponte|tipodeponte|ponte|tipobra|tipodeobra)$/);
-      const span = canonicalField(sourceFields, /^(vao|vaom|vaolivre|vaolivrem|span|spanm|comprimentom)$/);
-      const width = canonicalField(sourceFields, /^(largura|larguram|width|widthm)$/);
       const normalizedRows = parsed.map(sourceRow => {
         const row: RecordRow = {};
         for (const field of sourceFields) row[field] = convertCell(sourceRow[field]);
