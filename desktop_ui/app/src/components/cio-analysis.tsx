@@ -37,19 +37,6 @@ function quantity(value: number, unit: string) {
   return `${formatNumber(value)}${unit ? ` ${unit}` : ''}`;
 }
 
-function summarizeDerivedArea(rows: RecordRow[], spanField: string, widthField: string) {
-  if (!spanField || !widthField) return null;
-  const values = rows
-    .map(row => {
-      const span = numericValue(row[spanField]);
-      const width = numericValue(row[widthField]);
-      return span === null || width === null ? null : span * width;
-    })
-    .filter((value): value is number => value !== null && Number.isFinite(value));
-  if (!values.length) return null;
-  const sum = values.reduce((total, value) => total + value, 0);
-  return { count: values.length, min: Math.min(...values), max: Math.max(...values), average: sum / values.length, sum };
-}
 
 export function DatasetSelectors() {
   const { tables, selectedId, selectTable } = useDemo();
@@ -109,7 +96,7 @@ export function AnalysisPage() {
   ].map(metric => {
     const field = fields.find(candidate => {
       const key = normalize(candidate).replace(/[^a-z0-9]/g, '');
-      return metric.aliases.some(alias => key === normalize(alias).replace(/[^a-z0-9]/g, '') || key.startsWith(normalize(alias).replace(/[^a-z0-9]/g, '') + ' '));
+      return metric.aliases.some(alias => key === normalize(alias).replace(/[^a-z0-9]/g, '') || key.startsWith(normalize(alias).replace(/[^a-z0-9]/g, '')));
     }) ?? '';
     return { ...metric, field, stats: field ? summarize(filteredRows, field) : null };
   });
