@@ -623,10 +623,24 @@ internal sealed class LocalWorkspaceStore
                         ? rowsElement.EnumerateArray().ToList()
                         : new List<JsonElement>();
 
+                    var columnDefinitions = new Dictionary<string, string>(StringComparer.Ordinal);
+                    if (item.TryGetProperty("columns", out var columnsElement) && columnsElement.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var column in columnsElement.EnumerateArray())
+                        {
+                            var columnName = GetString(column, "name").Trim();
+                            if (string.IsNullOrWhiteSpace(columnName)) continue;
+                            var dataType = GetString(column, "data_type", "text");
+                            if (dataType is not ("text" or "integer" or "decimal" or "boolean")) dataType = "text";
+                            columnDefinitions[columnName] = dataType;
+                        }
+                    }
+
                     var fieldNames = rows.Where(row => row.ValueKind == JsonValueKind.Object)
                         .SelectMany(row => row.EnumerateObject())
                         .Select(property => property.Name)
                         .Where(field => field is not "__record_id" and not "__work_type" and not "__record_updated")
+                        .Concat(columnDefinitions.Keys)
                         .Distinct(StringComparer.Ordinal)
                         .ToList();
 
@@ -641,7 +655,7 @@ internal sealed class LocalWorkspaceStore
                             """;
                         ensureColumn.Parameters.AddWithValue("$table", tableId);
                         ensureColumn.Parameters.AddWithValue("$name", field);
-                        ensureColumn.Parameters.AddWithValue("$type", InferType(rows, field));
+                        ensureColumn.Parameters.AddWithValue("$type", columnDefinitions.TryGetValue(field, out var declaredType) ? declaredType : InferType(rows, field));
                         ensureColumn.ExecuteNonQuery();
                     }
 
