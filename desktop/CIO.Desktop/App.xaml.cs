@@ -16,7 +16,7 @@ public partial class App : Application
             catch (Exception exception)
             {
                 Environment.ExitCode = 1;
-                MessageBox.Show(exception.ToString(), "CIO SQLite self-test", MessageBoxButton.OK, MessageBoxImage.Error);
+                System.Diagnostics.Trace.WriteLine(exception);
                 Shutdown(1);
             }
             return;
