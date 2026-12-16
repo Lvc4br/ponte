@@ -7,6 +7,7 @@ export const defaultPreferences: Preferences = { theme: "light", density: "comfo
 type CioApi = {
   loadWorkspace: () => Promise<{ ok?: boolean; tables?: EngineeringTable[]; error?: string }>;
   saveWorkspace: (tables: EngineeringTable[]) => Promise<{ ok: boolean; error?: string; id_map?: Record<string, string>; record_ids?: Record<string, string[]> }>;
+  saveSpreadsheet: (fileName: string, base64: string, path?: string) => Promise<{ ok: boolean; path?: string; cancelled?: boolean; error?: string }>;
   loadPreferences: () => Promise<Preferences>;
   savePreferences: (preferences: Preferences) => Promise<{ ok: boolean; error?: string }>;
 };
