@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ClipboardEvent } from 'react';
 import { toast } from 'sonner';
 import { Pencil, Save, X, Table2, Plus, Trash2, Rows3, Columns3 } from 'lucide-react';
 import { useDemo } from './cio-context';
@@ -54,7 +54,7 @@ export function CatalogPage() {
       return { name: columnName, data_type: numeric ? 'decimal' as const : 'text' as const };
     });
     if (columns.some(column => column === null)) { toast.error('Existem nomes de colunas repetidos.'); return; }
-    if (!columns.length || !columns.some(Boolean)) { toast.error('Preencha pelo menos um cabeçalho na primeira linha.'); return; }
+    if (!columns.length || !header.some(Boolean)) { toast.error('Preencha pelo menos um cabeçalho na primeira linha.'); return; }
     const rows = createGrid.slice(1).filter(row => row.some(value => value.trim() !== '')).map(row =>
       Object.fromEntries(columns.map((column, index) => {
         const value = row[index] ?? '';
@@ -80,7 +80,7 @@ export function CatalogPage() {
   };
   const addCreateRow = () => setCreateGrid(previous => [...previous, Array(previous[0]?.length ?? 6).fill('')]);
   const addCreateColumn = () => setCreateGrid(previous => previous.map(row => [...row, '']));
-  const pasteCreateCells = (event: React.ClipboardEvent<HTMLTableElement>) => {
+  const pasteCreateCells = (event: ClipboardEvent<HTMLTableElement>) => {
     const text = event.clipboardData.getData('text/plain');
     if (!text.includes('\\t') && !text.includes('\\n')) return;
     event.preventDefault();
