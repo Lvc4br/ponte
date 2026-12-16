@@ -72,7 +72,7 @@ export function CatalogPage() {
     setGridRows(table.rows.map(row => ({ ...row })));
     setNewColumn('');
   };
-  const fields = useMemo(() => gridTable?.columns?.map(column => column.name) ?? [...new Set(gridRows.flatMap(row => Object.keys(row).filter(key => !key.startsWith('__'))))] ?? [], [gridTable, gridRows]);
+  const fields = useMemo(() => gridTable?.columns?.map(column => column.name) ?? [...new Set(gridRows.flatMap(row => Object.keys(row).filter(key => !key.startsWith('__'))))], [gridTable, gridRows]);
   const updateCell = (rowIndex: number, field: string, value: string) => {
     setGridRows(previous => previous.map((row, index) => index === rowIndex ? { ...row, [field]: value } : row));
   };
