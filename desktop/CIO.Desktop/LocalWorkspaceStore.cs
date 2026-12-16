@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
@@ -6,6 +7,12 @@ namespace EGT.CIO;
 
 internal sealed class LocalWorkspaceStore
 {
+    static LocalWorkspaceStore()
+    {
+        SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_winsqlite3());
+        SQLitePCL.raw.FreezeProvider();
+    }
+
     private readonly string _databasePath;
     private readonly string _preferencesPath;
     private readonly object _sync = new();
