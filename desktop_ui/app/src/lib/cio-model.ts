@@ -1,5 +1,5 @@
 export type RecordRow = Record<string, string | number>;
-export type EngineeringTable = { id: string; name: string; collection: string; description: string; rows: RecordRow[]; updated: string; source: string; status: "Validada" | "Revisar" };
+export type EngineeringColumn = { name: string; data_type: "text" | "integer" | "decimal" | "boolean"; required?: boolean };\nexport type EngineeringTable = { id: string; name: string; collection: string; description: string; rows: RecordRow[]; columns?: EngineeringColumn[]; updated: string; source: string; status: "Validada" | "Revisar" };
 export type NumericFilter = { field: string; min: string; max: string };
 export const collections = ["Estruturas de concreto", "Estruturas metálicas", "Geotecnia e fundações", "Infraestrutura"];
 export const emptyFilters = (): NumericFilter[] => Array.from({ length: 4 }, () => ({ field: "", min: "", max: "" }));
@@ -27,7 +27,7 @@ export function invalidRange(filter: NumericFilter) {
 export function filterRecords(rows: RecordRow[], query: string, type: string, filters: NumericFilter[]): RecordRow[] {
   return rows.filter(row => {
     if (query && !Object.entries(row).filter(([key]) => !key.startsWith("__")).some(([, value]) => normalize(value).includes(normalize(query)))) return false;
-    if (type && row["tipo_obra"] !== type) return false;
+    if (type) { const typeField = Object.keys(row).find(key => /tipo.?ponte|tipo.?obra|ponte.?tipo/i.test(normalize(key).replace(/[^a-z0-9]/g, ""))) ?? ""; if (!typeField || String(row[typeField] ?? "") !== type) return false; }
     return filters.every(filter => {
       if (!filter.field || (filter.min === "" && filter.max === "") || invalidRange(filter)) return true;
       const n = numericValue(row[filter.field]);
@@ -46,5 +46,5 @@ export const fieldLabel = (field: string) => ({
   id: "Código", nome_obra: "Obra", tipo_obra: "Tipo de obra", elemento: "Elemento",
   comprimento_m: "Comprimento (m)", largura_m: "Largura (m)", altura_m: "Altura (m)",
   volume_m3: "Volume (m³)", area_m2: "Área (m²)", peso_kg: "Peso (kg)",
-  resistencia_mpa: "Resistência (MPa)", secao: "Seção",
+  resistencia_mpa: "Resistência (MPa)", secao: "Seção", tipo_ponte: "Tipo de ponte", vao_m: "Vão (m)",
 }[field] ?? field.replaceAll("_", " "));
