@@ -105,9 +105,9 @@ export function CatalogPage() {
         }
         return [column.name, raw];
       })),
-      ...(row.__record_id ? { __record_id: row.__record_id } : {}),
-      ...(row.__work_type ? { __work_type: row.__work_type } : {}),
-      ...(row.__record_updated ? { __record_updated: row.__record_updated } : {}),
+      ...(row['__record_id'] ? { __record_id: row['__record_id'] } : {}),
+      ...(row['__work_type'] ? { __work_type: row['__work_type'] } : {}),
+      ...(row['__record_updated'] ? { __record_updated: row['__record_updated'] } : {}),
     }));
     const updated = { ...gridTable, columns, rows, updated: new Date().toLocaleDateString('pt-BR') };
     const next = tables.map(table => table.id === updated.id ? updated : table);
