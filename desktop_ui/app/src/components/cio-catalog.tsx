@@ -11,11 +11,10 @@ export function CatalogPage() {
   const [creating, setCreating] = useState(false);
   const [gridTable, setGridTable] = useState<EngineeringTable | null>(null);
   const [gridRows, setGridRows] = useState<RecordRow[]>([]);
-  const [newColumn, setNewColumn] = useState('');
   const [deleting, setDeleting] = useState<EngineeringTable | null>(null);
   const [form, setForm] = useState({ name: '', description: '' });
   const [createName, setCreateName] = useState('');
-  const [createGrid, setCreateGrid] = useState<string[][]>(() => Array.from({ length: 11 }, () => Array(6).fill('')));
+  const [createGrid, setCreateGrid] = useState<string[][]>(() => Array.from({ length: 20 }, () => Array(8).fill('')));
   const [saving, setSaving] = useState(false);
 
   const saveTables = async (next: EngineeringTable[], success: string): Promise<EngineeringTable[] | null> => {
@@ -42,29 +41,21 @@ export function CatalogPage() {
     const name = createName.trim();
     if (!name) { toast.error('Informe o nome da tabela.'); return; }
     if (tables.some(table => table.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) { toast.error('Já existe uma tabela com esse nome.'); return; }
-    const header = (createGrid[0] ?? []).map(value => value.trim());
-    const used = new Set<string>();
-    const columns = header.map((value, index) => {
-      const columnName = value || `Coluna ${index + 1}`;
-      const key = columnName.toLocaleLowerCase('pt-BR');
-      if (used.has(key)) return null;
-      used.add(key);
-      const values = createGrid.slice(1).map(row => row[index]?.trim() ?? '').filter(Boolean);
-      const numeric = values.length > 0 && values.every(value => Number.isFinite(Number(value.replace(',', '.'))));
-      return { name: columnName, data_type: numeric ? 'decimal' as const : 'text' as const };
-    });
-    if (columns.some(column => column === null)) { toast.error('Existem nomes de colunas repetidos.'); return; }
-    if (!columns.length || !header.some(Boolean)) { toast.error('Preencha pelo menos um cabeçalho na primeira linha.'); return; }
-    const rows = createGrid.slice(1).filter(row => row.some(value => value.trim() !== '')).map(row =>
-      Object.fromEntries(columns.map((column, index) => {
-        const value = row[index] ?? '';
-        if (column!.data_type === 'decimal' && value.trim() !== '') {
-          const parsed = Number(value.replace(',', '.'));
-          return [column!.name, Number.isFinite(parsed) ? parsed : value];
-        }
-        return [column!.name, value];
-      }))
-    );
+    // Planilha livre: A, B, C... são coordenadas de coluna, não campos
+    // definidos pelo usuário. A primeira linha é dado normal, nunca cabeçalho.
+    const columnCount = createGrid[0]?.length ?? 6;
+    const columnName = (index: number) => {
+      let n = index + 1;
+      let label = '';
+      while (n > 0) { const remainder = (n - 1) % 26; label = String.fromCharCode(65 + remainder) + label; n = Math.floor((n - 1) / 26); }
+      return label;
+    };
+    const columns: EngineeringColumn[] = Array.from({ length: columnCount }, (_, index) => ({
+      name: columnName(index), data_type: 'text'
+    }));
+    const rows = createGrid
+      .filter(row => row.some(value => value.trim() !== ''))
+      .map(row => Object.fromEntries(columns.map((column, index) => [column.name, row[index] ?? ''])));
     const table: EngineeringTable = { id: `local-${Date.now()}`, name, collection: '', description: '', columns: columns as EngineeringColumn[], rows, source: 'LOCAL', status: 'Validada', updated: new Date().toLocaleDateString('pt-BR') };
     const persisted = await saveTables([table, ...tables], 'Planilha criada e salva.');
     if (persisted) {
@@ -72,7 +63,7 @@ export function CatalogPage() {
       if (created) demo.selectTable(created);
       setCreating(false);
       setCreateName('');
-      setCreateGrid(Array.from({ length: 11 }, () => Array(6).fill('')));
+      setCreateGrid(Array.from({ length: 20 }, () => Array(8).fill('')));
     }
   };
   const updateCreateCell = (rowIndex: number, columnIndex: number, value: string) => {
@@ -103,7 +94,6 @@ export function CatalogPage() {
   const openGrid = (table: EngineeringTable) => {
     setGridTable(table);
     setGridRows(table.rows.map(row => ({ ...row })));
-    setNewColumn('');
   };
   const fields = useMemo(() => gridTable?.columns?.map(column => column.name) ?? [...new Set(gridRows.flatMap(row => Object.keys(row).filter(key => !key.startsWith('__'))))], [gridTable, gridRows]);
   const updateCell = (rowIndex: number, field: string, value: string) => {
@@ -114,12 +104,15 @@ export function CatalogPage() {
     setGridRows(previous => [...previous, Object.fromEntries(fields.map(field => [field, '']))]);
   };
   const addGridColumn = () => {
-    const name = newColumn.trim();
-    if (!gridTable || !name) return;
-    if (fields.some(field => field.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) { toast.error('Essa coluna já existe.'); return; }
+    if (!gridTable) return;
+    const columnName = (index: number) => {
+      let n = index + 1, label = '';
+      while (n > 0) { const remainder = (n - 1) % 26; label = String.fromCharCode(65 + remainder) + label; n = Math.floor((n - 1) / 26); }
+      return label;
+    };
+    const name = columnName(fields.length);
     setGridTable(previous => previous ? { ...previous, columns: [...(previous.columns ?? fields.map(field => ({ name: field, data_type: 'text' as const }))), { name, data_type: 'text' }] } : previous);
     setGridRows(previous => previous.map(row => ({ ...row, [name]: '' })));
-    setNewColumn('');
   };
   const removeGridColumn = (field: string) => {
     if (!gridTable) return;
@@ -177,15 +170,15 @@ export function CatalogPage() {
         </table>
       </div>}
     </section>
-    <Modal wide open={creating} onClose={() => setCreating(false)} title="Nova planilha" description="Digite os títulos na primeira linha e preencha os dados nas células, como no Excel.">
+    <Modal wide open={creating} onClose={() => setCreating(false)} title="Nova planilha" description="Planilha em branco: clique em qualquer célula e digite. As letras identificam as colunas, como no Excel.">
       <div className="create-sheet-name"><label>Nome da planilha<input autoFocus maxLength={100} value={createName} onChange={event => setCreateName(event.target.value)} placeholder="Ex.: Cadastro de pontes"/></label></div>
       <div className="spreadsheet-toolbar"><span>{Math.max(0, createGrid.length - 1)} linhas · {createGrid[0]?.length ?? 0} colunas</span><div><Button onClick={addCreateRow}><Plus size={13}/>Adicionar linha</Button><Button onClick={addCreateColumn}><Columns3 size={13}/>Adicionar coluna</Button></div></div>
-      <div className="spreadsheet-editor-wrap create-spreadsheet-wrap"><table className="spreadsheet-editor create-spreadsheet" onPaste={pasteCreateCells}><thead><tr><th></th>{createGrid[0]?.map((_, index) => <th key={index}>{String.fromCharCode(65 + (index % 26))}</th>)}</tr></thead><tbody>{createGrid.map((row, rowIndex) => <tr key={rowIndex}><td className="sheet-row-number">{rowIndex + 1}</td>{row.map((value, columnIndex) => <td key={columnIndex}><input data-cell={`${rowIndex}:${columnIndex}`} aria-label={`Linha ${rowIndex + 1}, coluna ${columnIndex + 1}`} className={rowIndex === 0 ? 'sheet-header-cell' : ''} value={value} placeholder={rowIndex === 0 ? 'Cabeçalho' : ''} onChange={event => updateCreateCell(rowIndex, columnIndex, event.target.value)} onKeyDown={event => { if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); const next = event.currentTarget.closest('td')?.nextElementSibling?.querySelector('input') as HTMLInputElement | null; next?.focus(); } }}/></td>)}</tr>)}</tbody></table></div>
-      <p className="info-text">Dica: você também pode copiar células do Excel e colar diretamente nesta grade.</p>
+      <div className="spreadsheet-editor-wrap create-spreadsheet-wrap"><table className="spreadsheet-editor create-spreadsheet" onPaste={pasteCreateCells}><thead><tr><th></th>{createGrid[0]?.map((_, index) => <th key={index}>{String.fromCharCode(65 + (index % 26))}</th>)}</tr></thead><tbody>{createGrid.map((row, rowIndex) => <tr key={rowIndex}><td className="sheet-row-number">{rowIndex + 1}</td>{row.map((value, columnIndex) => <td key={columnIndex}><input data-cell={`${rowIndex}:${columnIndex}`} aria-label={`Linha ${rowIndex + 1}, coluna ${columnIndex + 1}`} value={value} onChange={event => updateCreateCell(rowIndex, columnIndex, event.target.value)} onKeyDown={event => { if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); const next = event.currentTarget.closest('td')?.nextElementSibling?.querySelector('input') as HTMLInputElement | null; next?.focus(); } }}/></td>)}</tr>)}</tbody></table></div>
+      <p className="info-text">As letras A, B, C... são apenas referências de coluna. Nenhuma linha é reservada para cabeçalho. Você pode colar intervalos copiados do Excel.</p>
       <div className="modal-actions"><Button onClick={() => setCreating(false)}><X size={14}/>Cancelar</Button><Button type="button" variant="primary" onClick={() => void create()} disabled={saving || !createName.trim()}><Plus size={14}/>Criar planilha</Button></div>
     </Modal>
     <Modal wide open={gridTable !== null} onClose={() => setGridTable(null)} title={`Editar planilha · ${gridTable?.name ?? ''}`} description="Edite as células diretamente na grade, como em uma planilha. Adicione linhas e colunas e salve as alterações.">
-      <div className="spreadsheet-toolbar"><span>{gridRows.length} linhas · {fields.length} colunas</span><div><Button onClick={addGridRow}><Plus size={13}/>Adicionar linha</Button><label className="spreadsheet-add-column"><input value={newColumn} onChange={event => setNewColumn(event.target.value)} placeholder="Nome da coluna"/><Button onClick={addGridColumn}><Columns3 size={13}/>Adicionar coluna</Button></label></div></div>
+      <div className="spreadsheet-toolbar"><span>{gridRows.length} linhas · {fields.length} colunas</span><div><Button onClick={addGridRow}><Plus size={13}/>Adicionar linha</Button><Button onClick={addGridColumn}><Columns3 size={13}/>Adicionar coluna</Button></div></div>
       <div className="spreadsheet-editor-wrap"><table className="spreadsheet-editor"><thead><tr><th>#</th>{fields.map(field => <th key={field}><span>{field}</span><button type="button" title={`Excluir coluna ${field}`} onClick={() => removeGridColumn(field)}><X size={12}/></button></th>)}<th>Ações</th></tr></thead><tbody>{gridRows.map((row, rowIndex) => <tr key={rowIndex}><td>{rowIndex + 1}</td>{fields.map(field => <td key={field}><input aria-label={`Linha ${rowIndex + 1}, ${field}`} value={String(row[field] ?? '')} onChange={event => updateCell(rowIndex, field, event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { const next = event.currentTarget.closest('td')?.nextElementSibling?.querySelector('input') as HTMLInputElement | null; next?.focus(); } }}/></td>)}<td><button type="button" className="spreadsheet-delete-row" title="Excluir linha" onClick={() => setGridRows(previous => previous.filter((_, index) => index !== rowIndex))}><Trash2 size={13}/></button></td></tr>)}</tbody></table>{gridRows.length === 0 && <EmptyState title="Tabela sem registros" description="Adicione uma linha para começar a preencher os dados."/>}</div>
       <div className="modal-actions"><Button onClick={() => setGridTable(null)}><X size={14}/>Cancelar</Button><Button variant="primary" onClick={() => void saveGrid()} disabled={saving}><Save size={14}/>Salvar alterações</Button></div>
     </Modal>
