@@ -94,7 +94,7 @@ export function CatalogPage() {
   const addCreateColumn = () => setCreateGrid(previous => previous.map(row => [...row, '']));
   const pasteCreateCells = (event: ClipboardEvent<HTMLTableElement>) => {
     const text = event.clipboardData.getData('text/plain');
-    if (!text.includes('\\t') && !text.includes('\\n')) return;
+    if (!text.includes('\t') && !text.includes('\n')) return;
     event.preventDefault();
     const target = event.target as HTMLInputElement;
     const coordinates = target.dataset['cell']?.split(':').map(Number);
@@ -103,7 +103,7 @@ export function CatalogPage() {
     const startCol = coordinates[1];
     if (startRow === undefined || startCol === undefined) return;
     if (!Number.isInteger(startRow) || !Number.isInteger(startCol) || startRow < 0 || startCol < 0) return;
-    const pasted = text.replace(/\\r/g, '').split('\\n').filter((line, index, all) => line || index < all.length - 1).map(line => line.split('\\t'));
+    const pasted = text.replace(/\r/g, '').split('\n').filter((line, index, all) => line || index < all.length - 1).map(line => line.split('\t'));
     setCreateGrid(previous => {
       const next = previous.map(row => [...row]);
       const firstRow = next[0];
