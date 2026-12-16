@@ -70,7 +70,9 @@ export function AnalysisPage() {
   const rows = selectedTable?.rows ?? [];
   const spanField = useMemo(() => findDimensionField(rows, 'span') || selectedTable?.columns?.map(column => column.name).find(field => /vao|span/i.test(normalize(field))) || '', [selectedTable]);
   const widthField = useMemo(() => findDimensionField(rows, 'width') || selectedTable?.columns?.map(column => column.name).find(field => /largura|width/i.test(normalize(field))) || '', [selectedTable]);
-  const fields = useMemo(() => [...new Set([...(selectedTable?.columns?.map(column => column.name) ?? []), ...rows.flatMap(Object.keys).filter(field => !field.startsWith('__'))])], [selectedTable]);\n  const bridgeTypeField = useMemo(() => fields.find(field => /tipo.?ponte|tipo.?obra|ponte.?tipo/i.test(normalize(field).replace(/[^a-z0-9]/g, ''))) ?? '', [fields]);\n  const bridgeTypes = useMemo(() => [...new Set(rows.map(record => String(record[bridgeTypeField] ?? '')).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'pt-BR')), [rows, bridgeTypeField]);
+  const fields = useMemo(() => [...new Set([...(selectedTable?.columns?.map(column => column.name) ?? []), ...rows.flatMap(Object.keys).filter(field => !field.startsWith('__'))])], [selectedTable]);
+  const bridgeTypeField = useMemo(() => fields.find(field => /tipo.?ponte|tipo.?obra|ponte.?tipo/i.test(normalize(field).replace(/[^a-z0-9]/g, ''))) ?? '', [fields]);
+  const bridgeTypes = useMemo(() => [...new Set(rows.map(record => String(record[bridgeTypeField] ?? '')).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'pt-BR')), [rows, bridgeTypeField]);
   const [hidden, setHidden] = useState<string[]>([]);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
