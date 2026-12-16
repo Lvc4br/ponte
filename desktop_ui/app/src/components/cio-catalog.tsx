@@ -119,7 +119,6 @@ export function CatalogPage() {
     const removed = await demo.removeTables([deleting.id]);
     if (removed) {
       toast.success('Tabela excluída da base local.');
-      setTables(tables.filter(table => table.id !== deleting.id));
       setDeleting(null);
     } else {
       toast.error('Não foi possível excluir a tabela da base local.');
