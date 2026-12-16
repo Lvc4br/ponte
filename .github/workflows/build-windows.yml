@@ -1,20 +1,13 @@
-
-name: Validacao e pacote Windows
+name: CIO 0.4.0 — C# desktop build
 
 on:
   push:
     branches:
-      - main
-      - "feature/**"
-      - "rebuild/**"
-      - "release/**"
-      - "codex/phase0-ponte"
+      - "feature/cio-0.4.0-csharp-react"
   pull_request:
     branches:
       - main
-      - "rebuild/**"
-      - ui/ponte-design-system-shell
-      - "release/**"
+      - "feature/cio-0.4.0-csharp-react"
   workflow_dispatch:
 
 concurrency:
@@ -26,31 +19,24 @@ permissions:
 
 jobs:
   windows-package:
-    name: Testes e empacotamento Windows
+    name: Testes e pacote Windows x64
     runs-on: windows-latest
     steps:
       - name: Baixar codigo
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js para a interface Lovable
+      - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-
-      - name: Validar sintaxe do runner de teste local
-        shell: pwsh
-        run: |
-          $tokens = $null
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile(
-            "scripts/test-diagnostics-pilot.ps1", [ref]$tokens, [ref]$errors
-          ) | Out-Null
-          if ($errors.Count -gt 0) {
-            $errors | Format-List | Out-String | Write-Error
-          }
+      - name: Configurar .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
 
       - name: Compilar interface React original
+        shell: pwsh
         working-directory: desktop_ui/app
         run: |
           npm install --no-audit --no-fund
@@ -58,55 +44,48 @@ jobs:
           npm run build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Configurar Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-          cache: pip
+      - name: Restaurar e compilar aplicativo C#
+        shell: pwsh
+        run: |
+          dotnet restore desktop/CIO.Desktop/CIO.Desktop.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build desktop/CIO.Desktop/CIO.Desktop.csproj -c Release --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Instalar dependencias
+      - name: Executar testes de regressao Python legados
+        shell: pwsh
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pytest -q
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Verificar sintaxe
-        run: python -m compileall -q app tests main.py
-
-      - name: Executar testes
-        run: python -m pytest -v
-
-      - name: Gerar executavel CIO
-        shell: cmd
-        run: build\build_windows.bat
-
-      - name: Abrir e fechar a interface CIO via WebView2
+      - name: Publicar CIO self-contained
         shell: pwsh
         run: |
-          $process = Start-Process -FilePath (Resolve-Path "dist/CIO.exe") -ArgumentList @("--webview-smoke-test") -PassThru
-          if (-not $process.WaitForExit(30000)) {
+          dotnet publish desktop/CIO.Desktop/CIO.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist-csharp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path "dist-csharp/CIO.exe")) { throw "CIO.exe nao foi gerado." }
+          Get-Item "dist-csharp/CIO.exe" | Select-Object Name, Length
+
+      - name: Smoke test do CIO desktop
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath (Resolve-Path "dist-csharp/CIO.exe") -ArgumentList @("--smoke-test") -PassThru
+          if (-not $process.WaitForExit(45000)) {
             Stop-Process -Id $process.Id -Force
-            throw "O CIO nao concluiu o smoke WebView2 em 30 segundos."
+            throw "O CIO nao abriu e fechou a interface React/WebView2 em 45 segundos."
           }
           $process.Refresh()
           if ($process.ExitCode -ne 0) {
-            throw "O CIO nao abriu a interface WebView2. Exit code: $($process.ExitCode)"
+            throw "O smoke test do CIO falhou. Exit code: $($process.ExitCode)"
           }
 
-      - name: Verificar arquivos do pacote
-        shell: pwsh
-        run: |
-          if (!(Test-Path "dist/CIO.exe")) {
-            throw "CIO.exe nao foi gerado."
-          }
-          if (!(Test-Path "database/ponte.sql.example")) {
-            throw "SQL de exemplo ausente no codigo-fonte."
-          }
-          Get-Item "dist/CIO.exe" | Select-Object Name, Length
-
-      - name: Publicar CIO como artefato
+      - name: Publicar executavel como artefato
         uses: actions/upload-artifact@v4
         with:
-          name: CIO-Windows-Python313
-          path: dist/CIO.exe
+          name: CIO-Windows-CSharp-0.4.0
+          path: dist-csharp/CIO.exe
           if-no-files-found: error
           retention-days: 14
