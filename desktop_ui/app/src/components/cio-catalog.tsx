@@ -121,7 +121,15 @@ export function CatalogPage() {
   };
   const openGrid = (table: EngineeringTable) => {
     setGridTable(table);
-    setGridRows(table.rows.map(row => ({ ...row })));
+    const isFreeform = table.columns.length > 0 && table.columns.every((column, index) => {
+      let n = index + 1, label = '';
+      while (n > 0) { const remainder = (n - 1) % 26; label = String.fromCharCode(65 + remainder) + label; n = Math.floor((n - 1) / 26); }
+      return column.name === label;
+    });
+    const rows = table.rows.map(row => ({ ...row }));
+    setGridRows(isFreeform && rows.length === 0
+      ? Array.from({ length: 20 }, () => Object.fromEntries(table.columns.map(column => [column.name, ''])))
+      : rows);
   };
   const fields = useMemo(() => gridTable?.columns?.map(column => column.name) ?? [...new Set(gridRows.flatMap(row => Object.keys(row).filter(key => !key.startsWith('__'))))], [gridTable, gridRows]);
   const updateCell = (rowIndex: number, field: string, value: string) => {
@@ -151,7 +159,7 @@ export function CatalogPage() {
   const saveGrid = async () => {
     if (!gridTable) return;
     const columns = (gridTable.columns ?? fields.map(name => ({ name, data_type: 'text' as const }))).map(column => ({ ...column }));
-    const rows: RecordRow[] = gridRows.map(row => ({
+    const allGridRows: RecordRow[] = gridRows.map(row => ({
       ...Object.fromEntries(columns.map(column => {
         const raw = row[column.name] ?? '';
         if ((column.data_type === 'decimal' || column.data_type === 'integer') && String(raw).trim() !== '') {
@@ -164,6 +172,8 @@ export function CatalogPage() {
       ...(row['__work_type'] ? { __work_type: row['__work_type'] } : {}),
       ...(row['__record_updated'] ? { __record_updated: row['__record_updated'] } : {}),
     }));
+    // Não transformar linhas vazias da grade em registros vazios no catálogo/análise.
+    const rows: RecordRow[] = allGridRows.filter(row => columns.some(column => String(row[column.name] ?? '').trim() !== ''));
     const updated = { ...gridTable, columns, rows, updated: new Date().toLocaleDateString('pt-BR') };
     const columnLetter = (index: number) => {
       let n = index + 1, label = '';
@@ -173,7 +183,7 @@ export function CatalogPage() {
     const isFreeformGrid = columns.length > 0 && columns.every((column, index) => column.name === columnLetter(index));
     const matrix = [
       ...(isFreeformGrid ? [] : [columns.map(column => column.name)]),
-      ...rows.map(row => columns.map(column => String(row[column.name] ?? '')))
+      ...allGridRows.map(row => columns.map(column => String(row[column.name] ?? '')))
     ];
     const existingPath = localStorage.getItem(`cio-xlsx-path:${updated.id}`) ?? undefined;
     const workbookPath = await exportSpreadsheet(updated.name, matrix, existingPath);
