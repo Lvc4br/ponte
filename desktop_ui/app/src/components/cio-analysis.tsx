@@ -66,11 +66,11 @@ export function DatasetSelectors() {
 
 export function AnalysisPage() {
   const d = useDemo();
-  const { selectedTable, filteredRows, filters, setFilters, filtersOpen, setFiltersOpen, clearAnalysis } = d;
+  const { selectedTable, filteredRows, filters, setFilters, filtersOpen, setFiltersOpen, clearAnalysis, workType, setWorkType } = d;
   const rows = selectedTable?.rows ?? [];
-  const spanField = useMemo(() => findDimensionField(rows, 'span'), [selectedTable]);
-  const widthField = useMemo(() => findDimensionField(rows, 'width'), [selectedTable]);
-  const fields = useMemo(() => [...new Set(rows.flatMap(Object.keys).filter(field => !field.startsWith('__')))], [selectedTable]);
+  const spanField = useMemo(() => findDimensionField(rows, 'span') || selectedTable?.columns?.map(column => column.name).find(field => /vao|span/i.test(normalize(field))) || '', [selectedTable]);
+  const widthField = useMemo(() => findDimensionField(rows, 'width') || selectedTable?.columns?.map(column => column.name).find(field => /largura|width/i.test(normalize(field))) || '', [selectedTable]);
+  const fields = useMemo(() => [...new Set([...(selectedTable?.columns?.map(column => column.name) ?? []), ...rows.flatMap(Object.keys).filter(field => !field.startsWith('__'))])], [selectedTable]);\n  const bridgeTypeField = useMemo(() => fields.find(field => /tipo.?ponte|tipo.?obra|ponte.?tipo/i.test(normalize(field).replace(/[^a-z0-9]/g, ''))) ?? '', [fields]);\n  const bridgeTypes = useMemo(() => [...new Set(rows.map(record => String(record[bridgeTypeField] ?? '')).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'pt-BR')), [rows, bridgeTypeField]);
   const [hidden, setHidden] = useState<string[]>([]);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -88,7 +88,7 @@ export function AnalysisPage() {
     { label: 'Largura', field: widthField, filter: filters[1] ?? { field: '', min: '', max: '' }, tone: 'width' },
   ];
   const activeFilters = dimensionFilters.filter(item => item.field && (item.filter.min !== '' || item.filter.max !== ''));
-  const activeCount = activeFilters.length;
+  const activeCount = activeFilters.length + (workType ? 1 : 0);
   const errors = dimensionFilters.some(item => item.filter.min !== '' && item.filter.max !== '' && Number(item.filter.min) > Number(item.filter.max));
 
   const updateDimension = (index: number, key: 'min' | 'max', value: string, field: string) => {
@@ -116,7 +116,7 @@ export function AnalysisPage() {
       </div>
       {filtersOpen && <div className="filter-panel-body">
         <div className="dataset-row analysis-dataset-row"><DatasetSelectors/></div>
-        <div className="numeric-filter-row analysis-dimension-filters">
+        <div className="dataset-row analysis-dataset-row bridge-type-row"><label className="analysis-table-selector">Tipo de ponte<select aria-label="Tipo de ponte" value={workType} disabled={!bridgeTypeField} onChange={event => setWorkType(event.target.value)}><option value="">Todos os tipos</option>{bridgeTypes.map(value => <option key={value} value={value}>{value}</option>)}</select></label></div>\n        <div className="numeric-filter-row analysis-dimension-filters">
           {dimensionFilters.map((item, index) => <div className={`numeric-filter dimension-filter dimension-filter--${item.tone} ${item.filter.min !== '' && item.filter.max !== '' && Number(item.filter.min) > Number(item.filter.max) ? 'invalid-filter' : ''}`} key={item.tone}>
             <div className="dimension-filter-heading">
               <label htmlFor={`analysis-${item.tone}-min`}>{item.label} <span>(m)</span></label>
@@ -131,7 +131,7 @@ export function AnalysisPage() {
             {(item.filter.min !== '' || item.filter.max !== '') && <button className="dimension-clear" onClick={() => clearDimension(index)}>Limpar este filtro</button>}
           </div>)}
         </div>
-        <p className="filter-hint">Preencha mínimo e/ou máximo. Os campos coloridos são entradas do engenheiro; a tabela e os resultados são atualizados automaticamente.</p>
+        <p className="filter-hint">Escolha o tipo de ponte e preencha mínimo e/ou máximo. Os campos coloridos são entradas do engenheiro; a tabela e os resultados são atualizados automaticamente.</p>
       </div>}
       {activeCount > 0 && <div className="active-filters"><span>Aplicados:</span>{activeFilters.map(item => <span className="filter-chip" key={item.label}>{item.label}: {item.filter.min || 'sem mínimo'} a {item.filter.max || 'sem máximo'}</span>)}<button className="text-link" onClick={clearAnalysis}>Limpar todos</button></div>}
       {errors && <div className="inline-error" role="alert">Há um intervalo inválido. Corrija os valores antes de continuar.</div>}
