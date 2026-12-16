@@ -49,16 +49,24 @@ export function ImportPage() {
       if (!matrix.length) throw new Error('O arquivo não contém registros.');
 
       const nonEmpty = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== '';
-      const headerCandidates = matrix.slice(0, Math.min(matrix.length, 25)).map((row, index) => {
+      const headerCandidates = matrix.slice(0, Math.min(matrix.length, 40)).map((row, index) => {
         const values = row.filter(nonEmpty);
+        const normalized = values.map(value => normalize(String(value)).replace(/[^a-z0-9]/g, ''));
         const textCount = values.filter(value => typeof value === 'string' && Number.isNaN(Number(String(value).replace(',', '.')))).length;
-        const uniqueCount = new Set(values.map(value => normalize(String(value)))).size;
-        return { index, values, score: values.length * 3 + textCount * 2 + uniqueCount };
+        const uniqueCount = new Set(normalized).size;
+        const engineeringTerms = /^(obra|nomeobra|data|largura|larguram|vao|vaom|vaolivre|span|secao|elemento|tipo|tipoponte|tipodeponte|comprimento|altura|area|volume|peso|taxas|codigo|id|hviga|laje|af|pap|em|pf)$/;
+        const recognized = normalized.filter(value => engineeringTerms.test(value) || /(largura|vao|span|secao|obra|data|compr|altura|area|volume|peso|ponte|elemento|taxa|codigo)/.test(value)).length;
+        const next = matrix[index + 1] ?? [];
+        const nextFilled = next.filter(nonEmpty).length;
+        const nextNumeric = next.filter(value => typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(String(value).replace(',', '.'))))).length;
+        const density = values.length / Math.max(row.length, 1);
+        const score = recognized * 12 + values.length * 2 + textCount + uniqueCount + Math.round(density * 5) + Math.min(nextFilled, values.length) + nextNumeric * 0.5;
+        return { index, values, score };
       }).filter(candidate => candidate.values.length >= 2);
       if (!headerCandidates.length) throw new Error('Não foram encontrados cabeçalhos na planilha.');
 
-      // A linha de cabeçalho real costuma ter mais campos nomeados que a linha
-      // superior de agrupamento. Em empate, prioriza a linha mais abaixo.
+      // Cabeçalhos de engenharia recebem peso maior que títulos de grupos
+      // (ex.: "Dados Geométricos") e linhas de apresentação acima da tabela.
       const header = headerCandidates.sort((a, b) => b.score - a.score || b.index - a.index)[0]!;
       const headers: string[] = [];
       const used = new Set<string>();
