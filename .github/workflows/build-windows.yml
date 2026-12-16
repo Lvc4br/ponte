@@ -79,6 +79,8 @@ jobs:
           }
           $process.Refresh()
           if ($process.ExitCode -ne 0) {
+            $errorLog = Join-Path $env:TEMP "CIO-0.4.0-SQLite-self-test-error.log"
+            if (Test-Path $errorLog) { Get-Content $errorLog }
             throw "O teste de persistencia SQLite falhou. Exit code: $($process.ExitCode)"
           }
 
