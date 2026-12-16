@@ -135,6 +135,38 @@ export function CatalogPage() {
   const updateCell = (rowIndex: number, field: string, value: string) => {
     setGridRows(previous => previous.map((row, index) => index === rowIndex ? { ...row, [field]: value } : row));
   };
+  const pasteGridCells = (event: ClipboardEvent<HTMLTableElement>) => {
+    const clipboard = event.clipboardData.getData('text/plain');
+    if (!clipboard.includes('\\t') && !clipboard.includes('\\n')) return;
+    const target = event.target as HTMLInputElement;
+    const coordinates = target.dataset['cell']?.split(':').map(Number);
+    if (!coordinates || coordinates.length !== 2) return;
+    const startRow = coordinates[0], startCol = coordinates[1];
+    if (startRow === undefined || startCol === undefined || !Number.isInteger(startRow) || !Number.isInteger(startCol) || startRow < 0 || startCol < 0) return;
+    event.preventDefault();
+    const pasted = clipboard.replace(/\\r/g, '').split('\\n').filter((line, index, all) => line || index < all.length - 1).map(line => line.split('\\t'));
+    const columnLetter = (index: number) => {
+      let n = index + 1, label = '';
+      while (n > 0) { const remainder = (n - 1) % 26; label = String.fromCharCode(65 + remainder) + label; n = Math.floor((n - 1) / 26); }
+      return label;
+    };
+    const freeform = fields.length > 0 && fields.every((field, index) => field === columnLetter(index));
+    const requiredWidth = Math.max(fields.length, startCol + Math.max(...pasted.map(row => row.length)));
+    const nextFields = Array.from({ length: requiredWidth }, (_, index) => fields[index] ?? (freeform ? columnLetter(index) : `Coluna ${index + 1}`));
+    if (nextFields.length > fields.length) {
+      setGridTable(previous => previous ? { ...previous, columns: nextFields.map(name => ({ name, data_type: 'text' as const })) } : previous);
+    }
+    setGridRows(previous => {
+      const next = previous.map(row => ({ ...row }));
+      while (next.length < startRow + pasted.length) next.push(Object.fromEntries(nextFields.map(field => [field, ''])));
+      pasted.forEach((line, rowOffset) => line.forEach((value, colOffset) => {
+        const rowIndex = startRow + rowOffset, field = nextFields[startCol + colOffset];
+        const row = next[rowIndex];
+        if (row && field) row[field] = value;
+      }));
+      return next;
+    });
+  };
   const addGridRow = () => {
     if (!gridTable) return;
     setGridRows(previous => [...previous, Object.fromEntries(fields.map(field => [field, '']))]);
@@ -231,7 +263,7 @@ export function CatalogPage() {
     </Modal>
     <Modal wide open={gridTable !== null} onClose={() => setGridTable(null)} title={`Editar planilha · ${gridTable?.name ?? ''}`} description="Edite as células diretamente. Ao salvar, o CIO atualiza o arquivo XLSX e o catálogo local.">
       <div className="spreadsheet-toolbar"><span>{gridRows.length} linhas · {fields.length} colunas</span><div><Button onClick={addGridRow}><Plus size={13}/>Adicionar linha</Button><Button onClick={addGridColumn}><Columns3 size={13}/>Adicionar coluna</Button></div></div>
-      <div className="spreadsheet-editor-wrap"><table className="spreadsheet-editor"><thead><tr><th>#</th>{fields.map(field => <th key={field}><span>{field}</span><button type="button" title={`Excluir coluna ${field}`} onClick={() => removeGridColumn(field)}><X size={12}/></button></th>)}<th>Ações</th></tr></thead><tbody>{gridRows.map((row, rowIndex) => <tr key={rowIndex}><td>{rowIndex + 1}</td>{fields.map(field => <td key={field}><input aria-label={`Linha ${rowIndex + 1}, ${field}`} value={String(row[field] ?? '')} onChange={event => updateCell(rowIndex, field, event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { const next = event.currentTarget.closest('td')?.nextElementSibling?.querySelector('input') as HTMLInputElement | null; next?.focus(); } }}/></td>)}<td><button type="button" className="spreadsheet-delete-row" title="Excluir linha" onClick={() => setGridRows(previous => previous.filter((_, index) => index !== rowIndex))}><Trash2 size={13}/></button></td></tr>)}</tbody></table>{gridRows.length === 0 && <EmptyState title="Tabela sem registros" description="Adicione uma linha para começar a preencher os dados."/>}</div>
+      <div className="spreadsheet-editor-wrap"><table className="spreadsheet-editor" onPaste={pasteGridCells}><thead><tr><th>#</th>{fields.map(field => <th key={field}><span>{field}</span><button type="button" title={`Excluir coluna ${field}`} onClick={() => removeGridColumn(field)}><X size={12}/></button></th>)}<th>Ações</th></tr></thead><tbody>{gridRows.map((row, rowIndex) => <tr key={rowIndex}><td>{rowIndex + 1}</td>{fields.map(field => <td key={field}><input data-cell={`${rowIndex}:${fields.indexOf(field)}`} aria-label={`Linha ${rowIndex + 1}, ${field}`} value={String(row[field] ?? '')} onChange={event => updateCell(rowIndex, field, event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { const next = event.currentTarget.closest('td')?.nextElementSibling?.querySelector('input') as HTMLInputElement | null; next?.focus(); } }}/></td>)}<td><button type="button" className="spreadsheet-delete-row" title="Excluir linha" onClick={() => setGridRows(previous => previous.filter((_, index) => index !== rowIndex))}><Trash2 size={13}/></button></td></tr>)}</tbody></table>{gridRows.length === 0 && <EmptyState title="Tabela sem registros" description="Adicione uma linha para começar a preencher os dados."/>}</div>
       <div className="modal-actions"><Button onClick={() => setGridTable(null)}><X size={14}/>Cancelar</Button><Button variant="primary" onClick={() => void saveGrid()} disabled={saving}><Save size={14}/>Salvar alterações</Button></div>
     </Modal>
     <Modal open={deleting !== null} onClose={() => setDeleting(null)} title="Excluir tabela" description={`Tem certeza de que deseja excluir "${deleting?.name ?? ''}"? Todos os registros dessa tabela serão removidos da base local. Esta ação não pode ser desfeita.`}>
