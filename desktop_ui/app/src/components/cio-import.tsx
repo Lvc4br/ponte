@@ -36,7 +36,7 @@ export function ImportPage() {
   const [imported, setImported] = useState<EngineeringTable | null>(null);
 
   const choose = async (source: File) => {
-    if (!/\\.(csv|xlsx)$/i.test(source.name)) { toast.error('Escolha um arquivo CSV ou XLSX.'); return; }
+    if (!/\.(csv|xlsx)$/i.test(source.name)) { toast.error('Escolha um arquivo CSV ou XLSX.'); return; }
     try {
       const workbook = XLSX.read(await source.arrayBuffer(), { type: 'array', cellDates: true });
       const firstSheet = workbook.SheetNames[0];
@@ -63,7 +63,7 @@ export function ImportPage() {
       setRows(normalizedRows);
       setColumns(schema);
       setFile(source.name);
-      setTableName(source.name.replace(/\\.(csv|xlsx)$/i, '').replace(/[_-]+/g, ' ').trim() || 'Tabela importada');
+      setTableName(source.name.replace(/\.(csv|xlsx)$/i, '').replace(/[_-]+/g, ' ').trim() || 'Tabela importada');
       setConfirmOpen(true);
       toast.success('Dados identificados automaticamente.', { description: `${normalizedRows.length} registros e ${schema.length} colunas reconhecidos.` });
     } catch (error) {
