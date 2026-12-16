@@ -4,9 +4,8 @@ import { Pencil, Save, X, Table2, Plus, Trash2, Rows3, Columns3 } from 'lucide-r
 import { useDemo } from './cio-context';
 import { Button, Modal, EmptyState } from './cio-ui';
 import { formatNumber, type EngineeringTable, type EngineeringColumn, type RecordRow } from '@/lib/cio-model';
-  const names = source.split(/[,;\n]+/).map(value => value.trim()).filter(Boolean);
 const parseColumns = (source: string): EngineeringColumn[] => {
-  const names = source.split(/[,;\\n]+/).map(value => value.trim()).filter(Boolean);
+  const names = source.split(/[,;\n]+/).map(value => value.trim()).filter(Boolean);
   const seen = new Set<string>();
   return names.map(item => {
     const [rawName, rawType] = item.split(':').map(value => value.trim());
