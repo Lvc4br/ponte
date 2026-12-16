@@ -63,7 +63,6 @@ export function CatalogPage() {
       const created = persisted.find(item => item.name === name);
       if (created) demo.selectTable(created);
       setCreating(false);
-  const [createForm, setCreateForm] = useState({ name: '', columns: 'id:text\nnome_obra:text\ntipo_ponte:text\nvao_m:decimal\nlargura_m:decimal' });
     }
   };
   const openGrid = (table: EngineeringTable) => {
