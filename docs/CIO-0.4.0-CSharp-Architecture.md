@@ -8,7 +8,7 @@ Executar a interface React original do CIO dentro de uma janela Windows nativa, 
 - **Renderização:** Microsoft Edge WebView2 Runtime.
 - **Interface:** React + TypeScript + CSS do projeto Lovable, compilados como arquivos locais.
 - **Persistência:** SQLite via Microsoft.Data.Sqlite.
-- **Dados:** o host usa o mesmo arquivo local `data/registros.sqlite3` utilizado pelo armazenamento anterior do CIO. As tabelas existentes são mantidas; a inicialização faz apenas criação/migração aditiva do esquema de workspace.
+- **Dados:** o host usa o mesmo arquivo local `data/registros.sqlite3` utilizado pelo armazenamento anterior do CIO. Na primeira abertura, registros existentes na tabela `records` são copiados para uma tabela de workspace chamada `Dados migrados da versão anterior`, na coleção `Infraestrutura`. Os campos `source_file` e `source_sheet` são preservados como `arquivo_origem` e `aba_origem`, e o ID antigo fica registrado em `registro_legado_id`. A tabela `records` e `imported_excel_files` originais não são apagadas nem alteradas. Um marcador transacional impede importação duplicada em aberturas futuras.
 
 ## Comunicação
 O host C# injeta uma ponte compatível com a API anterior `window.pywebview.api`. A interface React mantém os mesmos componentes e solicita `loadWorkspace`, `saveWorkspace`, `loadPreferences` e `savePreferences`. As mensagens trafegam pelo canal local do WebView2; nenhum dado é enviado para serviços externos.
@@ -34,4 +34,4 @@ O alvo suportado desta arquitetura é Windows 10 versão 1809 ou posterior e Win
 - Não instalar o executável em `Program Files` se a estação não tiver permissões de escrita; usar uma pasta de trabalho autorizada, como uma pasta sob `C:\\0000`.
 
 ## Estado da migração
-Esta branch estabelece o host C#, a ponte SQLite e o pipeline de publicação. Os módulos Python de domínio e os testes legados permanecem no repositório durante a transição; o executável principal deixa de depender do runtime Python/PyInstaller. A validação visual final ainda exige abrir a build em Windows e comparar as cinco telas com a referência Lovable.
+Esta branch estabelece o host C#, a ponte SQLite, a migração não destrutiva dos registros antigos e o pipeline de publicação. O teste SQLite automatizado cria uma base legada temporária, verifica a cópia dos registros e confirma que as tabelas antigas permanecem intactas. Os módulos Python de domínio e os testes legados permanecem no repositório durante a transição; o executável principal deixa de depender do runtime Python/PyInstaller. A validação visual final ainda exige abrir a build em Windows e comparar as cinco telas com a referência Lovable.
