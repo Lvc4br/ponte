@@ -83,6 +83,10 @@ export function ImportPage() {
       if (!parsed.length) throw new Error('O cabeçalho foi identificado, mas não há registros abaixo dele.');
       const sourceFields = headers;
       if (!sourceFields.length) throw new Error('Não foram encontrados cabeçalhos na planilha.');
+      const findField = (aliases: string[]) => sourceFields.find(field => aliases.includes(normalize(field).replace(/[^a-z0-9]/g, '')));
+      const bridgeType = findField(['tipoponte', 'tipodeponte', 'ponte', 'tipoobra', 'tipodeobra']);
+      const span = findField(['vao', 'vaom', 'vaolivre', 'vaolivrem', 'span', 'spanm', 'comprimentom']);
+      const width = findField(['largura', 'larguram', 'width', 'widthm']);
       const normalizedRows = parsed.map(sourceRow => {
         const row: RecordRow = {};
         for (const field of sourceFields) row[field] = convertCell(sourceRow[field]);
