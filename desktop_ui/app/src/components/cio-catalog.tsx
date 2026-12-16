@@ -1,101 +1,78 @@
-import { useMemo, useState } from 'react';
-import * as XLSX from 'xlsx';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 import { toast } from 'sonner';
-import { Search, Plus, Upload, ArrowUpRight, Database, Layers3, Rows3, CircleCheck, ChevronDown, ArrowDown, ArrowUpDown, MoreHorizontal, SlidersHorizontal, RefreshCw, Download, ChevronLeft, ChevronRight, Pencil, Copy, Trash2, ChartNoAxesCombined, Star, X, FileSpreadsheet, FolderOpen, Table2, Check } from 'lucide-react';
+import { Pencil, Save, X, Table2 } from 'lucide-react';
 import { useDemo } from './cio-context';
-import { Button, IconButton, Badge, Modal, PageHeading, TableGlyph, EmptyState, DataGrid } from './cio-ui';
-import { collections, formatNumber, type EngineeringTable } from '@/lib/cio-model';
+import { Button, Badge, Modal, EmptyState } from './cio-ui';
+import { formatNumber, type EngineeringTable } from '@/lib/cio-model';
+
 export function CatalogPage() {
-  const demo = useDemo(); const navigate = useNavigate();
-  const { tables, setTables, catalogQuery: query, setCatalogQuery: setQuery, catalogCollection: collection, setCatalogCollection: setCollection } = demo;
-  const [tab, setTab] = useState('all'); const [favorites, setFavorites] = useState<string[]>([]);
-  const [sort, setSort] = useState('updated'); const [ascending, setAscending] = useState(false); const [page, setPage] = useState(1); const [pageSize, setPageSize] = useState(8);
-  const [selection, setSelection] = useState<string[]>([]); const [columns, setColumns] = useState(['collection', 'records', 'status', 'updated']); const [columnMenu, setColumnMenu] = useState(false); const [filterMenu, setFilterMenu] = useState(false); const [status, setStatus] = useState('');
-  const [menu, setMenu] = useState(''); const [detail, setDetail] = useState<EngineeringTable | null>(null); const [editing, setEditing] = useState<EngineeringTable | 'new' | null>(null); const [deleting, setDeleting] = useState<string[]>([]);
-  const [form, setForm] = useState({ name: '', collection: collections[0]!, description: '' }); const [refreshing, setRefreshing] = useState(false);
-  const filtered = useMemo(() => tables.filter(t => (!query || `${t.name} ${t.collection} ${t.description}`.toLowerCase().includes(query.toLowerCase())) && (!collection || t.collection === collection) && (!status || t.status === status) && (tab !== 'favorites' || favorites.includes(t.id))).sort((a, b) => {
-    const av = sort === 'records' ? a.rows.length : sort === 'name' ? a.name : sort === 'collection' ? a.collection : a.updated.split('/').reverse().join('');
-    const bv = sort === 'records' ? b.rows.length : sort === 'name' ? b.name : sort === 'collection' ? b.collection : b.updated.split('/').reverse().join('');
-    return (typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv), 'pt-BR')) * (ascending ? 1 : -1);
-  }), [tables, query, collection, status, tab, favorites, sort, ascending]);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize)); const currentPage = Math.min(page, totalPages); const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const totalRows = tables.reduce((sum, t) => sum + t.rows.length, 0);
-  const setSorting = (field: string) => { setAscending(sort === field ? !ascending : true); setSort(field); };
-  const openEditor = (table?: EngineeringTable) => { setEditing(table ?? 'new'); setForm(table ? { name: table.name, collection: table.collection, description: table.description } : { name: '', collection: collections[0]!, description: '' }); setMenu(''); };
+  const demo = useDemo();
+  const { tables, setTables } = demo;
+  const [editing, setEditing] = useState<EngineeringTable | null>(null);
+  const [form, setForm] = useState({ name: '', description: '' });
+  const [saving, setSaving] = useState(false);
+
+  const openEditor = (table: EngineeringTable) => {
+    setEditing(table);
+    setForm({ name: table.name, description: table.description ?? '' });
+  };
+
   const save = async () => {
-    if (!form.name.trim()) { toast.error('Informe um nome para a tabela.'); return; }
-    if (tables.some(t => t.name.toLowerCase() === form.name.trim().toLowerCase() && t.id !== (editing && editing !== 'new' ? editing.id : ''))) { toast.error('Já existe uma tabela com esse nome. Escolha outro nome.'); return; }
-    let next: EngineeringTable[];
-    if (editing === 'new') {
-      next = [{ id: `local-${Date.now()}`, ...form, name: form.name.trim(), rows: [], updated: new Date().toLocaleDateString('pt-BR'), source: 'LOCAL', status: 'Validada' }, ...tables];
-    } else if (editing) {
-      next = tables.map(t => t.id === editing.id ? { ...t, ...form, updated: new Date().toLocaleDateString('pt-BR') } : t);
-    } else return;
-    const saved = await demo.persistTables(next);
-    if (!saved.ok) { toast.error(saved.error || 'Não foi possível salvar na base local.'); return; }
-    const persistedTables = saved.tables ?? next;
-    setTables(persistedTables);
-    if (editing !== 'new' && editing && demo.selectedId === editing.id && form.collection !== editing.collection) {
-      const persistedTable = persistedTables.find(table => table.id === editing.id);
-      if (persistedTable) demo.selectTable(persistedTable);
+    if (!editing || !form.name.trim()) {
+      toast.error('Informe o nome da tabela.');
+      return;
     }
-    toast.success(editing === 'new' ? 'Tabela criada na base local.' : 'Tabela atualizada na base local.');
+    if (tables.some(table => table.id !== editing.id && table.name.trim().toLocaleLowerCase('pt-BR') === form.name.trim().toLocaleLowerCase('pt-BR'))) {
+      toast.error('Já existe uma tabela com esse nome.');
+      return;
+    }
+    setSaving(true);
+    const next = tables.map(table => table.id === editing.id
+      ? { ...table, name: form.name.trim(), description: form.description.trim(), updated: new Date().toLocaleDateString('pt-BR') }
+      : table);
+    const result = await demo.persistTables(next);
+    setSaving(false);
+    if (!result.ok) {
+      toast.error(result.error || 'Não foi possível salvar a tabela.');
+      return;
+    }
+    const persisted = result.tables ?? next;
+    setTables(persisted);
+    if (demo.selectedId === editing.id) {
+      const updated = persisted.find(table => table.id === editing.id);
+      if (updated) demo.selectTable(updated);
+    }
     setEditing(null);
+    toast.success('Tabela atualizada na base local.');
   };
-  const duplicate = async (table: EngineeringTable) => {
-    const copy = { ...table, id: `local-${Date.now()}`, name: `${table.name} — cópia ${tables.filter(t => t.name.startsWith(table.name)).length}`, updated: new Date().toLocaleDateString('pt-BR'), rows: table.rows.map(r => ({ ...r })) };
-    const next = [copy, ...tables];
-    const saved = await demo.persistTables(next);
-    if (!saved.ok) { toast.error(saved.error || 'Não foi possível duplicar a tabela.'); return; }
-    setTables(saved.tables ?? next); setMenu(''); toast.success('Cópia salva na base local.');
-  };
-  const exportCatalog = (format: string) => {
-    const selected = selection.length ? tables.filter(t => selection.includes(t.id)) : filtered;
-    if (!selected.length) { toast.error('Não há tabelas para exportar.'); return; }
-    if (format === 'CSV') {
-      const rows = selected.flatMap(table => table.rows.map(row => ({
-        Tabela: table.name, Coleção: table.collection,
-        ...Object.fromEntries(Object.entries(row).filter(([key]) => !key.startsWith('__'))),
-      })));
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), 'Catálogo');
-      XLSX.writeFile(workbook, 'catalogo_CIO.csv', { bookType: 'csv' });
-    } else {
-      const workbook = XLSX.utils.book_new();
-      selected.forEach((table, index) => {
-        const rows = table.rows.map(row => Object.fromEntries(Object.entries(row).filter(([key]) => !key.startsWith('__'))));
-        const sheet = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Informação: 'Tabela sem registros' }]);
-        const sheetName = table.name.replaceAll('\\', '_').replaceAll('/', '_').replaceAll(':', '_').replaceAll('?', '_').replaceAll('*', '_').replaceAll('[', '_').replaceAll(']', '_').slice(0, 31) || `Tabela ${index + 1}`;
-        XLSX.utils.book_append_sheet(workbook, sheet, sheetName);
-      });
-      XLSX.writeFile(workbook, 'catalogo_CIO.xlsx', { bookType: 'xlsx' });
-    }
-    toast.success(`Catálogo exportado em ${format}.`, { description: `${selected.length} tabelas · dados da base local.` });
-  };
-  const refresh = async () => {
-    setRefreshing(true);
-    const result = await demo.reloadWorkspace();
-    setRefreshing(false);
-    if (result.ok) toast.success('Catálogo atualizado a partir do SQLite local.');
-    else toast.error(result.error || 'Não foi possível atualizar o catálogo.');
-  };
-  const toggleSelection = (id: string) => setSelection(s => s.includes(id) ? s.filter(v => v !== id) : [...s, id]);
+
   return <>
-    <PageHeading eyebrow="CATÁLOGO TÉCNICO" title="Tabelas de engenharia" description="Uma base organizada. Mais clareza para suas decisões."><Link to="/importar" className="btn btn-secondary"><Upload size={16}/>Importar dados</Link><Button variant="primary" onClick={() => openEditor()}><Plus size={17}/>Nova tabela</Button></PageHeading>
-    <div className="demo-notice"><span className="notice-symbol">i</span><span><strong>Base local da estação.</strong> Os dados são mantidos no SQLite deste computador e não são enviados a serviços externos.</span><Badge tone="green">LOCAL</Badge></div>
-    <div className="stats-grid"><StatCard icon={<Table2 size={19}/>} label="Tabelas na base" value={String(tables.length).padStart(2, '0')} detail="Organizadas e prontas para consulta"/><StatCard icon={<Layers3 size={19}/>} label="Coleções técnicas" value={String(new Set(tables.map(t => t.collection)).size).padStart(2, '0')} detail="Áreas do conhecimento de engenharia"/><StatCard icon={<Rows3 size={19}/>} label="Registros disponíveis" value={formatNumber(totalRows)} detail="Dados técnicos nesta estação"/><StatCard icon={<CircleCheck size={19}/>} label="Tabelas validadas" value={`${tables.filter(t => t.status === 'Validada').length}/${tables.length}`} detail="Estrutura de dados verificada" green/></div>
-    <section className="collections-section"><div className="section-label"><h2>Coleções técnicas</h2><button onClick={() => { setCollection(''); setPage(1); }} className="text-link">Ver todas<ArrowUpRight size={13}/></button></div><div className="collection-cards">{collections.map((c, i) => <button key={c} className={`collection-card ${collection === c ? 'chosen' : ''}`} onClick={() => { setCollection(collection === c ? '' : c); setPage(1); }}><span className={`collection-icon collection-icon-${i}`}><Layers3 size={19}/></span><span><strong>{c}</strong><small>{tables.filter(t => t.collection === c).length} tabelas</small></span><ChevronRight size={15}/></button>)}</div></section>
-    <section className="catalog-panel"><div className="catalog-tabs"><div className="tabs"><button className={tab === 'all' ? 'active' : ''} onClick={() => { setTab('all'); setPage(1); }}>Todas as tabelas<span>{tables.length}</span></button><button className={tab === 'favorites' ? 'active' : ''} onClick={() => { setTab('favorites'); setPage(1); }}><Star size={14}/>Favoritas<span>{favorites.length}</span></button></div><span className="panel-caption">Sua biblioteca de informações técnicas</span></div>
-    <div className="catalog-toolbar"><div className="search-input"><Search size={16}/><input data-global-search aria-label="Buscar tabelas" placeholder="Buscar por nome, coleção ou descrição..." value={query} onChange={e => { setQuery(e.target.value); setPage(1); }}/>{query ? <button aria-label="Limpar busca" onClick={() => setQuery('')}><X size={14}/></button> : <kbd>⌘ K</kbd>}</div><div className="toolbar-buttons"><div className="popover-wrap"><Button onClick={() => { setFilterMenu(!filterMenu); setColumnMenu(false); }}><SlidersHorizontal size={15}/>Filtros{(collection || status) && <span className="connection-dot"/>}</Button>{filterMenu && <div className="small-menu filter-menu"><label>Coleção<select value={collection} onChange={e => { setCollection(e.target.value); setPage(1); }}><option value="">Todas as coleções</option>{collections.map(c => <option key={c}>{c}</option>)}</select></label><label>Validação<select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}><option value="">Todos os estados</option><option>Validada</option><option>Revisar</option></select></label><Button variant="ghost" onClick={() => { setStatus(''); setCollection(''); }}>Limpar filtros</Button></div>}</div><div className="popover-wrap"><Button onClick={() => { setColumnMenu(!columnMenu); setFilterMenu(false); }}><Table2 size={15}/>Colunas<ChevronDown size={13}/></Button>{columnMenu && <div className="small-menu">{[{ id: 'collection', label: 'Coleção' }, { id: 'records', label: 'Registros' }, { id: 'status', label: 'Validação' }, { id: 'updated', label: 'Atualização' }].map(c => <label className="check-label" key={c.id}><input type="checkbox" checked={columns.includes(c.id)} onChange={() => setColumns(prev => prev.includes(c.id) ? prev.filter(v => v !== c.id) : [...prev, c.id])}/>{c.label}</label>)}</div>}</div><IconButton label="Atualizar catálogo" onClick={refresh} disabled={refreshing}><RefreshCw size={16} className={refreshing ? 'spinning' : ''}/></IconButton><span className="toolbar-divider"/><div className="popover-wrap"><Button onClick={() => setMenu(menu === 'export' ? '' : 'export')}><Download size={15}/>Exportar<ChevronDown size={13}/></Button>{menu === 'export' && <div className="small-menu"><button onClick={() => { exportCatalog('CSV'); setMenu(''); }}><FileSpreadsheet size={15}/>CSV</button><button onClick={() => { exportCatalog('XLSX'); setMenu(''); }}><FileSpreadsheet size={15}/>XLSX</button></div>}</div></div></div>
-    {(collection || status || selection.length > 0) && <div className="catalog-selection">{selection.length > 0 ? <><strong>{selection.length} selecionada(s)</strong><button onClick={() => setSelection([])}>Limpar seleção</button><button className="danger-text" onClick={() => setDeleting(selection)}><Trash2 size={13}/>Excluir selecionadas</button></> : <><span>{collection || 'Todas as coleções'}{status && ` · ${status}`}</span><button onClick={() => { setCollection(''); setStatus(''); }}>Limpar filtros<X size={12}/></button></>}</div>}
-    <div className={`catalog-table-wrap ${refreshing ? 'refreshing' : ''}`} aria-busy={refreshing}><table className="catalog-table"><thead><tr><th className="checkbox-cell"><input type="checkbox" aria-label="Selecionar tabelas desta página" checked={visible.length > 0 && visible.every(t => selection.includes(t.id))} onChange={e => setSelection(prev => e.target.checked ? [...new Set([...prev, ...visible.map(t => t.id)])] : prev.filter(id => !visible.some(t => t.id === id)))}/></th><th><button onClick={() => setSorting('name')}>Nome da tabela<ArrowUpDown size={12}/></button></th>{columns.includes('collection') && <th><button onClick={() => setSorting('collection')}>Coleção<ArrowUpDown size={12}/></button></th>}{columns.includes('records') && <th className="numeric"><button onClick={() => setSorting('records')}>Registros<ArrowUpDown size={12}/></button></th>}{columns.includes('status') && <th>Validação</th>}{columns.includes('updated') && <th><button onClick={() => setSorting('updated')}>Atualização<ArrowDown size={12}/></button></th>}<th className="actions-cell" aria-label="Ações"/></tr></thead><tbody>{visible.map(table => <tr key={table.id} className={selection.includes(table.id) ? 'selected-row' : ''}><td className="checkbox-cell"><input type="checkbox" aria-label={`Selecionar ${table.name}`} checked={selection.includes(table.id)} onChange={() => toggleSelection(table.id)}/></td><td><button className="table-name-button" onClick={() => setDetail(table)}><TableGlyph/><span><strong>{table.name}</strong><small>{table.source} <span>·</span> Dados locais</small></span></button></td>{columns.includes('collection') && <td><span className="collection-tag"><span className={`collection-dot dot-${collections.indexOf(table.collection)}`}/>{table.collection}</span></td>}{columns.includes('records') && <td className="numeric mono">{formatNumber(table.rows.length)}</td>}{columns.includes('status') && <td><Badge tone={table.status === 'Validada' ? 'green' : 'amber'}>{table.status === 'Validada' ? <CircleCheck size={11}/> : <span className="status-dot"/>}{table.status}</Badge></td>}{columns.includes('updated') && <td className="date-cell">{table.updated}</td>}<td className="actions-cell"><div className="popover-wrap"><IconButton label={`Ações de ${table.name}`} onClick={() => setMenu(menu === table.id ? '' : table.id)}><MoreHorizontal size={19}/></IconButton>{menu === table.id && <div className="small-menu row-menu"><button onClick={() => { demo.selectTable(table); navigate({ to: '/analise' }); }}><ChartNoAxesCombined size={15}/>Analisar tabela</button><button onClick={() => { setDetail(table); setMenu(''); }}><FolderOpen size={15}/>Ver detalhes</button><button onClick={() => openEditor(table)}><Pencil size={15}/>Editar tabela</button><button onClick={() => duplicate(table)}><Copy size={15}/>Duplicar</button><button onClick={() => { setFavorites(p => p.includes(table.id) ? p.filter(v => v !== table.id) : [...p, table.id]); setMenu(''); }}><Star size={15}/>{favorites.includes(table.id) ? 'Remover favorita' : 'Favoritar'}</button><button className="danger-text" onClick={() => { setDeleting([table.id]); setMenu(''); }}><Trash2 size={15}/>Excluir tabela</button></div>}</div></td></tr>)}</tbody></table>{!visible.length && <EmptyState title={tab === 'favorites' ? 'Suas favoritas vão aparecer aqui' : 'Nenhuma tabela encontrada'} description={tab === 'favorites' ? 'Use o menu de uma tabela para adicioná-la às favoritas.' : 'Tente uma busca diferente ou adicione uma nova tabela.'}><Button onClick={() => { setQuery(''); setCollection(''); setStatus(''); setTab('all'); }}>Ver todas as tabelas</Button></EmptyState>}</div>
-    <div className="pagination-bar"><span>{filtered.length ? `${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, filtered.length)}` : '0'} de <strong>{filtered.length}</strong> tabelas</span><div><label>Linhas por página<select aria-label="Linhas por página" value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}><option>8</option><option>12</option><option>24</option></select></label><span className="pagination-divider"/><span>Página <strong>{currentPage}</strong> de {totalPages}</span><IconButton label="Página anterior" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={16}/></IconButton><IconButton label="Próxima página" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}><ChevronRight size={16}/></IconButton></div></div></section>
-    <div className="catalog-bottom-note"><ShieldNote/><span>Uma boa análise começa com dados organizados.</span><Link to="/analise">Ir para análise de engenharia<ArrowUpRight size={14}/></Link></div>
-    <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Nova tabela técnica' : 'Editar tabela'} description="Organize as informações da sua biblioteca local."><form onSubmit={e => { e.preventDefault(); save(); }} className="form-stack"><label>Nome da tabela *<input autoFocus value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ex.: Quantitativos de fundações" required maxLength={80}/></label><label>Coleção técnica<select value={form.collection} onChange={e => setForm({ ...form, collection: e.target.value })}>{collections.map(c => <option key={c}>{c}</option>)}</select></label><label>Descrição<textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Descreva as informações desta tabela" rows={3}/></label>{editing === 'new' && <p className="info-text">A nova tabela será criada vazia na base SQLite local.</p>}<div className="modal-actions"><Button type="button" onClick={() => setEditing(null)}>Cancelar</Button><Button variant="primary" type="submit">{editing === 'new' ? 'Criar tabela' : 'Salvar alterações'}</Button></div></form></Modal>
-    <Modal open={deleting.length > 0} onClose={() => setDeleting([])} title="Excluir tabela da base local?" description="Esta ação remove os dados da base local."><p>{deleting.length === 1 ? `A tabela “${tables.find(t => t.id === deleting[0])?.name}” será excluída.` : `${deleting.length} tabelas serão excluídas.`} Os relatórios e a análise serão atualizados.</p><div className="modal-actions"><Button onClick={() => setDeleting([])}>Cancelar</Button><Button variant="danger" onClick={async () => { const ok = await demo.removeTables(deleting); if (!ok) { toast.error('Não foi possível excluir na base local.'); return; } setSelection(s => s.filter(id => !deleting.includes(id))); setDeleting([]); toast.success('Tabela(s) excluída(s) da base local.'); }}>Confirmar exclusão</Button></div></Modal>
-    <Modal wide open={detail !== null} onClose={() => setDetail(null)} title={detail?.name ?? 'Detalhes da tabela'} description={detail?.description || 'Tabela técnica local.'}>{detail && <><div className="detail-meta"><Badge tone="green">{detail.status}</Badge><Badge>{detail.collection}</Badge><span>{detail.rows.length} registros · {Object.keys(detail.rows[0] ?? {}).length} campos</span></div><div className="preview-grid"><DataGrid rows={detail.rows.slice(0, 5)}/></div><p className="info-text">Prévia dos primeiros 5 registros. Os valores foram carregados da base local.</p><div className="modal-actions"><Button onClick={() => { setDetail(null); openEditor(detail); }}><Pencil size={15}/>Editar</Button><Button variant="primary" onClick={() => { demo.selectTable(detail); setDetail(null); navigate({ to: '/analise' }); }}>Analisar tabela<ArrowUpRight size={15}/></Button></div></>}</Modal>
+    <section className="catalog-panel catalog-simple-panel">
+      <div className="catalog-simple-heading">
+        <div><Table2 size={18}/><h2>Tabelas de engenharia</h2></div>
+        <span>{formatNumber(tables.length)} tabelas</span>
+      </div>
+      {tables.length === 0 ? <EmptyState title="Nenhuma tabela cadastrada" description="As tabelas disponíveis aparecerão aqui."/> : <div className="catalog-table-wrap">
+        <table className="catalog-table catalog-simple-table">
+          <thead><tr><th>Nome da tabela</th><th className="numeric">Registros</th><th>Última atualização</th><th className="actions-cell">Editar</th></tr></thead>
+          <tbody>{tables.map(table => <tr key={table.id}>
+            <td><span className="catalog-simple-name"><Table2 size={16}/><strong>{table.name}</strong></span></td>
+            <td className="numeric mono">{formatNumber(table.rows.length)}</td>
+            <td className="date-cell">{table.updated}</td>
+            <td className="actions-cell"><Button size="sm" onClick={() => openEditor(table)}><Pencil size={14}/>Editar</Button></td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+    </section>
+    <Modal open={editing !== null} onClose={() => setEditing(null)} title="Editar tabela" description="Altere as informações da tabela selecionada.">
+      <form className="form-stack" onSubmit={event => { event.preventDefault(); void save(); }}>
+        <label>Nome da tabela *<input autoFocus required maxLength={100} value={form.name} onChange={event => setForm(previous => ({ ...previous, name: event.target.value }))}/></label>
+        <label>Descrição<textarea rows={3} value={form.description} onChange={event => setForm(previous => ({ ...previous, description: event.target.value }))}/></label>
+        <div className="modal-actions">
+          <Button type="button" onClick={() => setEditing(null)}><X size={14}/>Cancelar</Button>
+          <Button type="submit" variant="primary" disabled={saving}><Save size={14}/>{saving ? 'Salvando...' : 'Salvar alterações'}</Button>
+        </div>
+      </form>
+    </Modal>
   </>;
 }
-function StatCard({ icon, label, value, detail, green = false }: { icon: React.ReactNode; label: string; value: string; detail: string; green?: boolean }) { return <div className={`stat-card ${green ? 'green-stat' : ''}`}><div className="stat-top"><span>{label}</span><span className="stat-icon">{icon}</span></div><strong className="stat-value">{value}</strong><small>{detail}</small></div>; }
-function ShieldNote() { return <Database size={15}/>; }
