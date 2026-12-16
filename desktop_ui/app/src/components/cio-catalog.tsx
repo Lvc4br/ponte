@@ -101,6 +101,7 @@ export function CatalogPage() {
     if (!coordinates || coordinates.length !== 2) return;
     const startRow = coordinates[0];
     const startCol = coordinates[1];
+    if (startRow === undefined || startCol === undefined) return;
     if (!Number.isInteger(startRow) || !Number.isInteger(startCol) || startRow < 0 || startCol < 0) return;
     const pasted = text.replace(/\\r/g, '').split('\\n').filter((line, index, all) => line || index < all.length - 1).map(line => line.split('\\t'));
     setCreateGrid(previous => {
@@ -150,7 +151,7 @@ export function CatalogPage() {
   const saveGrid = async () => {
     if (!gridTable) return;
     const columns = (gridTable.columns ?? fields.map(name => ({ name, data_type: 'text' as const }))).map(column => ({ ...column }));
-    const rows = gridRows.map(row => ({
+    const rows: RecordRow[] = gridRows.map(row => ({
       ...Object.fromEntries(columns.map(column => {
         const raw = row[column.name] ?? '';
         if ((column.data_type === 'decimal' || column.data_type === 'integer') && String(raw).trim() !== '') {
