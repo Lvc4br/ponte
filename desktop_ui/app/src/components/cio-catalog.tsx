@@ -97,14 +97,19 @@ export function CatalogPage() {
   const saveGrid = async () => {
     if (!gridTable) return;
     const columns = (gridTable.columns ?? fields.map(name => ({ name, data_type: 'text' as const }))).map(column => ({ ...column }));
-    const rows = gridRows.map(row => Object.fromEntries(columns.map(column => {
-      const raw = row[column.name] ?? '';
-      if ((column.data_type === 'decimal' || column.data_type === 'integer') && String(raw).trim() !== '') {
-        const parsed = Number(String(raw).replace(',', '.'));
-        return [column.name, Number.isFinite(parsed) ? parsed : String(raw)];
-      }
-      return [column.name, raw];
-    })));
+    const rows = gridRows.map(row => ({
+      ...Object.fromEntries(columns.map(column => {
+        const raw = row[column.name] ?? '';
+        if ((column.data_type === 'decimal' || column.data_type === 'integer') && String(raw).trim() !== '') {
+          const parsed = Number(String(raw).replace(',', '.'));
+          return [column.name, Number.isFinite(parsed) ? parsed : String(raw)];
+        }
+        return [column.name, raw];
+      })),
+      ...(row.__record_id ? { __record_id: row.__record_id } : {}),
+      ...(row.__work_type ? { __work_type: row.__work_type } : {}),
+      ...(row.__record_updated ? { __record_updated: row.__record_updated } : {}),
+    }));
     const updated = { ...gridTable, columns, rows, updated: new Date().toLocaleDateString('pt-BR') };
     const next = tables.map(table => table.id === updated.id ? updated : table);
     const persisted = await saveTables(next, 'Alterações da planilha salvas na base local.');
