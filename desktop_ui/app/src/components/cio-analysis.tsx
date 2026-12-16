@@ -100,10 +100,19 @@ export function AnalysisPage() {
     setFilters(previous => previous.map((filter, i) => i === index ? { field: dimensionFilters[index]?.field ?? '', min: '', max: '' } : filter));
   };
 
-  const areaField = fields.find(field => /(area|m2|m²)/.test(normalize(field))) ?? '';
-  const areaStats = areaField ? summarize(filteredRows, areaField) : summarizeDerivedArea(filteredRows, spanField, widthField);
-  const widthStats = widthField ? summarize(filteredRows, widthField) : null;
-  const spanStats = spanField ? summarize(filteredRows, spanField) : null;
+  const metricDefinitions = [
+    { key: 'viga', label: 'Viga', unit: 'm²', aliases: ['viga'] },
+    { key: 'em', label: 'Em', unit: 'm²/m³', aliases: ['em'] },
+    { key: 'paf', label: 'Paf', unit: 'kg/m²', aliases: ['paf'] },
+    { key: 'pap', label: 'Pap', unit: 'kg/m²', aliases: ['pap'] },
+    { key: 'af', label: 'Af', unit: 'm²/m³', aliases: ['af'] },
+  ].map(metric => {
+    const field = fields.find(candidate => {
+      const key = normalize(candidate).replace(/[^a-z0-9]/g, '');
+      return metric.aliases.some(alias => key === normalize(alias).replace(/[^a-z0-9]/g, '') || key.startsWith(normalize(alias).replace(/[^a-z0-9]/g, '') + ' '));
+    }) ?? '';
+    return { ...metric, field, stats: field ? summarize(filteredRows, field) : null };
+  });
 
   return <>
     <section className="analysis-filters">
@@ -117,8 +126,10 @@ export function AnalysisPage() {
         </div>
       </div>
       {filtersOpen && <div className="filter-panel-body">
-        <div className="dataset-row analysis-dataset-row"><DatasetSelectors/></div>
-        <div className="dataset-row analysis-dataset-row bridge-type-row"><label className="analysis-table-selector">Tipo de ponte<select aria-label="Tipo de ponte" value={workType} disabled={!bridgeTypeField} onChange={event => setWorkType(event.target.value)}><option value="">Todos os tipos</option>{bridgeTypes.map(value => <option key={value} value={value}>{value}</option>)}</select></label></div>
+        <div className="dataset-row analysis-dataset-row analysis-selector-pair">
+          <DatasetSelectors/>
+          <label className="analysis-table-selector">Tipo de ponte<select aria-label="Tipo de ponte" value={workType} disabled={!bridgeTypeField} onChange={event => setWorkType(event.target.value)}><option value="">Todos os tipos</option>{bridgeTypes.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        </div>
         <div className="numeric-filter-row analysis-dimension-filters">
           {dimensionFilters.map((item, index) => <div className={`numeric-filter dimension-filter dimension-filter--${item.tone} ${item.filter.min !== '' && item.filter.max !== '' && Number(item.filter.min) > Number(item.filter.max) ? 'invalid-filter' : ''}`} key={item.tone}>
             <div className="dimension-filter-heading">
@@ -141,9 +152,11 @@ export function AnalysisPage() {
     </section>
 
     <div className="analysis-summary">
-      <div><span className="summary-icon"><Table2 size={18}/></span><span><small>Registros encontrados</small><strong data-testid="analysis-count">{formatNumber(filteredRows.length)}<em> / {formatNumber(rows.length)}</em></strong></span></div>
-      <div><span className="summary-icon"><Sigma size={19}/></span><span><small>Área média</small><strong>{areaStats ? quantity(areaStats.average, 'm²') : '—'}</strong></span></div>
-      <div><span className="summary-icon"><ChartNoAxesCombined size={18}/></span><span><small>Largura média</small><strong>{widthStats ? quantity(widthStats.average, unitForField(widthField) || 'm') : '—'}</strong></span></div>
+      <div className="summary-result summary-result--count"><span className="summary-icon"><Table2 size={18}/></span><span><small>Registros encontrados</small><strong data-testid="analysis-count">{formatNumber(filteredRows.length)}<em> / {formatNumber(rows.length)}</em></strong></span></div>
+      {metricDefinitions.map((metric, index) => <div className={`summary-result ${index % 2 === 0 ? 'summary-result--blue' : 'summary-result--green'}`} key={metric.key}>
+        <span className="summary-icon">{index % 2 === 0 ? <Sigma size={18}/> : <ChartNoAxesCombined size={18}/>}</span>
+        <span><small>{metric.label} ({metric.unit})</small><strong>{metric.stats ? quantity(metric.stats.average, metric.unit) : '—'}</strong></span>
+      </div>)}
       <button className="summary-stats-link" onClick={() => setStatsOpen(true)}>Ver estatísticas<ArrowUpDown size={14}/></button>
     </div>
 
