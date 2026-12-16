@@ -1,83 +1,159 @@
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { Link, useNavigate } from '@tanstack/react-router';
-import { Upload, FileSpreadsheet, ChevronRight, ChevronLeft, Check, CircleCheck, AlertTriangle, X, ArrowUpRight, Database, LoaderCircle } from 'lucide-react';
+import { useNavigate } from '@tanstack/react-router';
+import { Upload, FileSpreadsheet, CircleCheck, Database, ArrowUpRight, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDemo } from './cio-context';
-import { Button, Badge, PageHeading, DataGrid, SupportDetails } from './cio-ui';
-import { collections, fieldLabel, type RecordRow, type EngineeringTable } from '@/lib/cio-model';
-import { importTargets, requiredTargets, validateImport } from '@/lib/cio-import';
-const stepNames = ['Selecionar arquivo', 'Prévia dos dados', 'Mapear colunas', 'Validar', 'Confirmar', 'Resultado'];
+import { Button, Badge, PageHeading, Modal } from './cio-ui';
+import { collections, normalize, type RecordRow, type EngineeringTable, type EngineeringColumn } from '@/lib/cio-model';
+
+function convertCell(value: unknown): string | number {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
+  if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
+  if (value instanceof Date) return value.toLocaleDateString('pt-BR');
+  return String(value ?? '').trim();
+}
+function canonicalField(fields: string[], aliases: RegExp) {
+  return fields.find(field => aliases.test(normalize(field).replace(/[^a-z0-9]/g, ''))) ?? '';
+}
+function inferType(values: unknown[]): EngineeringColumn['data_type'] {
+  const filled = values.filter(value => value !== '' && value !== null && value !== undefined);
+  if (filled.length && filled.every(value => typeof value === 'number')) return 'decimal';
+  if (filled.length && filled.every(value => typeof value === 'boolean')) return 'boolean';
+  return 'text';
+}
 export function ImportPage() {
-  const demo = useDemo(); const navigate = useNavigate(); const fileRef = useRef<HTMLInputElement>(null);
-  const [step, setStep] = useState(0); const [file, setFile] = useState(''); const [rows, setRows] = useState<RecordRow[]>([]); const [mapping, setMapping] = useState<Record<string, string>>({});
-  const [name, setName] = useState('Nova tabela importada'); const [collection, setCollection] = useState(collections[0]!); const [policy, setPolicy] = useState<'ignore' | 'replace'>('ignore'); const [skipInvalid, setSkipInvalid] = useState(true);
-  const [dragging, setDragging] = useState(false); const [progress, setProgress] = useState(0); const [busy, setBusy] = useState(false); const [imported, setImported] = useState<EngineeringTable | null>(null);
-  const result = useMemo(() => validateImport(rows, mapping, policy), [rows, mapping, policy]);
+  const demo = useDemo();
+  const navigate = useNavigate();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [file, setFile] = useState('');
+  const [tableName, setTableName] = useState('');
+  const [rows, setRows] = useState<RecordRow[]>([]);
+  const [columns, setColumns] = useState<EngineeringColumn[]>([]);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [imported, setImported] = useState<EngineeringTable | null>(null);
+
   const choose = async (source: File) => {
     if (!/\.(csv|xlsx)$/i.test(source.name)) { toast.error('Escolha um arquivo CSV ou XLSX.'); return; }
     try {
       const workbook = XLSX.read(await source.arrayBuffer(), { type: 'array', cellDates: true });
       const firstSheet = workbook.SheetNames[0];
-      if (!firstSheet) throw new Error('A planilha não contém uma aba legível.');
-      const sheet = workbook.Sheets[firstSheet];
-      if (!sheet) throw new Error('A planilha não contém uma aba legível.');
-      const parsed = XLSX.utils.sheet_to_json<RecordRow>(sheet, { defval: '' });
-      const firstRow = parsed[0];
-      if (!firstRow) throw new Error('O arquivo não contém registros.');
-      const sourceFields = Object.keys(firstRow);
-      setRows(parsed);
-      setMapping(Object.fromEntries(sourceFields.map(field => [field, importTargets.includes(field) ? field : ''])));
+      if (!firstSheet || !workbook.Sheets[firstSheet]) throw new Error('A planilha não contém uma aba legível.');
+      // Ler como matriz para detectar cabeçalhos abaixo de linhas de título/grupo
+      // (comuns em planilhas de engenharia com células mescladas).
+      const matrix = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[firstSheet]!, {
+        header: 1, defval: '', blankrows: false, raw: true
+      });
+      if (!matrix.length) throw new Error('O arquivo não contém registros.');
+
+      const nonEmpty = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== '';
+      const headerCandidates = matrix.slice(0, Math.min(matrix.length, 40)).map((row, index) => {
+        const values = row.filter(nonEmpty);
+        const normalized = values.map(value => normalize(String(value)).replace(/[^a-z0-9]/g, ''));
+        const textCount = values.filter(value => typeof value === 'string' && Number.isNaN(Number(String(value).replace(',', '.')))).length;
+        const uniqueCount = new Set(normalized).size;
+        const engineeringTerms = /^(obra|nomeobra|data|largura|larguram|vao|vaom|vaolivre|span|secao|elemento|tipo|tipoponte|tipodeponte|comprimento|altura|area|volume|peso|taxas|codigo|id|hviga|laje|af|pap|em|pf)$/;
+        const recognized = normalized.filter(value => engineeringTerms.test(value) || /(largura|vao|span|secao|obra|data|compr|altura|area|volume|peso|ponte|elemento|taxa|codigo)/.test(value)).length;
+        const next = matrix[index + 1] ?? [];
+        const nextFilled = next.filter(nonEmpty).length;
+        const nextNumeric = next.filter(value => typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(String(value).replace(',', '.'))))).length;
+        const density = values.length / Math.max(row.length, 1);
+        const score = recognized * 12 + values.length * 2 + textCount + uniqueCount + Math.round(density * 5) + Math.min(nextFilled, values.length) + nextNumeric * 0.5;
+        return { index, values, score };
+      }).filter(candidate => candidate.values.length >= 2);
+      if (!headerCandidates.length) throw new Error('Não foram encontrados cabeçalhos na planilha.');
+
+      // Cabeçalhos de engenharia recebem peso maior que títulos de grupos
+      // (ex.: "Dados Geométricos") e linhas de apresentação acima da tabela.
+      const header = headerCandidates.sort((a, b) => b.score - a.score || b.index - a.index)[0]!;
+      const headers: string[] = [];
+      const used = new Set<string>();
+      for (let index = 0; index < matrix[header.index]!.length; index++) {
+        const raw = matrix[header.index]![index];
+        let name = nonEmpty(raw) ? String(raw).trim() : `Coluna ${index + 1}`;
+        if (used.has(normalize(name))) name = `${name} ${index + 1}`;
+        used.add(normalize(name));
+        headers.push(name);
+      }
+      const parsed: Record<string, unknown>[] = matrix.slice(header.index + 1)
+        .filter(row => row.some(nonEmpty))
+        .map(row => Object.fromEntries(headers.map((name, index) => [name, row[index] ?? ''])));
+      if (!parsed.length) throw new Error('O cabeçalho foi identificado, mas não há registros abaixo dele.');
+      const sourceFields = headers;
+      if (!sourceFields.length) throw new Error('Não foram encontrados cabeçalhos na planilha.');
+      const findField = (aliases: string[]) => sourceFields.find(field => aliases.includes(normalize(field).replace(/[^a-z0-9]/g, '')));
+      const bridgeType = findField(['tipoponte', 'tipodeponte', 'ponte', 'tipoobra', 'tipodeobra']);
+      const span = findField(['vao', 'vaom', 'vaolivre', 'vaolivrem', 'span', 'spanm', 'comprimentom']);
+      const width = findField(['largura', 'larguram', 'width', 'widthm']);
+      const normalizedRows = parsed.map(sourceRow => {
+        const row: RecordRow = {};
+        for (const field of sourceFields) row[field] = convertCell(sourceRow[field]);
+        if (bridgeType && !sourceFields.includes('tipo_ponte')) row['tipo_ponte'] = convertCell(sourceRow[bridgeType]);
+        if (span && !sourceFields.includes('vao_m')) row['vao_m'] = convertCell(sourceRow[span]);
+        if (width && !sourceFields.includes('largura_m')) row['largura_m'] = convertCell(sourceRow[width]);
+        return row;
+      });
+      const schema = sourceFields.map(field => ({ name: field, data_type: field === bridgeType ? 'text' as const : field === span || field === width ? 'decimal' as const : inferType(parsed.map(row => row[field])) }));
+      for (const [canonical, sourceField] of [['tipo_ponte', bridgeType], ['vao_m', span], ['largura_m', width]] as const) {
+        if (sourceField && !sourceFields.includes(canonical)) schema.push({ name: canonical, data_type: canonical === 'tipo_ponte' ? 'text' : 'decimal' });
+      }
+      setRows(normalizedRows);
+      setColumns(schema);
       setFile(source.name);
-      toast.success('Arquivo lido localmente.', { description: `${parsed.length} registros carregados para validação. Nenhum dado foi enviado.` });
+      setTableName(source.name.replace(/\.(csv|xlsx)$/i, '').replace(/[_-]+/g, ' ').trim() || 'Tabela importada');
+      setConfirmOpen(true);
+      toast.success('Dados identificados automaticamente.', { description: `${normalizedRows.length} registros e ${schema.length} colunas reconhecidos.` });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível ler o arquivo.');
+    } finally {
+      if (fileRef.current) fileRef.current.value = '';
     }
   };
-  const downloadTemplate = () => {
-    const sheet = XLSX.utils.aoa_to_sheet([importTargets]);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, sheet, 'Dados técnicos');
-    XLSX.writeFile(workbook, 'modelo_importacao_cio.xlsx');
-  };
-  const next = () => {
-    if (step === 0 && !file) { toast.error('Selecione um arquivo CSV ou XLSX.'); return; }
-    if (step === 2 && (result.missing.length || result.repeated.length)) { toast.error(result.missing.length ? 'Mapeie todos os campos obrigatórios antes de continuar.' : 'Cada campo de destino pode ser usado apenas uma vez.'); return; }
-    if (step === 3 && result.errors.length && !skipInvalid) { toast.error('Existem linhas inválidas. Ative “Ignorar linhas inválidas” para continuar.'); return; }
-    setStep(Math.min(5, step + 1));
-  };
   const performImport = async () => {
-    if (!name.trim()) { toast.error('Informe um nome para a tabela.'); return; }
-    if (demo.tables.some(t => t.name.toLowerCase() === name.trim().toLowerCase())) { toast.error('Esse nome já existe. Escolha outro para a nova tabela.'); return; }
-    if (!result.rows.length || result.missing.length || result.repeated.length || (!skipInvalid && result.errors.length)) { toast.error('Revise a validação antes de confirmar.'); return; }
-    setBusy(true); setProgress(100);
+    if (!tableName.trim()) { toast.error('Informe um nome para a tabela.'); return; }
+    if (demo.tables.some(table => table.name.toLocaleLowerCase('pt-BR') === tableName.trim().toLocaleLowerCase('pt-BR'))) {
+      toast.error('Já existe uma tabela com esse nome. Altere o nome antes de confirmar.'); return;
+    }
+    setBusy(true);
+    const table: EngineeringTable = {
+      id: `local-${Date.now()}`, name: tableName.trim(), collection: collections.includes('Infraestrutura') ? 'Infraestrutura' : collections[0]!,
+      description: `Importação automática de ${file}. Colunas originais preservadas.`,
+      rows, columns, source: file.toLowerCase().endsWith('.csv') ? 'CSV' : 'XLSX',
+      status: 'Validada', updated: new Date().toLocaleDateString('pt-BR')
+    };
     try {
-      const table: EngineeringTable = { id: `local-${Date.now()}`, name: name.trim(), collection, description: `Importado localmente de ${file}.`, rows: result.rows, source: file.toLowerCase().endsWith('.csv') ? 'CSV' : 'XLSX', status: 'Validada', updated: new Date().toLocaleDateString('pt-BR') };
-      const nextTables = [table, ...demo.tables];
-      const saved = await demo.persistTables(nextTables);
-      if (!saved.ok) throw new Error(saved.error || 'Falha ao gravar no SQLite.');
-      const persistedTables = saved.tables ?? nextTables;
-      const persistedTable = persistedTables[0] ?? table;
-      demo.setTables(persistedTables);
-      demo.selectTable(persistedTable);
-      setImported(persistedTable); setStep(5);
-      toast.success('Importação concluída. Os dados foram gravados na base local.');
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível gravar a tabela na base local.'); }
-    finally { setBusy(false); }
+      const next = [table, ...demo.tables];
+      const saved = await demo.persistTables(next);
+      if (!saved.ok) throw new Error(saved.error || 'Não foi possível gravar na base local.');
+      const persisted = saved.tables ?? next;
+      const stored = persisted.find(item => item.id === table.id) ?? persisted[0]!;
+      demo.setTables(persisted);
+      demo.selectTable(stored);
+      setImported(stored);
+      setConfirmOpen(false);
+      toast.success('Tabela importada e salva na base local.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Falha ao importar a tabela.');
+    } finally { setBusy(false); }
   };
-  const reset = () => { setStep(0); setFile(''); setRows([]); setImported(null); setName('Nova tabela importada'); setProgress(0); };
+  const reset = () => { setFile(''); setRows([]); setColumns([]); setImported(null); setTableName(''); };
+
   return <>
-    <PageHeading eyebrow="ENTRADA DE INFORMAÇÕES" title="Importar dados" description="Da planilha à análise, com estrutura e confiança."><Badge tone="blue">Base local SQLite</Badge></PageHeading>
-    <div className="import-stepper">{stepNames.map((label, i) => <div className={`step ${step === i ? 'current' : ''} ${step > i ? 'complete' : ''}`} key={label}><span>{step > i ? <Check size={15}/> : i + 1}</span><strong>{label}</strong>{i < 5 && <ChevronRight size={14}/>}</div>)}</div>
-    <section className="import-panel"><div className="import-panel-heading"><span className="eyebrow">ETAPA {String(step + 1).padStart(2, '0')} DE 06</span><h2>{['Selecione sua fonte de dados', 'Confira a estrutura do arquivo', 'Conecte suas colunas aos campos técnicos', 'Verifique a qualidade dos registros', 'Tudo pronto para importar?', 'Sua tabela já está na base local'][step]}</h2><p>{['CSV ou XLSX. O arquivo é lido e validado inteiramente nesta estação.', 'Visualize as primeiras linhas antes de definir o mapeamento.', 'Os campos obrigatórios garantem que os registros possam ser identificados.', 'Resolva os avisos e escolha como tratar duplicados e linhas inválidas.', 'Confira as informações. Nenhum dado será enviado a um servidor.', 'Os registros validados estão disponíveis no catálogo e na análise.'][step]}</p></div>
-    {step === 0 && <><input ref={fileRef} type="file" accept=".csv,.xlsx" className="visually-hidden" aria-label="Selecionar arquivo CSV ou XLSX" onChange={e => { const f = e.target.files?.[0]; if (f) void choose(f); }}/><div className={`dropzone ${dragging ? 'dragging' : ''}`} onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={e => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f) void choose(f); }}><span className="upload-symbol"><Upload size={28}/></span><h3>Arraste sua planilha até aqui</h3><p>ou selecione um arquivo no seu computador</p><Button variant="primary" onClick={() => fileRef.current?.click()}><Upload size={16}/>Selecionar arquivo</Button><small>Formatos aceitos: .csv e .xlsx · Nenhum upload real</small></div>{file && <div className="selected-file"><FileSpreadsheet size={21}/><span><strong>{file}</strong><small>{rows.length} registros · arquivo lido localmente</small></span><Badge tone="green">Carregado</Badge><button aria-label="Remover arquivo" onClick={() => { setFile(''); setRows([]); }}><X size={16}/></button></div>}<div className="sample-file-card"><FileSpreadsheet size={24}/><div><strong>Precisa de um modelo de planilha?</strong><p>Baixe os cabeçalhos aceitos para preencher com seus dados.</p></div><Button onClick={() => downloadTemplate()}>Baixar modelo de importação<ArrowUpRight size={15}/></Button></div></>}
-    {step === 1 && <><div className="file-summary"><FileSpreadsheet size={20}/><strong>{file}</strong><Badge>{rows.length} linhas</Badge><Badge>{Object.keys(rows[0] ?? {}).length} colunas</Badge><Badge tone="blue">Arquivo local</Badge></div><div className="import-preview"><DataGrid rows={rows.slice(0, 6)}/></div><p className="info-text">Prévia de 6 das {rows.length} linhas do arquivo selecionado.</p></>}
-    {step === 2 && <><div className="mapping-table"><div className="mapping-head"><span>COLUNA DE ORIGEM</span><span>EXEMPLO</span><span>CAMPO DE DESTINO</span></div>{Object.keys(rows[0] ?? {}).map(field => <div className="mapping-row" key={field}><strong>{field}</strong><span>{String(rows[0]?.[field] ?? '—')}</span><label className="mapping-target"><select aria-label={`Mapear ${field}`} value={mapping[field] ?? ''} onChange={e => setMapping(prev => ({ ...prev, [field]: e.target.value }))}><option value="">Não importar</option>{importTargets.map(target => <option key={target} value={target}>{fieldLabel(target)}{requiredTargets.includes(target) ? ' *' : ''}</option>)}</select>{requiredTargets.includes(mapping[field] ?? '') && <Badge tone="blue">Obrigatório</Badge>}</label></div>)}</div>{result.missing.length > 0 && <div className="inline-error" role="alert">Campos obrigatórios sem mapeamento: {result.missing.map(fieldLabel).join(', ')}.</div>}{result.repeated.length > 0 && <div className="inline-error" role="alert">Um campo de destino está mapeado mais de uma vez.</div>}</>}
-    {step === 3 && <><div className="validation-stats"><div className="validation-good"><CircleCheck size={22}/><strong>{result.rows.length}</strong><span>registros válidos</span></div><div className="validation-warning"><CopySymbol/><strong>{result.duplicates}</strong><span>duplicado(s)</span></div><div className="validation-error"><AlertTriangle size={22}/><strong>{result.errors.length}</strong><span>linha(s) inválida(s)</span></div></div><div className="validation-options"><label>Identificações duplicadas<select value={policy} onChange={e => setPolicy(e.target.value as 'ignore' | 'replace')}><option value="ignore">Ignorar duplicados (manter primeiro)</option><option value="replace">Substituir pelo último registro</option></select></label><label className="check-label"><input type="checkbox" checked={skipInvalid} onChange={e => setSkipInvalid(e.target.checked)}/>Ignorar linhas inválidas na importação</label></div><div className="validation-message"><AlertTriangle size={18}/><div><strong>Uma linha precisa de atenção</strong>{result.errors.map(error => <p key={error.row}>Linha {error.row}: {error.message}</p>)}<p>Ao ignorá-la, os demais registros poderão ser importados normalmente.</p></div></div><SupportDetails>{JSON.stringify({ source: 'LOCAL_FILE', total: rows.length, errors: result.errors, duplicates: result.duplicates, policy }, null, 2)}</SupportDetails></>}
-    {step === 4 && <><div className="confirm-import"><label>Nome da tabela *<input value={name} onChange={e => setName(e.target.value)} placeholder="Nome da nova tabela" maxLength={80}/></label><label>Coleção técnica<select value={collection} onChange={e => setCollection(e.target.value)}>{collections.map(c => <option key={c}>{c}</option>)}</select></label><div className="import-summary"><Database size={21}/><span><strong>{result.rows.length} registros serão adicionados</strong><small>{result.duplicates} duplicado(s) tratado(s) · {result.errors.length} linha(s) ignorada(s)</small></span><Badge tone="green">Validado</Badge></div><p className="info-text">A nova tabela será selecionada automaticamente em Análise de engenharia. Os dados são gravados na base SQLite local.</p></div>{busy && <div className="import-progress" role="status"><div><LoaderCircle className="spinning" size={17}/><span>Organizando os registros...</span><strong>{progress}%</strong></div><progress value={progress} max={100}/></div>}</>}
-    {step === 5 && <div className="import-success"><span><CircleCheck size={42}/></span><Badge tone="green">Importação concluída</Badge><h2>Dados organizados. Prontos para analisar.</h2><p><strong>{imported?.name}</strong> foi adicionada à coleção {imported?.collection}.</p><div className="success-summary"><div><strong>{imported?.rows.length}</strong><small>registros importados</small></div><div><strong>{result.duplicates}</strong><small>duplicados tratados</small></div><div><strong>{result.errors.length}</strong><small>linhas ignoradas</small></div></div><div className="heading-actions"><Link to="/" className="btn btn-secondary">Ver no catálogo</Link><Button variant="primary" onClick={() => navigate({ to: '/analise' })}>Analisar tabela<ArrowUpRight size={15}/></Button></div><button className="text-link" onClick={reset}>Importar outra tabela</button></div>}
-    {step < 5 && <div className="import-actions"><span><ShieldIcon/> Somente nesta estação · sem envio de arquivos</span><div>{step > 0 && <Button disabled={busy} onClick={() => setStep(step - 1)}><ChevronLeft size={15}/>Voltar</Button>}{step < 4 ? <Button variant="primary" onClick={next} disabled={step === 0 && !file}>Continuar<ChevronRight size={15}/></Button> : <Button variant="primary" onClick={performImport} disabled={busy}>{busy ? 'Importando...' : 'Confirmar importação'}<Check size={15}/></Button>}</div></div>}
+    <PageHeading eyebrow="ENTRADA DE INFORMAÇÕES" title="Importar dados" description="Selecione uma planilha. O CIO identifica os dados e prepara a tabela automaticamente."><Badge tone="blue">Base local SQLite</Badge></PageHeading>
+    <section className="import-panel import-automatic-panel">
+      <div className="import-panel-heading"><span className="eyebrow">IMPORTAÇÃO AUTOMÁTICA</span><h2>Escolha uma tabela para importar</h2><p>Arquivos CSV e XLSX são lidos nesta estação. Cabeçalhos, tipos de dados e campos de engenharia são reconhecidos automaticamente.</p></div>
+      <input ref={fileRef} type="file" accept=".csv,.xlsx" className="visually-hidden" aria-label="Selecionar arquivo CSV ou XLSX" onChange={event => { const selected = event.target.files?.[0]; if (selected) void choose(selected); }}/>
+      {!imported ? <div className={`dropzone ${dragging ? 'dragging' : ''}`} onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={event => { event.preventDefault(); setDragging(false); const selected = event.dataTransfer.files[0]; if (selected) void choose(selected); }}>
+        <span className="upload-symbol"><Upload size={28}/></span><h3>Arraste sua planilha até aqui</h3><p>ou selecione um arquivo no computador</p><Button variant="primary" onClick={() => fileRef.current?.click()}><Upload size={16}/>Importar tabela</Button><small>Formatos aceitos: .csv e .xlsx · Arquivo processado localmente</small>
+      </div> : <div className="import-success"><span><CircleCheck size={42}/></span><Badge tone="green">Importação concluída</Badge><h2>Tabela pronta para trabalhar.</h2><p><strong>{imported.name}</strong> foi salva no projeto, com {imported.rows.length} registros e {imported.columns?.length ?? 0} colunas.</p><div className="heading-actions"><Button onClick={reset}><X size={14}/>Importar outra tabela</Button><Button variant="primary" onClick={() => navigate({ to: '/analise' })}>Abrir análise<ArrowUpRight size={15}/></Button></div></div>}
+      <div className="import-actions"><span><Database size={13}/> Dados preservados na base SQLite local</span><span>Reconhecimento automático · sem mapeamento manual</span></div>
     </section>
+    <Modal open={confirmOpen} onClose={() => { if (!busy) setConfirmOpen(false); }} title="Confirmar importação" description="O CIO identificou os dados da planilha. Deseja continuar?">
+      <div className="file-summary"><FileSpreadsheet size={22}/><strong>{file}</strong><Badge tone="green">Identificado</Badge></div>
+      <div className="confirm-import"><label>Nome da tabela<input value={tableName} onChange={event => setTableName(event.target.value)} maxLength={100}/></label><div className="import-summary"><Database size={20}/><span><strong>{rows.length} registros identificados</strong><small>{columns.length} colunas preservadas · campos de ponte, vão e largura detectados quando disponíveis</small></span></div></div>
+      <div className="modal-actions"><Button type="button" onClick={() => setConfirmOpen(false)} disabled={busy}><X size={14}/>Cancelar</Button><Button type="button" variant="primary" onClick={() => void performImport()} disabled={busy}>{busy ? 'Importando...' : 'Sim, continuar'}<ArrowUpRight size={15}/></Button></div>
+    </Modal>
   </>;
 }
-function CopySymbol() { return <FileSpreadsheet size={22}/>; } function ShieldIcon() { return <Database size={13}/>; }

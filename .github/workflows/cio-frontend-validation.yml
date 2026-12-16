@@ -1,0 +1,44 @@
+name: CIO 0.4.0 — validação desktop sem publicação
+
+on:
+  push:
+    branches:
+      - "feature/cio-0.4.0-importacao-e-criacao-tabelas"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: TypeScript, React e WPF
+    runs-on: windows-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Compilar interface React
+        working-directory: desktop_ui/app
+        shell: pwsh
+        run: |
+          npm install --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Configurar .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restaurar projeto desktop
+        shell: pwsh
+        run: |
+          dotnet restore desktop/CIO.Desktop/CIO.Desktop.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compilar WPF sem publicar executável
+        shell: pwsh
+        run: |
+          dotnet build desktop/CIO.Desktop/CIO.Desktop.csproj -c Debug --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
