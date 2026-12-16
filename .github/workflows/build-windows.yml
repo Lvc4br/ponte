@@ -52,14 +52,8 @@ jobs:
           dotnet build desktop/CIO.Desktop/CIO.Desktop.csproj -c Release --no-restore
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Executar testes de regressao Python legados
-        shell: pwsh
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m pytest -q
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # A matriz completa de regressão Python roda no workflow "Testes automatizados".
+      # Evita repetir a mesma suíte antes do publish Windows.
 
       - name: Publicar CIO self-contained
         shell: pwsh
