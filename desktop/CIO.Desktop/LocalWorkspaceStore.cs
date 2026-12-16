@@ -57,6 +57,61 @@ internal sealed class LocalWorkspaceStore
             var cleared = JsonSerializer.SerializeToElement(store.SaveWorkspace(empty.RootElement));
             if (!cleared.GetProperty("ok").GetBoolean())
                 throw new InvalidOperationException("Não foi possível limpar os dados temporários do teste.");
+
+            var legacyRoot = temporaryRoot + "-legacy";
+            Directory.CreateDirectory(legacyRoot);
+            using (var legacyDb = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = Path.Combine(legacyRoot, "registros.sqlite3"),
+                Mode = SqliteOpenMode.ReadWriteCreate
+            }.ToString()))
+            {
+                legacyDb.Open();
+                using var seed = legacyDb.CreateCommand();
+                seed.CommandText = """
+                    CREATE TABLE records (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        payload TEXT NOT NULL,
+                        source_file TEXT,
+                        source_sheet TEXT
+                    );
+                    CREATE TABLE imported_excel_files (
+                        sha256 TEXT PRIMARY KEY,
+                        file_name TEXT NOT NULL,
+                        imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        record_count INTEGER NOT NULL
+                    );
+                    INSERT INTO records(payload, source_file, source_sheet)
+                    VALUES
+                        ('{"obra":"LEGADO-001","comprimento_m":15.5}', 'obras.xlsx', 'Planilha1'),
+                        ('{"obra":"LEGADO-002","comprimento_m":21.0}', 'obras.xlsx', 'Planilha1');
+                    INSERT INTO imported_excel_files(sha256, file_name, record_count)
+                    VALUES ('sha256-teste', 'obras.xlsx', 2);
+                    """;
+                seed.ExecuteNonQuery();
+            }
+
+            var migratedStore = new LocalWorkspaceStore(legacyRoot);
+            var migrated = JsonSerializer.SerializeToElement(migratedStore.LoadWorkspace());
+            var migratedTables = migrated.GetProperty("tables");
+            if (migratedTables.GetArrayLength() != 1 ||
+                migratedTables[0].GetProperty("rows").GetArrayLength() != 2 ||
+                migratedTables[0].GetProperty("rows")[0].GetProperty("obra").GetString() != "LEGADO-001")
+                throw new InvalidOperationException("A migração não preservou os registros da base anterior.");
+
+            using (var verifyLegacy = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = Path.Combine(legacyRoot, "registros.sqlite3"),
+                Mode = SqliteOpenMode.ReadOnly
+            }.ToString()))
+            {
+                verifyLegacy.Open();
+                using var verify = verifyLegacy.CreateCommand();
+                verify.CommandText = "SELECT (SELECT COUNT(*) FROM records), (SELECT COUNT(*) FROM imported_excel_files);";
+                using var reader = verify.ExecuteReader();
+                if (!reader.Read() || reader.GetInt64(0) != 2 || reader.GetInt64(1) != 1)
+                    throw new InvalidOperationException("A migração alterou ou removeu dados da base anterior.");
+            }
         }
         finally
         {
@@ -65,6 +120,8 @@ internal sealed class LocalWorkspaceStore
             SqliteConnection.ClearAllPools();
             if (Directory.Exists(temporaryRoot))
                 Directory.Delete(temporaryRoot, true);
+            if (Directory.Exists(temporaryRoot + "-legacy"))
+                Directory.Delete(temporaryRoot + "-legacy", true);
         }
     }
 
@@ -154,6 +211,8 @@ internal sealed class LocalWorkspaceStore
                 alter.CommandText = "ALTER TABLE workspace_columns ADD COLUMN formula TEXT;";
                 alter.ExecuteNonQuery();
             }
+            MigrateLegacyRecords(db);
+
             using var version = db.CreateCommand();
             version.CommandText = """
                 INSERT INTO ponte_schema_version(component, version) VALUES('workspace', 3)
@@ -161,6 +220,193 @@ internal sealed class LocalWorkspaceStore
                 """;
             version.ExecuteNonQuery();
         }
+    }
+
+    private static void MigrateLegacyRecords(SqliteConnection db)
+    {
+        using (var marker = db.CreateCommand())
+        {
+            marker.CommandText = "SELECT version FROM ponte_schema_version WHERE component='legacy_records_import';";
+            var applied = marker.ExecuteScalar();
+            if (applied is not null && applied is not DBNull && Convert.ToInt32(applied, CultureInfo.InvariantCulture) >= 1)
+                return;
+        }
+
+        using (var exists = db.CreateCommand())
+        {
+            exists.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='records' LIMIT 1;";
+            if (exists.ExecuteScalar() is null)
+            {
+                MarkLegacyMigration(db);
+                return;
+            }
+        }
+
+        var legacyColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var info = db.CreateCommand())
+        {
+            info.CommandText = "PRAGMA table_info(records);";
+            using var reader = info.ExecuteReader();
+            while (reader.Read()) legacyColumns.Add(reader.GetString(1));
+        }
+        if (!legacyColumns.Contains("payload"))
+        {
+            MarkLegacyMigration(db);
+            return;
+        }
+
+        var selectSourceFile = legacyColumns.Contains("source_file") ? "source_file" : "NULL";
+        var selectSourceSheet = legacyColumns.Contains("source_sheet") ? "source_sheet" : "NULL";
+        var legacyRows = new List<(long Id, string Payload, string? SourceFile, string? SourceSheet)>();
+        using (var read = db.CreateCommand())
+        {
+            read.CommandText = $"SELECT id, payload, {selectSourceFile}, {selectSourceSheet} FROM records ORDER BY id;";
+            using var reader = read.ExecuteReader();
+            while (reader.Read())
+                legacyRows.Add((
+                    reader.GetInt64(0),
+                    reader.IsDBNull(1) ? "{}" : reader.GetString(1),
+                    reader.IsDBNull(2) ? null : reader.GetString(2),
+                    reader.IsDBNull(3) ? null : reader.GetString(3)));
+        }
+
+        if (legacyRows.Count == 0)
+        {
+            MarkLegacyMigration(db);
+            return;
+        }
+
+        using var transaction = db.BeginTransaction();
+        try
+        {
+            long projectId;
+            using (var project = db.CreateCommand())
+            {
+                project.Transaction = transaction;
+                project.CommandText = "SELECT id FROM workspace_projects WHERE name=$name LIMIT 1;";
+                project.Parameters.AddWithValue("$name", "Infraestrutura");
+                var found = project.ExecuteScalar();
+                if (found is not null && found is not DBNull)
+                    projectId = Convert.ToInt64(found, CultureInfo.InvariantCulture);
+                else
+                {
+                    using var create = db.CreateCommand();
+                    create.Transaction = transaction;
+                    create.CommandText = "INSERT INTO workspace_projects(name, description) VALUES($name, $description); SELECT last_insert_rowid();";
+                    create.Parameters.AddWithValue("$name", "Infraestrutura");
+                    create.Parameters.AddWithValue("$description", "Registros preservados da base local da versão anterior do CIO.");
+                    projectId = Convert.ToInt64(create.ExecuteScalar(), CultureInfo.InvariantCulture);
+                }
+            }
+
+            long tableId;
+            using (var table = db.CreateCommand())
+            {
+                table.Transaction = transaction;
+                table.CommandText = "SELECT id FROM workspace_tables WHERE project_id=$project AND name=$name LIMIT 1;";
+                table.Parameters.AddWithValue("$project", projectId);
+                table.Parameters.AddWithValue("$name", "Dados migrados da versão anterior");
+                var found = table.ExecuteScalar();
+                if (found is not null && found is not DBNull)
+                    tableId = Convert.ToInt64(found, CultureInfo.InvariantCulture);
+                else
+                {
+                    using var create = db.CreateCommand();
+                    create.Transaction = transaction;
+                    create.CommandText = """
+                        INSERT INTO workspace_tables(project_id, name, description)
+                        VALUES($project, $name, $description);
+                        SELECT last_insert_rowid();
+                        """;
+                    create.Parameters.AddWithValue("$project", projectId);
+                    create.Parameters.AddWithValue("$name", "Dados migrados da versão anterior");
+                    create.Parameters.AddWithValue("$description", "Registros importados automaticamente sem excluir a tabela records original.");
+                    tableId = Convert.ToInt64(create.ExecuteScalar(), CultureInfo.InvariantCulture);
+                }
+            }
+
+            foreach (var legacy in legacyRows)
+            {
+                var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+                try
+                {
+                    using var document = JsonDocument.Parse(legacy.Payload);
+                    if (document.RootElement.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (var property in document.RootElement.EnumerateObject())
+                            values[property.Name] = property.Value.Clone();
+                    }
+                    else
+                    {
+                        values["conteudo_original"] = document.RootElement.Clone();
+                    }
+                }
+                catch (JsonException)
+                {
+                    values["conteudo_original"] = JsonSerializer.SerializeToElement(legacy.Payload);
+                }
+
+                values["registro_legado_id"] = JsonSerializer.SerializeToElement(legacy.Id);
+                if (!string.IsNullOrWhiteSpace(legacy.SourceFile) && !values.ContainsKey("arquivo_origem"))
+                    values["arquivo_origem"] = JsonSerializer.SerializeToElement(legacy.SourceFile);
+                if (!string.IsNullOrWhiteSpace(legacy.SourceSheet) && !values.ContainsKey("aba_origem"))
+                    values["aba_origem"] = JsonSerializer.SerializeToElement(legacy.SourceSheet);
+
+                foreach (var field in values.Keys)
+                {
+                    using var ensureColumn = db.CreateCommand();
+                    ensureColumn.Transaction = transaction;
+                    ensureColumn.CommandText = """
+                        INSERT OR IGNORE INTO workspace_columns(table_id, name, data_type, position)
+                        VALUES($table, $name, $type,
+                            (SELECT COALESCE(MAX(position)+1, 0) FROM workspace_columns WHERE table_id=$table));
+                        """;
+                    ensureColumn.Parameters.AddWithValue("$table", tableId);
+                    ensureColumn.Parameters.AddWithValue("$name", field);
+                    ensureColumn.Parameters.AddWithValue("$type", values[field].ValueKind switch
+                    {
+                        JsonValueKind.Number => "decimal",
+                        JsonValueKind.True or JsonValueKind.False => "boolean",
+                        JsonValueKind.Object or JsonValueKind.Array => "json",
+                        _ => "text"
+                    });
+                    ensureColumn.ExecuteNonQuery();
+                }
+
+                using var insert = db.CreateCommand();
+                insert.Transaction = transaction;
+                insert.CommandText = "INSERT INTO workspace_records(table_id, values_json) VALUES($table, $values);";
+                insert.Parameters.AddWithValue("$table", tableId);
+                insert.Parameters.AddWithValue("$values", JsonSerializer.Serialize(values));
+                insert.ExecuteNonQuery();
+            }
+
+            using (var marker = db.CreateCommand())
+            {
+                marker.Transaction = transaction;
+                marker.CommandText = """
+                    INSERT INTO ponte_schema_version(component, version) VALUES('legacy_records_import', 1)
+                    ON CONFLICT(component) DO UPDATE SET version=MAX(version, excluded.version);
+                    """;
+                marker.ExecuteNonQuery();
+            }
+            transaction.Commit();
+        }
+        catch
+        {
+            transaction.Rollback();
+            throw;
+        }
+    }
+
+    private static void MarkLegacyMigration(SqliteConnection db)
+    {
+        using var marker = db.CreateCommand();
+        marker.CommandText = """
+            INSERT INTO ponte_schema_version(component, version) VALUES('legacy_records_import', 1)
+            ON CONFLICT(component) DO UPDATE SET version=MAX(version, excluded.version);
+            """;
+        marker.ExecuteNonQuery();
     }
 
     public object LoadWorkspace()
