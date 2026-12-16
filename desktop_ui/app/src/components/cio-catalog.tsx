@@ -154,7 +154,8 @@ export function CatalogPage() {
     const requiredWidth = Math.max(fields.length, startCol + Math.max(...pasted.map(row => row.length)));
     const nextFields = Array.from({ length: requiredWidth }, (_, index) => fields[index] ?? (freeform ? columnLetter(index) : `Coluna ${index + 1}`));
     if (nextFields.length > fields.length) {
-      setGridTable(previous => previous ? { ...previous, columns: nextFields.map(name => ({ name, data_type: 'text' as const })) } : previous);
+      const addedColumns = nextFields.slice(fields.length).map(name => ({ name, data_type: 'text' as const }));
+      setGridTable(previous => previous ? { ...previous, columns: [...(previous.columns ?? fields.map(name => ({ name, data_type: 'text' as const }))), ...addedColumns] } : previous);
     }
     setGridRows(previous => {
       const next = previous.map(row => ({ ...row }));
