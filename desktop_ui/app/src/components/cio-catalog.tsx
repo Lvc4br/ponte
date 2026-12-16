@@ -29,7 +29,7 @@ export function CatalogPage() {
   const [recordValues, setRecordValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
-  const saveTables = async (next: EngineeringTable[], success: string) => {
+  const saveTables = async (next: EngineeringTable[], success: string): Promise<EngineeringTable[] | null> => {
     setSaving(true);
     const result = await demo.persistTables(next);
     setSaving(false);
