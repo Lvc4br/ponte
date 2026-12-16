@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Pencil, Save, X, Table2 } from 'lucide-react';
 import { useDemo } from './cio-context';
-import { Button, Badge, Modal, EmptyState } from './cio-ui';
+import { Button, Modal, EmptyState } from './cio-ui';
 import { formatNumber, type EngineeringTable } from '@/lib/cio-model';
 
 export function CatalogPage() {
@@ -59,7 +59,7 @@ export function CatalogPage() {
             <td><span className="catalog-simple-name"><Table2 size={16}/><strong>{table.name}</strong></span></td>
             <td className="numeric mono">{formatNumber(table.rows.length)}</td>
             <td className="date-cell">{table.updated}</td>
-            <td className="actions-cell"><Button size="sm" onClick={() => openEditor(table)}><Pencil size={14}/>Editar</Button></td>
+            <td className="actions-cell"><Button onClick={() => openEditor(table)}><Pencil size={14}/>Editar</Button></td>
           </tr>)}</tbody>
         </table>
       </div>}
