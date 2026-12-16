@@ -118,7 +118,8 @@ export function AnalysisPage() {
       </div>
       {filtersOpen && <div className="filter-panel-body">
         <div className="dataset-row analysis-dataset-row"><DatasetSelectors/></div>
-        <div className="dataset-row analysis-dataset-row bridge-type-row"><label className="analysis-table-selector">Tipo de ponte<select aria-label="Tipo de ponte" value={workType} disabled={!bridgeTypeField} onChange={event => setWorkType(event.target.value)}><option value="">Todos os tipos</option>{bridgeTypes.map(value => <option key={value} value={value}>{value}</option>)}</select></label></div>\n        <div className="numeric-filter-row analysis-dimension-filters">
+        <div className="dataset-row analysis-dataset-row bridge-type-row"><label className="analysis-table-selector">Tipo de ponte<select aria-label="Tipo de ponte" value={workType} disabled={!bridgeTypeField} onChange={event => setWorkType(event.target.value)}><option value="">Todos os tipos</option>{bridgeTypes.map(value => <option key={value} value={value}>{value}</option>)}</select></label></div>
+        <div className="numeric-filter-row analysis-dimension-filters">
           {dimensionFilters.map((item, index) => <div className={`numeric-filter dimension-filter dimension-filter--${item.tone} ${item.filter.min !== '' && item.filter.max !== '' && Number(item.filter.min) > Number(item.filter.max) ? 'invalid-filter' : ''}`} key={item.tone}>
             <div className="dimension-filter-heading">
               <label htmlFor={`analysis-${item.tone}-min`}>{item.label} <span>(m)</span></label>
