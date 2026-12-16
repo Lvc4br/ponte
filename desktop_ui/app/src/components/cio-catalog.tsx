@@ -90,7 +90,7 @@ export function CatalogPage() {
   const removeGridColumn = (field: string) => {
     if (!gridTable) return;
     if (fields.length <= 1) { toast.error('A tabela precisa manter pelo menos uma coluna.'); return; }
-    setGridTable(previous => previous ? { ...previous, columns: (previous.columns ?? []).filter(column => column.name !== field) } : previous);
+    setGridTable(previous => previous ? { ...previous, columns: (previous.columns ?? fields.map(name => ({ name, data_type: 'text' as const }))).filter(column => column.name !== field) } : previous);
     setGridRows(previous => previous.map(row => { const copy = { ...row }; delete copy[field]; return copy; }));
   };
   const saveGrid = async () => {
@@ -116,14 +116,13 @@ export function CatalogPage() {
   };
   const deleteTable = async () => {
     if (!deleting) return;
-    const remaining = tables.filter(table => table.id !== deleting.id);
-    const persisted = await saveTables(remaining, 'Tabela excluída da base local.');
-    if (persisted) {
-      if (demo.selectedId === deleting.id) {
-        const first = persisted[0];
-        if (first) demo.selectTable(first);
-      }
+    const removed = await demo.removeTables([deleting.id]);
+    if (removed) {
+      toast.success('Tabela excluída da base local.');
+      setTables(tables.filter(table => table.id !== deleting.id));
       setDeleting(null);
+    } else {
+      toast.error('Não foi possível excluir a tabela da base local.');
     }
   };
 
