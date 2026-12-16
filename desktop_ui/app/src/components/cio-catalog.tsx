@@ -4,20 +4,6 @@ import { Pencil, Save, X, Table2, Plus, Trash2, Rows3, Columns3 } from 'lucide-r
 import { useDemo } from './cio-context';
 import { Button, Modal, EmptyState } from './cio-ui';
 import { formatNumber, type EngineeringTable, type EngineeringColumn, type RecordRow } from '@/lib/cio-model';
-const parseColumns = (source: string): EngineeringColumn[] => {
-  const names = source.split(/[,;\n]+/).map(value => value.trim()).filter(Boolean);
-  const seen = new Set<string>();
-  return names.map(item => {
-    const [rawName, rawType] = item.split(':').map(value => value.trim());
-    const name = rawName ?? '';
-    const key = name.toLocaleLowerCase('pt-BR');
-    if (!name || seen.has(key)) return null;
-    seen.add(key);
-    const type = rawType?.toLowerCase();
-    return { name, data_type: type === 'numero' || type === 'decimal' || type === 'number' ? 'decimal' : type === 'inteiro' || type === 'integer' ? 'integer' : type === 'booleano' || type === 'boolean' ? 'boolean' : 'text' } as EngineeringColumn;
-  }).filter((column): column is EngineeringColumn => column !== null);
-};
-
 export function CatalogPage() {
   const demo = useDemo();
   const { tables, setTables } = demo;
@@ -28,7 +14,8 @@ export function CatalogPage() {
   const [newColumn, setNewColumn] = useState('');
   const [deleting, setDeleting] = useState<EngineeringTable | null>(null);
   const [form, setForm] = useState({ name: '', description: '' });
-  const [createForm, setCreateForm] = useState({ name: '', columns: 'id:text\nnome_obra:text\ntipo_ponte:text\nvao_m:decimal\nlargura_m:decimal' });
+  const [createName, setCreateName] = useState('');
+  const [createGrid, setCreateGrid] = useState<string[][]>(() => Array.from({ length: 11 }, () => Array(6).fill('')));
   const [saving, setSaving] = useState(false);
 
   const saveTables = async (next: EngineeringTable[], success: string): Promise<EngineeringTable[] | null> => {
@@ -52,18 +39,66 @@ export function CatalogPage() {
     if (await saveTables(next, 'Tabela atualizada na base local.')) setEditing(null);
   };
   const create = async () => {
-    const name = createForm.name.trim();
-    const columns = parseColumns(createForm.columns);
+    const name = createName.trim();
     if (!name) { toast.error('Informe o nome da tabela.'); return; }
-    if (!columns.length) { toast.error('Informe pelo menos uma coluna.'); return; }
     if (tables.some(table => table.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) { toast.error('Já existe uma tabela com esse nome.'); return; }
-    const table: EngineeringTable = { id: `local-${Date.now()}`, name, collection: '', description: 'Tabela criada manualmente.', columns, rows: [], source: 'LOCAL', status: 'Validada', updated: new Date().toLocaleDateString('pt-BR') };
-    const persisted = await saveTables([table, ...tables], 'Tabela criada na base local.');
+    const header = (createGrid[0] ?? []).map(value => value.trim());
+    const used = new Set<string>();
+    const columns = header.map((value, index) => {
+      const columnName = value || `Coluna ${index + 1}`;
+      const key = columnName.toLocaleLowerCase('pt-BR');
+      if (used.has(key)) return null;
+      used.add(key);
+      const values = createGrid.slice(1).map(row => row[index]?.trim() ?? '').filter(Boolean);
+      const numeric = values.length > 0 && values.every(value => Number.isFinite(Number(value.replace(',', '.'))));
+      return { name: columnName, data_type: numeric ? 'decimal' as const : 'text' as const };
+    });
+    if (columns.some(column => column === null)) { toast.error('Existem nomes de colunas repetidos.'); return; }
+    if (!columns.length || !columns.some(Boolean)) { toast.error('Preencha pelo menos um cabeçalho na primeira linha.'); return; }
+    const rows = createGrid.slice(1).filter(row => row.some(value => value.trim() !== '')).map(row =>
+      Object.fromEntries(columns.map((column, index) => {
+        const value = row[index] ?? '';
+        if (column!.data_type === 'decimal' && value.trim() !== '') {
+          const parsed = Number(value.replace(',', '.'));
+          return [column!.name, Number.isFinite(parsed) ? parsed : value];
+        }
+        return [column!.name, value];
+      }))
+    );
+    const table: EngineeringTable = { id: `local-${Date.now()}`, name, collection: '', description: '', columns: columns as EngineeringColumn[], rows, source: 'LOCAL', status: 'Validada', updated: new Date().toLocaleDateString('pt-BR') };
+    const persisted = await saveTables([table, ...tables], 'Planilha criada e salva.');
     if (persisted) {
       const created = persisted.find(item => item.name === name);
       if (created) demo.selectTable(created);
       setCreating(false);
+      setCreateName('');
+      setCreateGrid(Array.from({ length: 11 }, () => Array(6).fill('')));
     }
+  };
+  const updateCreateCell = (rowIndex: number, columnIndex: number, value: string) => {
+    setCreateGrid(previous => previous.map((row, index) => index === rowIndex ? row.map((cell, col) => col === columnIndex ? value : cell) : row));
+  };
+  const addCreateRow = () => setCreateGrid(previous => [...previous, Array(previous[0]?.length ?? 6).fill('')]);
+  const addCreateColumn = () => setCreateGrid(previous => previous.map(row => [...row, '']));
+  const pasteCreateCells = (event: React.ClipboardEvent<HTMLTableElement>) => {
+    const text = event.clipboardData.getData('text/plain');
+    if (!text.includes('\\t') && !text.includes('\\n')) return;
+    event.preventDefault();
+    const target = event.target as HTMLInputElement;
+    const cell = target.dataset.cell?.split(':').map(Number);
+    if (!cell) return;
+    const [startRow, startCol] = cell;
+    const pasted = text.replace(/\\r/g, '').split('\\n').filter((line, index, all) => line || index < all.length - 1).map(line => line.split('\\t'));
+    setCreateGrid(previous => {
+      const next = previous.map(row => [...row]);
+      const width = Math.max(next[0]?.length ?? 0, startCol + Math.max(...pasted.map(row => row.length)));
+      while (next[0].length < width) next.forEach(row => row.push(''));
+      pasted.forEach((row, offset) => {
+        while (next.length <= startRow + offset) next.push(Array(width).fill(''));
+        row.forEach((value, col) => { next[startRow + offset][startCol + col] = value; });
+      });
+      return next;
+    });
   };
   const openGrid = (table: EngineeringTable) => {
     setGridTable(table);
@@ -128,7 +163,7 @@ export function CatalogPage() {
     <section className="catalog-panel catalog-simple-panel">
       <div className="catalog-simple-heading">
         <div><Table2 size={18}/><h2>Tabelas de engenharia</h2></div>
-        <div className="catalog-simple-actions"><span>{formatNumber(tables.length)} tabelas</span><Button variant="primary" onClick={() => setCreating(true)}><Plus size={15}/>Criar tabela</Button></div>
+        <div className="catalog-simple-actions"><span>{formatNumber(tables.length)} tabelas</span><Button variant="primary" onClick={() => { setCreateName(''); setCreateGrid(Array.from({ length: 11 }, () => Array(6).fill(''))); setCreating(true); }}><Plus size={15}/>Criar tabela</Button></div>
       </div>
       {tables.length === 0 ? <EmptyState title="Nenhuma tabela cadastrada" description="Crie uma tabela ou importe uma planilha."><Button variant="primary" onClick={() => setCreating(true)}><Plus size={15}/>Criar primeira tabela</Button></EmptyState> : <div className="catalog-table-wrap">
         <table className="catalog-table catalog-simple-table">
@@ -142,13 +177,12 @@ export function CatalogPage() {
         </table>
       </div>}
     </section>
-    <Modal open={creating} onClose={() => setCreating(false)} title="Criar tabela" description="Defina o nome e as colunas. A tabela será criada diretamente na base local, sem projeto ou coleção.">
-      <form className="form-stack" onSubmit={event => { event.preventDefault(); void create(); }}>
-        <label>Nome da tabela *<input autoFocus required maxLength={100} value={createForm.name} onChange={event => setCreateForm(previous => ({ ...previous, name: event.target.value }))} placeholder="Ex.: Cadastro de pontes"/></label>
-        <label>Colunas (uma por linha, formato nome:tipo)<textarea rows={7} value={createForm.columns} onChange={event => setCreateForm(previous => ({ ...previous, columns: event.target.value }))}/></label>
-        <p className="info-text">Tipos aceitos: texto, decimal, inteiro e booleano. Exemplo: vao_m:decimal.</p>
-        <div className="modal-actions"><Button type="button" onClick={() => setCreating(false)}><X size={14}/>Cancelar</Button><Button type="submit" variant="primary" disabled={saving}><Plus size={14}/>Criar tabela</Button></div>
-      </form>
+    <Modal wide open={creating} onClose={() => setCreating(false)} title="Nova planilha" description="Digite os títulos na primeira linha e preencha os dados nas células, como no Excel.">
+      <div className="create-sheet-name"><label>Nome da planilha<input autoFocus maxLength={100} value={createName} onChange={event => setCreateName(event.target.value)} placeholder="Ex.: Cadastro de pontes"/></label></div>
+      <div className="spreadsheet-toolbar"><span>{Math.max(0, createGrid.length - 1)} linhas · {createGrid[0]?.length ?? 0} colunas</span><div><Button onClick={addCreateRow}><Plus size={13}/>Adicionar linha</Button><Button onClick={addCreateColumn}><Columns3 size={13}/>Adicionar coluna</Button></div></div>
+      <div className="spreadsheet-editor-wrap create-spreadsheet-wrap"><table className="spreadsheet-editor create-spreadsheet" onPaste={pasteCreateCells}><thead><tr><th></th>{createGrid[0]?.map((_, index) => <th key={index}>{String.fromCharCode(65 + (index % 26))}</th>)}</tr></thead><tbody>{createGrid.map((row, rowIndex) => <tr key={rowIndex}><td className="sheet-row-number">{rowIndex + 1}</td>{row.map((value, columnIndex) => <td key={columnIndex}><input data-cell={`${rowIndex}:${columnIndex}`} aria-label={`Linha ${rowIndex + 1}, coluna ${columnIndex + 1}`} className={rowIndex === 0 ? 'sheet-header-cell' : ''} value={value} placeholder={rowIndex === 0 ? 'Cabeçalho' : ''} onChange={event => updateCreateCell(rowIndex, columnIndex, event.target.value)} onKeyDown={event => { if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); const next = event.currentTarget.closest('td')?.nextElementSibling?.querySelector('input') as HTMLInputElement | null; next?.focus(); } }}/></td>)}</tr>)}</tbody></table></div>
+      <p className="info-text">Dica: você também pode copiar células do Excel e colar diretamente nesta grade.</p>
+      <div className="modal-actions"><Button onClick={() => setCreating(false)}><X size={14}/>Cancelar</Button><Button type="button" variant="primary" onClick={() => void create()} disabled={saving || !createName.trim()}><Plus size={14}/>Criar planilha</Button></div>
     </Modal>
     <Modal wide open={gridTable !== null} onClose={() => setGridTable(null)} title={`Editar planilha · ${gridTable?.name ?? ''}`} description="Edite as células diretamente na grade, como em uma planilha. Adicione linhas e colunas e salve as alterações.">
       <div className="spreadsheet-toolbar"><span>{gridRows.length} linhas · {fields.length} colunas</span><div><Button onClick={addGridRow}><Plus size={13}/>Adicionar linha</Button><label className="spreadsheet-add-column"><input value={newColumn} onChange={event => setNewColumn(event.target.value)} placeholder="Nome da coluna"/><Button onClick={addGridColumn}><Columns3 size={13}/>Adicionar coluna</Button></label></div></div>
