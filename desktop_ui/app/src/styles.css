@@ -215,3 +215,59 @@ h1, h2, h3, p { margin: 0; } h2 { font-size: 15px; font-weight: 600; } h3 { font
 .spreadsheet-editor td:last-child { min-width: 45px; text-align: center; }
 .spreadsheet-delete-row { float: none; }
 @media (max-width: 900px) { .catalog-simple-table .actions-cell { min-width: 220px; }.catalog-row-actions { justify-content: flex-start; }.spreadsheet-toolbar { align-items: flex-start; flex-direction: column; } }
+
+
+/* CIO 0.4.0 — legibilidade, contraste e hierarquia */
+.analysis-page .filter-panel-body { padding: 14px 16px 11px; }
+.analysis-page .analysis-table-selector { color: var(--foreground); font-size: 11px; font-weight: 600; }
+.analysis-page .analysis-table-selector select { color: var(--foreground); background: var(--card); border-color: var(--border); font-size: 11px; }
+.analysis-page .dimension-filter--span {
+  background: color-mix(in oklch, var(--info-bg) 82%, var(--card));
+  border-color: color-mix(in oklch, var(--info) 48%, var(--border));
+}
+.analysis-page .dimension-filter--span .dimension-filter-heading > label { color: var(--info); }
+.analysis-page .dimension-filter--span .range-inputs input {
+  background: var(--card); color: var(--foreground);
+  border-color: color-mix(in oklch, var(--info) 55%, var(--border));
+}
+.analysis-page .dimension-filter--width {
+  background: color-mix(in oklch, var(--warning-bg) 82%, var(--card));
+  border-color: color-mix(in oklch, var(--warning) 48%, var(--border));
+}
+.analysis-page .dimension-filter--width .dimension-filter-heading > label { color: var(--warning); }
+.analysis-page .dimension-filter--width .range-inputs input {
+  background: var(--card); color: var(--foreground);
+  border-color: color-mix(in oklch, var(--warning) 55%, var(--border));
+}
+.analysis-page .dimension-filter .range-inputs input::placeholder { color: var(--muted-foreground); opacity: 1; }
+.analysis-page .dimension-filter .range-inputs input:disabled { background: var(--muted); opacity: .72; }
+.analysis-page .dimension-filter-heading > strong { color: var(--muted-foreground); font-size: 11px; }
+.analysis-page .dimension-filter .range-inputs > label { color: var(--foreground); }
+.analysis-page .dimension-filter .range-inputs > label > small { color: var(--muted-foreground); font-size: 10px; }
+.analysis-page .filter-hint { font-size: 10px; line-height: 1.5; }
+.analysis-page .data-grid th { color: var(--foreground); font-size: 10px; font-weight: 650; }
+.analysis-page .data-grid td { color: var(--foreground); font-size: 11px; }
+.analysis-page .grid-panel-footer { color: var(--muted-foreground); font-size: 9px; }
+
+.catalog-simple-panel { min-height: 220px; }
+.catalog-simple-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 17px 18px; border-bottom: 1px solid var(--border); }
+.catalog-simple-heading > div:first-child { display: flex; align-items: center; gap: 9px; }
+.catalog-simple-heading h2 { font-size: 15px; color: var(--foreground); }
+.catalog-simple-actions > span { color: var(--muted-foreground); font-size: 11px; }
+.catalog-simple-table th { color: var(--foreground); font-size: 10px; font-weight: 650; background: var(--grid-head); }
+.catalog-simple-table td { color: var(--foreground); font-size: 11px; }
+.catalog-simple-name { display: inline-flex; align-items: center; gap: 9px; }
+.catalog-simple-name > svg { color: var(--primary); }
+.catalog-simple-name > strong { color: var(--foreground); font-size: 12px; font-weight: 650; }
+.catalog-row-actions { gap: 7px; }
+.catalog-row-actions .btn { min-height: 34px; font-size: 11px; }
+.catalog-row-actions .btn-danger { background: color-mix(in oklch, var(--destructive) 16%, var(--card)); color: var(--destructive); border-color: color-mix(in oklch, var(--destructive) 45%, var(--border)); }
+.catalog-row-actions .btn-danger:hover { background: var(--destructive); color: var(--primary-foreground); }
+.cio-modal .info-text, .cio-modal .form-stack > label { color: var(--foreground); }
+.cio-modal .info-text { font-size: 11px; line-height: 1.55; }
+.cio-modal .form-stack > label { font-size: 11px; font-weight: 650; }
+.cio-modal textarea { min-height: 130px; line-height: 1.55; }
+.spreadsheet-editor th { color: var(--foreground); background: var(--grid-head); font-size: 11px; font-weight: 700; }
+.spreadsheet-editor td input { color: var(--foreground); font-size: 11px; }
+.spreadsheet-editor td input:hover { background: color-mix(in oklch, var(--accent) 55%, var(--card)); }
+.spreadsheet-editor td input:focus { background: var(--accent); }
