@@ -5,7 +5,7 @@ import { Upload, FileSpreadsheet, CircleCheck, Database, ArrowUpRight, X } from 
 import { toast } from 'sonner';
 import { useDemo } from './cio-context';
 import { Button, Badge, PageHeading, Modal } from './cio-ui';
-import { collections, type RecordRow, type EngineeringTable, type EngineeringColumn } from '@/lib/cio-model';
+import { collections, normalize, type RecordRow, type EngineeringTable, type EngineeringColumn } from '@/lib/cio-model';
 
 function convertCell(value: unknown): string | number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
@@ -51,9 +51,9 @@ export function ImportPage() {
       const normalizedRows = parsed.map(sourceRow => {
         const row: RecordRow = {};
         for (const field of sourceFields) row[field] = convertCell(sourceRow[field]);
-        if (bridgeType && !sourceFields.includes('tipo_ponte')) row.tipo_ponte = convertCell(sourceRow[bridgeType]);
-        if (span && !sourceFields.includes('vao_m')) row.vao_m = convertCell(sourceRow[span]);
-        if (width && !sourceFields.includes('largura_m')) row.largura_m = convertCell(sourceRow[width]);
+        if (bridgeType && !sourceFields.includes('tipo_ponte')) row['tipo_ponte'] = convertCell(sourceRow[bridgeType]);
+        if (span && !sourceFields.includes('vao_m')) row['vao_m'] = convertCell(sourceRow[span]);
+        if (width && !sourceFields.includes('largura_m')) row['largura_m'] = convertCell(sourceRow[width]);
         return row;
       });
       const schema = sourceFields.map(field => ({ name: field, data_type: field === bridgeType ? 'text' as const : field === span || field === width ? 'decimal' as const : inferType(parsed.map(row => row[field])) }));
