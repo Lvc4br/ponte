@@ -137,14 +137,14 @@ export function CatalogPage() {
   };
   const pasteGridCells = (event: ClipboardEvent<HTMLTableElement>) => {
     const clipboard = event.clipboardData.getData('text/plain');
-    if (!clipboard.includes('\\t') && !clipboard.includes('\\n')) return;
+    if (!clipboard.includes('\t') && !clipboard.includes('\n')) return;
     const target = event.target as HTMLInputElement;
     const coordinates = target.dataset['cell']?.split(':').map(Number);
     if (!coordinates || coordinates.length !== 2) return;
     const startRow = coordinates[0], startCol = coordinates[1];
     if (startRow === undefined || startCol === undefined || !Number.isInteger(startRow) || !Number.isInteger(startCol) || startRow < 0 || startCol < 0) return;
     event.preventDefault();
-    const pasted = clipboard.replace(/\\r/g, '').split('\\n').filter((line, index, all) => line || index < all.length - 1).map(line => line.split('\\t'));
+    const pasted = clipboard.replace(/\r/g, '').split('\n').filter((line, index, all) => line || index < all.length - 1).map(line => line.split('\t'));
     const columnLetter = (index: number) => {
       let n = index + 1, label = '';
       while (n > 0) { const remainder = (n - 1) % 26; label = String.fromCharCode(65 + remainder) + label; n = Math.floor((n - 1) / 26); }
