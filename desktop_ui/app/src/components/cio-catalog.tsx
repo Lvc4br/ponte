@@ -76,17 +76,23 @@ export function CatalogPage() {
     if (!text.includes('\\t') && !text.includes('\\n')) return;
     event.preventDefault();
     const target = event.target as HTMLInputElement;
-    const cell = target.dataset.cell?.split(':').map(Number);
-    if (!cell) return;
-    const [startRow, startCol] = cell;
+    const coordinates = target.dataset['cell']?.split(':').map(Number);
+    if (!coordinates || coordinates.length !== 2) return;
+    const startRow = coordinates[0];
+    const startCol = coordinates[1];
+    if (!Number.isInteger(startRow) || !Number.isInteger(startCol) || startRow < 0 || startCol < 0) return;
     const pasted = text.replace(/\\r/g, '').split('\\n').filter((line, index, all) => line || index < all.length - 1).map(line => line.split('\\t'));
     setCreateGrid(previous => {
       const next = previous.map(row => [...row]);
-      const width = Math.max(next[0]?.length ?? 0, startCol + Math.max(...pasted.map(row => row.length)));
-      while (next[0].length < width) next.forEach(row => row.push(''));
+      const firstRow = next[0];
+      if (!firstRow) return previous;
+      const width = Math.max(firstRow.length, startCol + Math.max(...pasted.map(row => row.length)));
+      while (firstRow.length < width) next.forEach(row => row.push(''));
       pasted.forEach((row, offset) => {
         while (next.length <= startRow + offset) next.push(Array(width).fill(''));
-        row.forEach((value, col) => { next[startRow + offset][startCol + col] = value; });
+        const targetRow = next[startRow + offset];
+        if (!targetRow) return;
+        row.forEach((value, col) => { targetRow[startCol + col] = value; });
       });
       return next;
     });
