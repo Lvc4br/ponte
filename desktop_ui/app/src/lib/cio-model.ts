@@ -28,7 +28,7 @@ export function invalidRange(filter: NumericFilter) {
 export function filterRecords(rows: RecordRow[], query: string, type: string, filters: NumericFilter[]): RecordRow[] {
   return rows.filter(row => {
     if (query && !Object.entries(row).filter(([key]) => !key.startsWith("__")).some(([, value]) => normalize(value).includes(normalize(query)))) return false;
-    if (type) { const typeField = Object.keys(row).find(key => /tipodeponte|tipoponte|tipodeobra|tipoobra|pontetipo/i.test(normalize(key).replace(/[^a-z0-9]/g, ""))) ?? ""; if (!typeField || String(row[typeField] ?? "") !== type) return false; }
+    if (type) { const fields = Object.keys(row).filter(key => !key.startsWith("__")); const typeField = fields.find(key => /tipodeponte|tipoponte|tipodeobra|tipoobra|pontetipo/i.test(normalize(key).replace(/[^a-z0-9]/g, ""))) ?? fields.find(key => fields.some(field => normalize(row[field]) === normalize(type))); if (typeField && normalize(row[typeField]) !== normalize(type)) return false; }
     return filters.every(filter => {
       if (!filter.field || (filter.min === "" && filter.max === "") || invalidRange(filter)) return true;
       const n = numericValue(row[filter.field]);
