@@ -28,7 +28,7 @@ public partial class MainWindow : Window
             Browser.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
             Browser.CoreWebView2.NavigationCompleted += (_, args) =>
             {
-                if (_smokeTest && args.IsSuccess) Dispatcher.BeginInvoke(Close);
+                if (_smokeTest && args.IsSuccess) Dispatcher.BeginInvoke(new Action(Close));
             };
 
             var webRoot = Path.Combine(AppContext.BaseDirectory, "wwwroot");
