@@ -24,6 +24,7 @@ export function CatalogPage() {
   const [editing, setEditing] = useState<EngineeringTable | null>(null);
   const [creating, setCreating] = useState(false);
   const [recordTable, setRecordTable] = useState<EngineeringTable | null>(null);
+  const [recordIndex, setRecordIndex] = useState<number | null>(null);
   const [form, setForm] = useState({ name: '', description: '' });
   const [createForm, setCreateForm] = useState({ name: '', collection: collections[0]!, columns: 'id:text\nnome_obra:text\ntipo_ponte:text\nvao_m:decimal\nlargura_m:decimal' });
   const [recordValues, setRecordValues] = useState<Record<string, string>>({});
@@ -64,9 +65,10 @@ export function CatalogPage() {
       setCreateForm({ name: '', collection: collections[0]!, columns: 'id:text\nnome_obra:text\ntipo_ponte:text\nvao_m:decimal\nlargura_m:decimal' });
     }
   };
-  const openRecord = (table: EngineeringTable) => {
+  const openRecord = (table: EngineeringTable, index: number | null = null) => {
     setRecordTable(table);
-    setRecordValues(Object.fromEntries((table.columns ?? []).map(column => [column.name, ''])));
+    setRecordIndex(index);
+    setRecordValues(Object.fromEntries((table.columns ?? []).map(column => [column.name, index === null ? '' : String(table.rows[index]?.[column.name] ?? '')])));
   };
   const addRecord = async () => {
     if (!recordTable) return;
@@ -80,8 +82,8 @@ export function CatalogPage() {
         row[column.name] = number;
       } else row[column.name] = value;
     }
-    const next = tables.map(table => table.id === recordTable.id ? { ...table, rows: [...table.rows, row], updated: new Date().toLocaleDateString('pt-BR') } : table);
-    if (await saveTables(next, 'Registro adicionado à tabela.')) setRecordTable(null);
+    const next = tables.map(table => table.id === recordTable.id ? { ...table, rows: recordIndex === null ? [...table.rows, row] : table.rows.map((current, index) => index === recordIndex ? row : current), updated: new Date().toLocaleDateString('pt-BR') } : table);
+    if (await saveTables(next, recordIndex === null ? 'Registro adicionado à tabela.' : 'Registro atualizado.')) { setRecordTable(null); setRecordIndex(null); }
   };
 
   return <>
@@ -97,7 +99,7 @@ export function CatalogPage() {
             <td><span className="catalog-simple-name"><Table2 size={16}/><strong>{table.name}</strong></span></td>
             <td className="numeric mono">{formatNumber(table.rows.length)}</td>
             <td className="date-cell">{table.updated}</td>
-            <td className="actions-cell"><div className="catalog-row-actions"><Button onClick={() => openRecord(table)} disabled={!table.columns?.length}><Rows3 size={14}/>Adicionar registro</Button><Button onClick={() => openEditor(table)}><Pencil size={14}/>Editar</Button></div></td>
+            <td className="actions-cell"><div className="catalog-row-actions">{table.rows.length > 0 && <Button onClick={() => openRecord(table, 0)}><Pencil size={14}/>Editar dados</Button>}<Button onClick={() => openRecord(table)} disabled={!table.columns?.length}><Rows3 size={14}/>Adicionar registro</Button><Button onClick={() => openEditor(table)}><Pencil size={14}/>Editar tabela</Button></div></td>
           </tr>)}</tbody>
         </table>
       </div>}
@@ -111,10 +113,10 @@ export function CatalogPage() {
         <div className="modal-actions"><Button type="button" onClick={() => setCreating(false)}><X size={14}/>Cancelar</Button><Button type="submit" variant="primary" disabled={saving}><Plus size={14}/>Criar tabela</Button></div>
       </form>
     </Modal>
-    <Modal open={recordTable !== null} onClose={() => setRecordTable(null)} title="Adicionar registro" description={recordTable?.name ?? 'Preencha os campos da tabela.'}>
+    <Modal open={recordTable !== null} onClose={() => setRecordTable(null)} title={recordIndex === null ? "Adicionar registro" : "Editar registro"} description={recordTable?.name ?? 'Preencha os campos da tabela.'}>
       <form className="form-stack" onSubmit={event => { event.preventDefault(); void addRecord(); }}>
         {(recordTable?.columns ?? []).map(column => <label key={column.name}>{column.name}{column.required ? ' *' : ''}<input required={!!column.required} type={column.data_type === 'decimal' || column.data_type === 'integer' ? 'number' : 'text'} step={column.data_type === 'decimal' ? 'any' : undefined} value={recordValues[column.name] ?? ''} onChange={event => setRecordValues(previous => ({ ...previous, [column.name]: event.target.value }))}/></label>)}
-        <div className="modal-actions"><Button type="button" onClick={() => setRecordTable(null)}><X size={14}/>Cancelar</Button><Button type="submit" variant="primary" disabled={saving}><Save size={14}/>Salvar registro</Button></div>
+        <div className="modal-actions"><Button type="button" onClick={() => setRecordTable(null)}><X size={14}/>Cancelar</Button><Button type="submit" variant="primary" disabled={saving}><Save size={14}/>{recordIndex === null ? "Salvar registro" : "Salvar alterações"}</Button></div>
       </form>
     </Modal>
     <Modal open={editing !== null} onClose={() => setEditing(null)} title="Editar tabela" description="Altere as informações da tabela selecionada.">
