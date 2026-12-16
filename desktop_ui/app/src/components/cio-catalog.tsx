@@ -164,7 +164,16 @@ export function CatalogPage() {
       ...(row['__record_updated'] ? { __record_updated: row['__record_updated'] } : {}),
     }));
     const updated = { ...gridTable, columns, rows, updated: new Date().toLocaleDateString('pt-BR') };
-    const matrix = rows.map(row => columns.map(column => String(row[column.name] ?? '')));
+    const columnLetter = (index: number) => {
+      let n = index + 1, label = '';
+      while (n > 0) { const remainder = (n - 1) % 26; label = String.fromCharCode(65 + remainder) + label; n = Math.floor((n - 1) / 26); }
+      return label;
+    };
+    const isFreeformGrid = columns.length > 0 && columns.every((column, index) => column.name === columnLetter(index));
+    const matrix = [
+      ...(isFreeformGrid ? [] : [columns.map(column => column.name)]),
+      ...rows.map(row => columns.map(column => String(row[column.name] ?? '')))
+    ];
     const existingPath = localStorage.getItem(`cio-xlsx-path:${updated.id}`) ?? undefined;
     const workbookPath = await exportSpreadsheet(updated.name, matrix, existingPath);
     if (!workbookPath) return;
@@ -209,7 +218,7 @@ export function CatalogPage() {
       <p className="info-text">As letras A, B, C... são apenas referências de coluna. Nenhuma linha é reservada para cabeçalho. Você pode colar intervalos copiados do Excel.</p>
       <div className="modal-actions"><Button onClick={() => setCreating(false)}><X size={14}/>Cancelar</Button><Button type="button" variant="primary" onClick={() => void create()} disabled={saving || !createName.trim()}><Plus size={14}/>Criar planilha</Button></div>
     </Modal>
-    <Modal wide open={gridTable !== null} onClose={() => setGridTable(null)} title={`Editar planilha · ${gridTable?.name ?? ''}`} description="Edite as células diretamente na grade, como em uma planilha. Adicione linhas e colunas e salve as alterações.">
+    <Modal wide open={gridTable !== null} onClose={() => setGridTable(null)} title={`Editar planilha · ${gridTable?.name ?? ''}`} description="Edite as células diretamente. Ao salvar, o CIO atualiza o arquivo XLSX e o catálogo local.">
       <div className="spreadsheet-toolbar"><span>{gridRows.length} linhas · {fields.length} colunas</span><div><Button onClick={addGridRow}><Plus size={13}/>Adicionar linha</Button><Button onClick={addGridColumn}><Columns3 size={13}/>Adicionar coluna</Button></div></div>
       <div className="spreadsheet-editor-wrap"><table className="spreadsheet-editor"><thead><tr><th>#</th>{fields.map(field => <th key={field}><span>{field}</span><button type="button" title={`Excluir coluna ${field}`} onClick={() => removeGridColumn(field)}><X size={12}/></button></th>)}<th>Ações</th></tr></thead><tbody>{gridRows.map((row, rowIndex) => <tr key={rowIndex}><td>{rowIndex + 1}</td>{fields.map(field => <td key={field}><input aria-label={`Linha ${rowIndex + 1}, ${field}`} value={String(row[field] ?? '')} onChange={event => updateCell(rowIndex, field, event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { const next = event.currentTarget.closest('td')?.nextElementSibling?.querySelector('input') as HTMLInputElement | null; next?.focus(); } }}/></td>)}<td><button type="button" className="spreadsheet-delete-row" title="Excluir linha" onClick={() => setGridRows(previous => previous.filter((_, index) => index !== rowIndex))}><Trash2 size={13}/></button></td></tr>)}</tbody></table>{gridRows.length === 0 && <EmptyState title="Tabela sem registros" description="Adicione uma linha para começar a preencher os dados."/>}</div>
       <div className="modal-actions"><Button onClick={() => setGridTable(null)}><X size={14}/>Cancelar</Button><Button variant="primary" onClick={() => void saveGrid()} disabled={saving}><Save size={14}/>Salvar alterações</Button></div>
