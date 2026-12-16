@@ -1,5 +1,6 @@
 export type RecordRow = Record<string, string | number>;
-export type EngineeringColumn = { name: string; data_type: "text" | "integer" | "decimal" | "boolean"; required?: boolean };\nexport type EngineeringTable = { id: string; name: string; collection: string; description: string; rows: RecordRow[]; columns?: EngineeringColumn[]; updated: string; source: string; status: "Validada" | "Revisar" };
+export type EngineeringColumn = { name: string; data_type: "text" | "integer" | "decimal" | "boolean"; required?: boolean };
+export type EngineeringTable = { id: string; name: string; collection: string; description: string; rows: RecordRow[]; columns?: EngineeringColumn[]; updated: string; source: string; status: "Validada" | "Revisar" };
 export type NumericFilter = { field: string; min: string; max: string };
 export const collections = ["Estruturas de concreto", "Estruturas metálicas", "Geotecnia e fundações", "Infraestrutura"];
 export const emptyFilters = (): NumericFilter[] => Array.from({ length: 4 }, () => ({ field: "", min: "", max: "" }));
