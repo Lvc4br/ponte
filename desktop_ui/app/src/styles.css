@@ -289,3 +289,44 @@ h1, h2, h3, p { margin: 0; } h2 { font-size: 15px; font-weight: 600; } h3 { font
 .create-spreadsheet td input:focus { position: relative; z-index: 1; outline: 2px solid var(--ring); outline-offset: -2px; background: var(--accent); }
 .create-spreadsheet td input.sheet-header-cell { background: color-mix(in oklch, var(--success-bg) 65%, var(--card)); color: var(--foreground); font-weight: 700; }
 .create-spreadsheet td input.sheet-header-cell::placeholder { color: var(--muted-foreground); font-weight: 500; }
+
+
+/* CIO 0.4.0 — hierarquia visual dos filtros e indicadores técnicos */
+.analysis-selector-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: end; }
+.analysis-selector-pair > .analysis-table-selector { max-width: none; min-width: 0; }
+.analysis-selector-pair select { width: 100%; }
+.analysis-page .dimension-filter--span .range-inputs input,
+.analysis-page .dimension-filter--width .range-inputs input {
+  background: #fff2b8;
+  border: 1px solid #d5ad45;
+  color: #49380b;
+  box-shadow: inset 0 1px 2px rgb(80 60 0 / 9%);
+}
+.analysis-page .dimension-filter--span .range-inputs input:focus,
+.analysis-page .dimension-filter--width .range-inputs input:focus {
+  outline: 2px solid #d5ad45;
+  outline-offset: 1px;
+  background: #fff7d5;
+}
+.analysis-page .dimension-filter .range-inputs input::placeholder { color: #806b35; opacity: 1; }
+.analysis-summary { grid-template-columns: repeat(6, minmax(0, 1fr)) auto; gap: 0; }
+.analysis-summary > .summary-result { min-width: 0; padding: 11px 10px; }
+.analysis-summary > .summary-result > span:last-child { min-width: 0; }
+.analysis-summary .summary-result small { font-size: 9px; line-height: 1.4; }
+.analysis-summary .summary-result strong { font-size: clamp(13px, 1.35vw, 19px); overflow-wrap: anywhere; }
+.analysis-summary .summary-result--blue .summary-icon { background: #dcecff; color: #1d5d9b; }
+.analysis-summary .summary-result--green .summary-icon { background: #d9f2e5; color: #176b49; }
+.analysis-summary .summary-result--blue { background: color-mix(in oklch, #dcecff 28%, var(--card)); }
+.analysis-summary .summary-result--green { background: color-mix(in oklch, #d9f2e5 28%, var(--card)); }
+.analysis-summary .summary-result--count .summary-icon { background: var(--success-bg); }
+.catalog-delete-icon { color: var(--destructive); border-color: color-mix(in oklch, var(--destructive) 35%, var(--border)); }
+.catalog-delete-icon:hover { background: var(--destructive); color: white; }
+@media (max-width: 1100px) {
+  .analysis-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .analysis-summary > .summary-result { border-bottom: 1px solid var(--border); }
+  .analysis-summary .summary-stats-link { grid-column: 1 / -1; justify-content: center; padding: 9px; }
+}
+@media (max-width: 700px) {
+  .analysis-selector-pair { grid-template-columns: 1fr; }
+  .analysis-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
