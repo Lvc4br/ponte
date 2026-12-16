@@ -86,9 +86,12 @@ public partial class MainWindow : Window
     {
         try
         {
-            var fileName = payload.TryGetProperty("fileName", out var nameElement)
+            var requestedName = payload.TryGetProperty("fileName", out var nameElement)
                 ? nameElement.GetString() ?? "Planilha.xlsx"
                 : "Planilha.xlsx";
+            var safeName = string.Concat(Path.GetFileNameWithoutExtension(requestedName)
+                .Select(character => Path.GetInvalidFileNameChars().Contains(character) ? '_' : character));
+            var fileName = (string.IsNullOrWhiteSpace(safeName) ? "Planilha" : safeName) + ".xlsx";
             var path = payload.TryGetProperty("path", out var pathElement)
                 ? pathElement.GetString()
                 : null;
@@ -97,7 +100,7 @@ public partial class MainWindow : Window
                 var dialog = new SaveFileDialog
                 {
                     Title = "Salvar planilha do CIO",
-                    FileName = Path.GetFileNameWithoutExtension(fileName) + ".xlsx",
+                    FileName = fileName,
                     DefaultExt = ".xlsx",
                     AddExtension = true,
                     Filter = "Pasta de trabalho do Excel (*.xlsx)|*.xlsx",
