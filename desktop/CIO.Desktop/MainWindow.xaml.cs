@@ -100,6 +100,7 @@ public partial class MainWindow : Window
                 var dialog = new SaveFileDialog
                 {
                     Title = "Salvar planilha do CIO",
+                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
                     FileName = fileName,
                     DefaultExt = ".xlsx",
                     AddExtension = true,
