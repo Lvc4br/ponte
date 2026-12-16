@@ -92,7 +92,7 @@ export function AnalysisPage() {
   const errors = dimensionFilters.some(item => item.filter.min !== '' && item.filter.max !== '' && Number(item.filter.min) > Number(item.filter.max));
 
   const updateDimension = (index: number, key: 'min' | 'max', value: string, field: string) => {
-    setFilters(previous => previous.map((filter, i) => i === index ? { field, ...filter, [key]: value } : filter));
+    setFilters(previous => previous.map((filter, i) => i === index ? { ...filter, field, [key]: value } : filter));
   };
   const clearDimension = (index: number) => {
     setFilters(previous => previous.map((filter, i) => i === index ? { field: dimensionFilters[index]?.field ?? '', min: '', max: '' } : filter));
