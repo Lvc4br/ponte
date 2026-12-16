@@ -4,7 +4,7 @@ import { Pencil, Save, X, Table2, Plus, Trash2, Rows3, Columns3 } from 'lucide-r
 import { useDemo } from './cio-context';
 import { Button, Modal, EmptyState } from './cio-ui';
 import { formatNumber, type EngineeringTable, type EngineeringColumn, type RecordRow } from '@/lib/cio-model';
-
+  const names = source.split(/[,;\n]+/).map(value => value.trim()).filter(Boolean);
 const parseColumns = (source: string): EngineeringColumn[] => {
   const names = source.split(/[,;\\n]+/).map(value => value.trim()).filter(Boolean);
   const seen = new Set<string>();
@@ -29,7 +29,7 @@ export function CatalogPage() {
   const [newColumn, setNewColumn] = useState('');
   const [deleting, setDeleting] = useState<EngineeringTable | null>(null);
   const [form, setForm] = useState({ name: '', description: '' });
-  const [createForm, setCreateForm] = useState({ name: '', columns: 'id:text\\nnome_obra:text\\ntipo_ponte:text\\nvao_m:decimal\\nlargura_m:decimal' });
+  const [createForm, setCreateForm] = useState({ name: '', columns: 'id:text\nnome_obra:text\ntipo_ponte:text\nvao_m:decimal\nlargura_m:decimal' });
   const [saving, setSaving] = useState(false);
 
   const saveTables = async (next: EngineeringTable[], success: string): Promise<EngineeringTable[] | null> => {
@@ -64,7 +64,7 @@ export function CatalogPage() {
       const created = persisted.find(item => item.name === name);
       if (created) demo.selectTable(created);
       setCreating(false);
-      setCreateForm({ name: '', columns: 'id:text\\nnome_obra:text\\ntipo_ponte:text\\nvao_m:decimal\\nlargura_m:decimal' });
+  const [createForm, setCreateForm] = useState({ name: '', columns: 'id:text\nnome_obra:text\ntipo_ponte:text\nvao_m:decimal\nlargura_m:decimal' });
     }
   };
   const openGrid = (table: EngineeringTable) => {
