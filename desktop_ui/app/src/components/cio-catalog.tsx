@@ -251,7 +251,7 @@ export function CatalogPage() {
             <td><span className="catalog-simple-name"><Table2 size={16}/><strong>{table.name}</strong></span></td>
             <td className="numeric mono">{formatNumber(table.rows.length)}</td>
             <td className="date-cell">{table.updated}</td>
-            <td className="actions-cell"><div className="catalog-row-actions"><Button onClick={() => openGrid(table)}><Pencil size={14}/>Editar planilha</Button><Button onClick={() => openEditor(table)}><Rows3 size={14}/>Propriedades</Button><Button variant="danger" onClick={() => setDeleting(table)}><Trash2 size={14}/>Excluir</Button></div></td>
+            <td className="actions-cell"><div className="catalog-row-actions"><Button onClick={() => openGrid(table)}><Pencil size={14}/>Editar planilha</Button><Button onClick={() => openEditor(table)}><Rows3 size={14}/>Propriedades</Button><button type="button" className="icon-btn catalog-delete-icon" aria-label={`Excluir tabela ${table.name}`} title="Excluir tabela" onClick={() => setDeleting(table)}><Trash2 size={15}/></button></div></td>
           </tr>)}</tbody>
         </table>
       </div>}
