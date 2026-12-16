@@ -167,3 +167,27 @@ h1, h2, h3, p { margin: 0; } h2 { font-size: 15px; font-weight: 600; } h3 { font
   .dimension-filter { min-height: 0; }
   .analysis-dataset-row > .analysis-table-selector { max-width: none; }
 }
+
+
+/* CIO 0.4.0 — fluxo de importação automática e criação manual de tabelas */
+.catalog-simple-actions { display: flex; align-items: center; gap: 12px; }
+.catalog-row-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.catalog-row-actions .btn { white-space: nowrap; }
+.catalog-simple-table .actions-cell { min-width: 230px; }
+.import-automatic-panel { max-width: 1120px; }
+.import-automatic-panel .dropzone { min-height: 300px; }
+.import-automatic-panel .import-actions { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.bridge-type-row { margin-top: 4px; margin-bottom: 14px; }
+.bridge-type-row .analysis-table-selector { max-width: 440px; }
+@media (max-width: 900px) {
+  .catalog-simple-heading { align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .catalog-simple-actions { width: 100%; justify-content: space-between; }
+  .catalog-row-actions { justify-content: flex-start; }
+  .catalog-simple-table .actions-cell { min-width: 180px; }
+}
+@media (max-width: 700px) {
+  .catalog-row-actions { flex-direction: column; align-items: stretch; }
+  .catalog-row-actions .btn { justify-content: center; }
+  .import-automatic-panel .import-actions { flex-direction: column; align-items: flex-start; }
+  .bridge-type-row .analysis-table-selector { max-width: none; }
+}
