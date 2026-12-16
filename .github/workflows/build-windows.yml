@@ -69,6 +69,19 @@ jobs:
           if (!(Test-Path "dist-csharp/CIO.exe")) { throw "CIO.exe nao foi gerado." }
           Get-Item "dist-csharp/CIO.exe" | Select-Object Name, Length
 
+      - name: Testar persistencia SQLite em banco temporario
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath (Resolve-Path "dist-csharp/CIO.exe") -ArgumentList @("--database-self-test") -PassThru
+          if (-not $process.WaitForExit(30000)) {
+            Stop-Process -Id $process.Id -Force
+            throw "O teste de leitura/gravação SQLite excedeu 30 segundos."
+          }
+          $process.Refresh()
+          if ($process.ExitCode -ne 0) {
+            throw "O teste de persistencia SQLite falhou. Exit code: $($process.ExitCode)"
+          }
+
       - name: Smoke test do CIO desktop
         shell: pwsh
         run: |
