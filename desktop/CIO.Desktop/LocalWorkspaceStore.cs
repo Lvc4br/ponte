@@ -558,7 +558,7 @@ internal sealed class LocalWorkspaceStore
             if (!row.TryGetProperty(field, out var value) || value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) continue;
             return value.ValueKind switch
             {
-                JsonValueKind.Number => "number",
+                JsonValueKind.Number => value.TryGetInt64(out _) ? "integer" : "decimal",
                 JsonValueKind.True or JsonValueKind.False => "boolean",
                 JsonValueKind.Object or JsonValueKind.Array => "json",
                 _ => "text"
