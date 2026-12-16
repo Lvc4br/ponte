@@ -136,3 +136,34 @@ h1, h2, h3, p { margin: 0; } h2 { font-size: 15px; font-weight: 600; } h3 { font
   .report-paper .data-grid { width: 100% !important; }
   .paper-disclaimer { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+
+/* CIO 0.4.0 — análise simplificada para uso em engenharia */
+.analysis-dataset-row { grid-template-columns: minmax(260px, 440px); }
+.analysis-dimension-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.dimension-filter { padding: 13px; min-height: 132px; }
+.dimension-filter-heading { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+.dimension-filter-heading > label { display: flex; align-items: baseline; gap: 5px; font-size: 13px; font-weight: 650; color: var(--foreground); }
+.dimension-filter-heading > label > span { font-size: 11px; font-weight: 500; color: var(--muted-foreground); }
+.dimension-filter-heading > strong { font-size: 10px; font-weight: 500; color: var(--muted-foreground); }
+.dimension-filter .range-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 0; }
+.dimension-filter .range-inputs > label { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: 10px; color: var(--muted-foreground); }
+.dimension-filter .range-inputs > label > small { font-size: 10px; font-weight: 600; }
+.dimension-filter .range-inputs input { height: 38px; padding: 8px 10px; font-size: 12px; font-weight: 600; border-width: 1px; }
+.dimension-filter--span { background: color-mix(in oklch, #e7f1ff 76%, var(--card)); border-color: #b8d2f3; }
+.dimension-filter--span .range-inputs input { background: #f4f8ff; border-color: #a9c7ed; color: #174a7e; }
+.dimension-filter--width { background: color-mix(in oklch, #fff2dc 76%, var(--card)); border-color: #e8c994; }
+.dimension-filter--width .range-inputs input { background: #fff9ef; border-color: #e4c184; color: #765018; }
+.dimension-filter .range-inputs input:disabled { opacity: .55; cursor: not-allowed; }
+.dimension-unavailable { display: block; margin-top: 8px; color: var(--muted-foreground); font-size: 9px; }
+.dimension-clear { display: inline-flex; margin-top: 7px; padding: 0; border: 0; background: transparent; color: var(--primary); font-size: 9px; }
+.dimension-filter.invalid-filter { border-color: var(--destructive); }
+.analysis-dataset-row > .analysis-table-selector { max-width: 440px; }
+.analysis-summary { grid-template-columns: 1fr 1fr 1fr auto; }
+.analysis-summary strong { font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  .analysis-dataset-row { grid-template-columns: 1fr; }
+  .analysis-dimension-filters { grid-template-columns: 1fr; }
+  .dimension-filter { min-height: 0; }
+  .analysis-dataset-row > .analysis-table-selector { max-width: none; }
+}
