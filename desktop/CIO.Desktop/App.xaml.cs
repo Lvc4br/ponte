@@ -17,6 +17,7 @@ public partial class App : Application
             {
                 Environment.ExitCode = 1;
                 System.Diagnostics.Trace.WriteLine(exception);
+                try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "CIO-0.4.0-SQLite-self-test-error.log"), exception.ToString()); } catch { }
                 Shutdown(1);
             }
             return;
