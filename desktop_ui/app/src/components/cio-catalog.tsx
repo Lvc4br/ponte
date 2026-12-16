@@ -162,7 +162,7 @@ export function CatalogPage() {
     <section className="catalog-panel catalog-simple-panel">
       <div className="catalog-simple-heading">
         <div><Table2 size={18}/><h2>Tabelas de engenharia</h2></div>
-        <div className="catalog-simple-actions"><span>{formatNumber(tables.length)} tabelas</span><Button variant="primary" onClick={() => { setCreateName(''); setCreateGrid(Array.from({ length: 11 }, () => Array(6).fill(''))); setCreating(true); }}><Plus size={15}/>Criar tabela</Button></div>
+        <div className="catalog-simple-actions"><span>{formatNumber(tables.length)} tabelas</span><Button variant="primary" onClick={() => { setCreateName(''); setCreateGrid(Array.from({ length: 20 }, () => Array(8).fill(''))); setCreating(true); }}><Plus size={15}/>Criar tabela</Button></div>
       </div>
       {tables.length === 0 ? <EmptyState title="Nenhuma tabela cadastrada" description="Crie uma tabela ou importe uma planilha."><Button variant="primary" onClick={() => setCreating(true)}><Plus size={15}/>Criar primeira tabela</Button></EmptyState> : <div className="catalog-table-wrap">
         <table className="catalog-table catalog-simple-table">
