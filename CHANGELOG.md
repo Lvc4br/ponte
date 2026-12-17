@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0 — Identidade visual EGT
+
+- Aplicada a paleta institucional EGT nos temas claro e escuro.
+- Ajustados contraste de textos, ações primárias, estados e superfícies.
+- Incluídos testes automatizados de contraste WCAG AA para os elementos principais.
+
+
 ## Em desenvolvimento — PONTE Gerenciador Universal
 
 - Consolidado o objetivo de gerenciador universal de dados e documentos para projetos de qualquer setor.

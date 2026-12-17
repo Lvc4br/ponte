@@ -14,7 +14,7 @@ from pathlib import Path
 from app.version import APP_VERSION
 
 from PySide6.QtCore import Qt, QUrl, QSettings
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QFrame, QGridLayout, QHBoxLayout, QInputDialog,
     QLabel, QMainWindow, QMessageBox,
@@ -115,8 +115,8 @@ class PonteMainWindow(QMainWindow):
     def __init__(self, store=None):
         super().__init__()
         self.setWindowTitle("CIO — EGT Engenharia")
-        self.resize(1440, 900)
-        self.setMinimumSize(1120, 720)
+        self.resize(1280, 800)
+        self.setMinimumSize(1024, 640)
 
         self.store = store or WorkspaceStore()
         self.settings = QSettings("EGT", "CIO")
@@ -134,21 +134,19 @@ class PonteMainWindow(QMainWindow):
 
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(218)
+        sidebar.setFixedWidth(202)
         side = QVBoxLayout(sidebar)
-        side.setContentsMargins(13, 22, 13, 16)
-        side.setSpacing(7)
+        side.setContentsMargins(12, 18, 12, 14)
+        side.setSpacing(6)
 
-        brand = QLabel("EGT")
-        brand.setObjectName("brand")
-        side.addWidget(brand)
-        tagline = QLabel("ENGENHARIA • INTELIGÊNCIA")
+        self.sidebar_logo = QLabel()
+        self.sidebar_logo.setObjectName("brandLogo")
+        self.sidebar_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.sidebar_logo.setFixedHeight(76)
+        side.addWidget(self.sidebar_logo)
+        tagline = QLabel("CATÁLOGO DE ENGENHARIA")
         tagline.setObjectName("tagline")
         side.addWidget(tagline)
-        logo_status = QLabel("LOGOTIPO OFICIAL NÃO CONFIGURADO")
-        logo_status.setObjectName("workspaceNote")
-        logo_status.setWordWrap(True)
-        side.addWidget(logo_status)
         line = QFrame()
         line.setFrameShape(QFrame.Shape.HLine)
         line.setObjectName("sideLine")
@@ -166,7 +164,7 @@ class PonteMainWindow(QMainWindow):
             self.nav_buttons[title] = button
 
         side.addStretch(1)
-        side_status = QLabel("WORKSPACE LOCAL\nDados armazenados neste dispositivo")
+        side_status = QLabel("BASE LOCAL\nDados neste dispositivo")
         side_status.setObjectName("workspaceNote")
         side_status.setWordWrap(True)
         side.addWidget(side_status)
@@ -177,14 +175,19 @@ class PonteMainWindow(QMainWindow):
         content = QWidget()
         content.setObjectName("content")
         content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(28, 18, 28, 22)
-        content_layout.setSpacing(18)
+        content_layout.setContentsMargins(22, 16, 22, 18)
+        content_layout.setSpacing(14)
 
         top = QHBoxLayout()
         self.breadcrumb = QLabel("CIO  /  Tabelas de engenharia")
         self.breadcrumb.setObjectName("breadcrumb")
         top.addWidget(self.breadcrumb)
         top.addStretch()
+        self.header_logo = QLabel()
+        self.header_logo.setObjectName("headerLogo")
+        self.header_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.header_logo.setFixedSize(132, 62)
+        top.addWidget(self.header_logo)
         self.theme_button = QPushButton()
         self.theme_button.setObjectName("themeToggle")
         self.theme_button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -195,7 +198,7 @@ class PonteMainWindow(QMainWindow):
         top.addWidget(org)
         content_layout.addLayout(top)
 
-        self.page_title = QLabel("Cat\u00e1logo t\u00e9cnico e econ\u00f4mico")
+        self.page_title = QLabel("Catálogo de tabelas técnicas")
         self.page_title.setObjectName("pageTitle")
         content_layout.addWidget(self.page_title)
         content_layout.addWidget(self.stack, 1)
@@ -204,13 +207,35 @@ class PonteMainWindow(QMainWindow):
         root_layout.addWidget(content, 1)
         self.setCentralWidget(root)
         self.setStyleSheet(self._stylesheet())
+        self._update_brand_logos()
         self._update_theme_control()
 
         self._build_pages()
-        self.navigate("Importar dados")
+        self.navigate("Tabelas de engenharia")
 
     def _stylesheet(self) -> str:
         return build_stylesheet(self.theme)
+
+    def _update_brand_logos(self):
+        """Load the supplied EGT marks from bundled resources for both appearances."""
+        assets = Path(__file__).resolve().parents[2] / "assets" / "brand"
+        sidebar_path = assets / "egt_logo_header.png"
+        header_name = "egt_logo_home.png" if self.theme == "light" else "egt_logo_header.png"
+        header_path = assets / header_name
+
+        sidebar_pixmap = QPixmap(str(sidebar_path))
+        if not sidebar_pixmap.isNull():
+            self.sidebar_logo.setPixmap(sidebar_pixmap.scaled(
+                170, 76, Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            ))
+
+        header_pixmap = QPixmap(str(header_path))
+        if not header_pixmap.isNull():
+            self.header_logo.setPixmap(header_pixmap.scaled(
+                132, 62, Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            ))
 
     def _update_theme_control(self):
         if hasattr(self, "theme_button"):
@@ -222,6 +247,7 @@ class PonteMainWindow(QMainWindow):
         self.theme = "dark" if self.theme == "light" else "light"
         self.settings.setValue("appearance/theme", self.theme)
         self.setStyleSheet(self._stylesheet())
+        self._update_brand_logos()
         self._update_theme_control()
 
     def _build_pages(self):

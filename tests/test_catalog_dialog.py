@@ -48,7 +48,8 @@ def test_active_shell_exposes_catalog_without_project_or_document_modules(monkey
     assert "Relat\u00f3rios" in window.pages
     assert "Projetos e obras" not in window.pages
     assert "Documentos" not in window.pages
-    assert window.stack.currentWidget() is window.pages["Importar dados"]
+    # CIO opens on the technical catalog; import remains available by navigation.
+    assert window.stack.currentWidget() is window.pages["Tabelas de engenharia"]
     window.navigate("Tabelas de engenharia")
     assert window.stack.currentWidget() is window.pages["Tabelas de engenharia"]
     window.navigate("Importar dados")

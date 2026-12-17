@@ -34,6 +34,13 @@ if not exist "%OUTPUT_ROOT%" mkdir "%OUTPUT_ROOT%"
 if not exist "%BUILD_ROOT%\spec" mkdir "%BUILD_ROOT%\spec"
 
 set "DIAG_PYI_ARGS="
+set "BRAND_PYI_ARGS="
+if exist "assets\brand\egt_logo_home.png" if exist "assets\brand\egt_logo_header.png" (
+    echo Logotipos EGT locais encontrados; incluindo no executavel privado.
+    set "BRAND_PYI_ARGS=--add-data ""%CD%\assets\brand;assets\brand"""
+) else (
+    echo Logotipos EGT nao encontrados; build seguira sem identidade visual privada.
+)
 if exist "vendor\diagnostics\diagnostics_runtime.dll" (
     echo Diagnostics Runtime encontrado; incluindo no CIO.exe.
     set "DIAG_PYI_ARGS=--add-binary ""%CD%\vendor\diagnostics\diagnostics_runtime.dll;diagnostics"""
@@ -60,6 +67,7 @@ echo [3/4] Gerando CIO.exe otimizado (one-file)...
 "%PYTHON_EXE%" -m PyInstaller --noconfirm --clean --onefile --windowed --name CIO ^
     --distpath "%OUTPUT_ROOT%" --workpath "%BUILD_ROOT%" --specpath "%BUILD_ROOT%\spec" ^
     --add-data "%CD%\database\ponte.sql.example;database" ^
+    %BRAND_PYI_ARGS% ^
     %DIAG_PYI_ARGS% ^
     --exclude-module pandas ^
     --exclude-module pytest ^
@@ -88,6 +96,7 @@ echo.
 echo [4/4] Calculando tamanho e SHA-256...
 for %%I in ("%OUTPUT_ROOT%\CIO.exe") do set "SIZE=%%~zI"
 echo CIO.exe bytes: %SIZE%
+echo Versao: 1.0.0
 powershell -NoProfile -Command "$f = Get-Item '%OUTPUT_ROOT%\CIO.exe'; if ($f.Length -gt 97000000) { Write-Error ('Limite excedido: ' + $f.Length + ' bytes (maximo 97000000).'); exit 1 }; Write-Host ('Limite aprovado: ' + $f.Length + ' / 97000000 bytes.')"
 if errorlevel 1 exit /b 1
 certutil -hashfile "%OUTPUT_ROOT%\CIO.exe" SHA256
