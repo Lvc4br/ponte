@@ -117,7 +117,7 @@ export function detectWorksheetTables(sheetName: string, matrix: ImportMatrix): 
       for (let column = group.start; column <= group.end; column++) {
         const key = headerKey(row[column]);
         if (!key) continue;
-        if (seen.has(key)) boundaries.push(column);
+        if (seen.has(key) && ['obra', 'nomeobra', 'codigo', 'id'].includes(key)) boundaries.push(column);
         else seen.set(key, column);
       }
       const segments: Array<{ start: number; end: number }> = [];
