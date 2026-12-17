@@ -76,3 +76,30 @@ npm run build
 ```
 
 O teste automatizado do motor não substitui a validação de integração com XLSX, catálogo SQLite, grade e exportação. Essa validação deve ser feita com arquivos de teste controlados e cópias dos arquivos reais, nunca sobrescrevendo a planilha original.
+
+## Meta de precisão e limite técnico
+
+Não é tecnicamente honesto prometer 100% de reconhecimento correto para qualquer arquivo Excel: planilhas podem conter blocos sem cabeçalhos, cabeçalhos ambíguos, células mescladas, tabelas encostadas, dados livres e convenções específicas de cada equipe. Um teste finito também não prova correção para todas as planilhas possíveis.
+
+A meta de segurança do CIO deve ser **100% de preservação dos dados aceitos e zero consolidação silenciosa quando houver dúvida**. Para isso, a regra operacional é *fail closed*:
+
+- Não gravar importação se a detecção não explicar todos os blocos de dados relevantes.
+- Não descartar linhas não classificadas: exibi-las como conteúdo não identificado na prévia.
+- Não escolher cabeçalho apenas por pontuação heurística quando houver mais de uma interpretação plausível.
+- Exigir confirmação humana para equivalências aproximadas, unidades distintas, cabeçalhos duplicados e tabelas sem separação inequívoca.
+- Comparar contagem de linhas/células não vazias da origem com os dados representados na prévia.
+- Preservar valor original, endereço da célula, aba e bloco de origem para auditoria.
+- Nunca substituir o arquivo de origem.
+- Bloquear a gravação se houver perda de células, colisão de cabeçalhos ou conversão numérica não reversível.
+
+Portanto, o sistema não deve afirmar "100% de precisão" como estatística universal. Deve garantir que **nenhuma importação incerta seja aprovada automaticamente** e que toda divergência seja apresentada para revisão.
+
+## Integração contínua no GitHub
+
+O workflow `.github/workflows/cio-import-tests.yml` executa no GitHub Actions:
+
+1. Instala dependências do frontend.
+2. Executa `npm run test:import`.
+3. Executa `npm run build` (TypeScript e Vite).
+
+A aprovação do workflow é necessária, mas não substitui testes de aceitação com arquivos Excel reais e representativos.
