@@ -6,6 +6,7 @@ import {
   detectWorkbookTables,
   consolidateDetectedTables,
   suggestHeaderMatches,
+  preserveUnclassifiedWorksheetContent,
 } from '../src/lib/cio-import-engine.ts';
 
 function table(id, sheetName, headers, rows) {
@@ -174,4 +175,37 @@ test('DETECÇÃO: separa tabelas lado a lado sem coluna vazia quando repetem cab
     ['Obra', 'Largura'],
   ]);
   assert.deepEqual(tables.map(item => item.rows.length), [2, 2]);
+});
+
+
+test('IMPORTAÇÃO TOTAL: preserva conteúdo de planilha sem cabeçalho reconhecível', () => {
+  const matrix = [
+    ['ESTRUTURA ESPECIAL', 'Revisão 02'],
+    ['Elemento X', 17, 'Observação livre'],
+    ['Elemento Y', null, 'Conferir em campo'],
+  ];
+  const residual = preserveUnclassifiedWorksheetContent('Dados especiais', matrix, []);
+  const result = consolidateDetectedTables(residual);
+
+  assert.equal(result.rows.length, 3);
+  assert.equal(result.rows[0]['Dados especiais - Coluna A'], 'ESTRUTURA ESPECIAL');
+  assert.equal(result.rows[1]['Dados especiais - Coluna B'], 17);
+  assert.equal(result.rows[2]['Dados especiais - Coluna C'], 'Conferir em campo');
+  assert.equal(result.rows[2]['Dados especiais - Coluna B'], null);
+});
+
+test('IMPORTAÇÃO TOTAL: preserva células fora dos blocos reconhecidos', () => {
+  const matrix = [
+    ['Obra', 'Vão', null, 'Nota geral'],
+    ['Ponte A', 120, null, 'Conferir desenho'],
+    ['Observação inferior', null, null, null],
+  ];
+  const recognized = detectWorksheetTables('Estruturas', matrix);
+  const residual = preserveUnclassifiedWorksheetContent('Estruturas', matrix, recognized);
+
+  assert.ok(recognized.length >= 1);
+  assert.equal(residual.length, 1);
+  assert.equal(residual[0].rows.length, 2);
+  assert.equal(residual[0].rows[0]['Estruturas - Coluna D'], 'Nota geral');
+  assert.equal(residual[0].rows[1]['Estruturas - Coluna A'], 'Observação inferior');
 });
