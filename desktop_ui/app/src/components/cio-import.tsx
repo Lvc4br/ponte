@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { useDemo } from './cio-context';
 import { Button, Badge, PageHeading, Modal } from './cio-ui';
 import { collections, normalize, type RecordRow, type EngineeringTable, type EngineeringColumn } from '@/lib/cio-model';
-import { detectWorkbookTables, consolidateDetectedTables, suggestHeaderMatches, type ImportMatrix } from '@/lib/cio-import-engine';
+import { detectWorkbookTables, preserveUnclassifiedWorksheetContent, consolidateDetectedTables, suggestHeaderMatches, type ImportMatrix } from '@/lib/cio-import-engine';
 
 function convertCell(value: unknown): string | number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
@@ -50,8 +50,14 @@ export function ImportPage() {
           }) as unknown as ImportMatrix
         }));
         const detected = detectWorkbookTables(sheets);
-        if (!detected.length) throw new Error('Não foi possível identificar tabelas com cabeçalhos confiáveis. Nenhum dado foi importado.');
-        const consolidated = consolidateDetectedTables(detected);
+        const completeTables = sheets.flatMap(sheet => {
+          const recognized = detected.filter(table => table.sheetName === sheet.name);
+          return [
+            ...recognized,
+            ...preserveUnclassifiedWorksheetContent(sheet.name, sheet.matrix, recognized)
+          ];
+        });
+        const consolidated = consolidateDetectedTables(completeTables);
         const allHeaders = consolidated.columns;
         const suggestions = suggestHeaderMatches(allHeaders);
         const warnings = [
@@ -78,12 +84,12 @@ export function ImportPage() {
         }
         setRows(normalizedRows);
         setColumns(schema);
-        setDetectedTableCount(detected.length);
+        setDetectedTableCount(completeTables.length);
         setImportWarnings(warnings);
         setFile(source.name);
         setTableName(source.name.replace(/\.(csv|xlsx)$/i, '').replace(/[_-]+/g, ' ').trim() || 'Tabela importada');
         setConfirmOpen(true);
-        toast.success('Análise do arquivo concluída.', { description: `${detected.length} tabelas consolidadas em uma única estrutura, com ${normalizedRows.length} registros.` });
+        toast.success('Análise do arquivo concluída.', { description: `${completeTables.length} blocos preservados em uma única estrutura, com ${normalizedRows.length} registros.` });
         return;
       }
       setDetectedTableCount(1);
