@@ -1,4 +1,4 @@
-import { normalize } from './cio-model';
+import { normalize } from './cio-model.ts';
 
 export type ImportCell = string | number | boolean | Date | null | undefined;
 export type ImportMatrix = ImportCell[][];
