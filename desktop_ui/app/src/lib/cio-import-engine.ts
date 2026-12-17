@@ -110,8 +110,30 @@ export function detectWorksheetTables(sheetName: string, matrix: ImportMatrix): 
   const candidates: HeaderCandidate[] = [];
   matrix.forEach((row, rowIndex) => {
     for (const group of contiguousGroups(row)) {
-      const candidate = candidateFor(matrix, rowIndex, group.start, group.end);
-      if (candidate) candidates.push(candidate);
+      // Repeated header labels inside one uninterrupted range are a strong
+      // signal of adjacent tables that have no blank separator column.
+      const seen = new Map<string, number>();
+      const boundaries: number[] = [];
+      for (let column = group.start; column <= group.end; column++) {
+        const key = headerKey(row[column]);
+        if (!key) continue;
+        if (seen.has(key)) boundaries.push(column);
+        else seen.set(key, column);
+      }
+      const segments: Array<{ start: number; end: number }> = [];
+      let segmentStart = group.start;
+      for (const boundary of boundaries) {
+        if (boundary - segmentStart >= 2) {
+          segments.push({ start: segmentStart, end: boundary - 1 });
+          segmentStart = boundary;
+        }
+      }
+      if (group.end - segmentStart >= 1) segments.push({ start: segmentStart, end: group.end });
+      const ranges = segments.length > 1 ? segments : [group];
+      for (const range of ranges) {
+        const candidate = candidateFor(matrix, rowIndex, range.start, range.end);
+        if (candidate) candidates.push(candidate);
+      }
     }
   });
 
