@@ -84,9 +84,7 @@ test('SEGURANÇA: cabeçalhos parecidos geram sugestão, não união automática
 
 test('SEGURANÇA: cabeçalhos duplicados são preservados com aviso', () => {
   const duplicated = {
-    ...table('a', 'Aba1', ['Obra', 'Vão (m)'], [['Ponte A', 120]]),
-    headers: ['Obra', 'Vão (m)', 'Vão (m)'],
-    rows: [{ Obra: 'Ponte A', 'Vão (m)': 120, 'Vão (m) (2)': 121 }],
+    ...table('a', 'Aba1', ['Obra', 'Vão (m)', 'Vão (m) (2)'], [['Ponte A', 120, 121]]),
     duplicateHeaders: ['Vão (m)'],
   };
   const result = consolidateDetectedTables([duplicated]);
