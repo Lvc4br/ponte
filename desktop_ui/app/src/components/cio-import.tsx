@@ -37,6 +37,10 @@ export function ImportPage() {
   const [imported, setImported] = useState<EngineeringTable | null>(null);
   const [detectedTableCount, setDetectedTableCount] = useState(1);
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
+  const [importSummary, setImportSummary] = useState({
+    identifiedCells: 0, unclassifiedCells: 0, tablesFound: 0,
+    sheetsRead: 0, mergedRanges: 0, unclassifiedBlocks: 0
+  });
 
   const choose = async (source: File) => {
     if (!/\.(csv|xlsx)$/i.test(source.name)) { toast.error('Escolha um arquivo CSV ou XLSX.'); return; }
@@ -49,7 +53,17 @@ export function ImportPage() {
             header: 1, defval: '', blankrows: true, raw: true
           }) as unknown as ImportMatrix
         }));
+        const isFilled = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== '';
         const detected = detectWorkbookTables(sheets);
+        const totalFilledCells = sheets.reduce((total, sheet) =>
+          total + sheet.matrix.reduce((count, row) => count + row.filter(isFilled).length, 0), 0);
+        const identifiedCells = sheets.reduce((total, sheet) => total + sheet.matrix.reduce((count, row, rowIndex) =>
+          count + row.filter((value, columnIndex) => isFilled(value) && detected.some(table =>
+            table.sheetName === sheet.name && rowIndex >= table.headerRow && rowIndex <= table.endRow &&
+            columnIndex >= table.startColumn && columnIndex <= table.endColumn
+          )).length, 0), 0);
+        const mergedRanges = workbook.SheetNames.reduce((total, name) =>
+          total + (workbook.Sheets[name]?.['!merges']?.length ?? 0), 0);
         const completeTables = sheets.flatMap(sheet => {
           const recognized = detected.filter(table => table.sheetName === sheet.name);
           return [
@@ -87,6 +101,14 @@ export function ImportPage() {
         setRows(normalizedRows);
         setColumns(schema);
         setDetectedTableCount(completeTables.length);
+        setImportSummary({
+          identifiedCells,
+          unclassifiedCells: Math.max(0, totalFilledCells - identifiedCells),
+          tablesFound: detected.length,
+          sheetsRead: sheets.length,
+          mergedRanges,
+          unclassifiedBlocks: completeTables.filter(table => table.id.endsWith(':conteudo-nao-classificado')).length
+        });
         setImportWarnings(warnings);
         setFile(source.name);
         setTableName(source.name.replace(/\.(csv|xlsx)$/i, '').replace(/[_-]+/g, ' ').trim() || 'Tabela importada');
@@ -158,6 +180,14 @@ export function ImportPage() {
       }
       setRows(normalizedRows);
       setColumns(schema);
+      setImportSummary({
+        identifiedCells: parsed.reduce((total, row) => total + Object.values(row).filter(value => value !== null && value !== undefined && String(value).trim() !== '').length, 0),
+        unclassifiedCells: 0,
+        tablesFound: 1,
+        sheetsRead: 1,
+        mergedRanges: workbook.Sheets[firstSheet]?.['!merges']?.length ?? 0,
+        unclassifiedBlocks: 0
+      });
       setFile(source.name);
       setTableName(source.name.replace(/\.(csv|xlsx)$/i, '').replace(/[_-]+/g, ' ').trim() || 'Tabela importada');
       setConfirmOpen(true);
@@ -195,7 +225,7 @@ export function ImportPage() {
       toast.error(error instanceof Error ? error.message : 'Falha ao importar a tabela.');
     } finally { setBusy(false); }
   };
-  const reset = () => { setFile(''); setRows([]); setColumns([]); setImported(null); setTableName(''); setDetectedTableCount(1); setImportWarnings([]); };
+  const reset = () => { setFile(''); setRows([]); setColumns([]); setImported(null); setTableName(''); setDetectedTableCount(1); setImportWarnings([]); setImportSummary({ identifiedCells: 0, unclassifiedCells: 0, tablesFound: 0, sheetsRead: 0, mergedRanges: 0, unclassifiedBlocks: 0 }); };
 
   return <>
     <PageHeading eyebrow="ENTRADA DE INFORMAÇÕES" title="Importar dados" description="Selecione uma planilha. O CIO identifica os dados e prepara a tabela automaticamente."><Badge tone="blue">Base local SQLite</Badge></PageHeading>
@@ -209,7 +239,28 @@ export function ImportPage() {
     </section>
     <Modal open={confirmOpen} onClose={() => { if (!busy) setConfirmOpen(false); }} title="Confirmar importação" description="O CIO identificou os dados da planilha. Deseja continuar?">
       <div className="file-summary"><FileSpreadsheet size={22}/><strong>{file}</strong><Badge tone="green">Identificado</Badge></div>
-      <div className="confirm-import"><label>Nome da tabela<input value={tableName} onChange={event => setTableName(event.target.value)} maxLength={100}/></label><div className="import-summary"><Database size={20}/><span><strong>{rows.length} registros identificados em {detectedTableCount} tabela(s) de origem</strong><small>{columns.length} colunas consolidadas · colunas ausentes ficam vazias e a origem dos registros é preservada</small>{importWarnings.length > 0 && <small className="import-warning">{importWarnings.length} possível(is) conflito(s) ou correspondência(s) ambígua(s): a tabela será marcada para revisão.</small>}</span></div></div>
+      <div className="confirm-import">
+        <label>Nome da tabela<input value={tableName} onChange={event => setTableName(event.target.value)} maxLength={100}/></label>
+        <section className="import-summary" aria-label="Resumo da leitura do arquivo">
+          <strong>Resumo do que encontramos</strong>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, marginTop: 12 }}>
+            <div><strong>{importSummary.identifiedCells.toLocaleString('pt-BR')}</strong><small>Dados identificados</small></div>
+            <div><strong>{importSummary.unclassifiedCells.toLocaleString('pt-BR')}</strong><small>Dados sem identificação</small></div>
+            <div><strong>{importSummary.tablesFound}</strong><small>Tabelas encontradas</small></div>
+            <div><strong>{rows.length.toLocaleString('pt-BR')}</strong><small>Linhas preparadas</small></div>
+            <div><strong>{columns.length}</strong><small>Colunas na tabela final</small></div>
+            <div><strong>{importSummary.sheetsRead}</strong><small>Abas analisadas</small></div>
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <small>{importSummary.tablesFound > 1 ? `${importSummary.tablesFound} tabelas foram reunidas em uma única tabela.` : 'Uma estrutura de tabela foi encontrada.'}</small>
+            {importSummary.unclassifiedCells > 0 && <small className="import-warning">{importSummary.unclassifiedCells.toLocaleString('pt-BR')} dados não puderam ser associados com segurança a um cabeçalho. Eles foram mantidos em colunas identificadas pela aba e posição.</small>}
+            {importSummary.unclassifiedCells === 0 && <small>Todo o conteúdo preenchido foi associado a uma estrutura reconhecida.</small>}
+            {importSummary.unclassifiedBlocks > 0 && <small>Há {importSummary.unclassifiedBlocks} bloco(s) com formato diferente; o conteúdo foi mantido para não perder informações.</small>}
+            {importSummary.mergedRanges > 0 && <small>{importSummary.mergedRanges} área(s) de células mescladas encontrada(s) no arquivo.</small>}
+            {importWarnings.length > 0 && <small className="import-warning">{importWarnings.length} ponto(s) merecem conferência. Os dados serão importados e a tabela ficará marcada para revisão.</small>}
+          </div>
+        </section>
+      </div>
       <div className="modal-actions"><Button type="button" onClick={() => setConfirmOpen(false)} disabled={busy}><X size={14}/>Cancelar</Button><Button type="button" variant="primary" onClick={() => void performImport()} disabled={busy}>{busy ? 'Importando...' : 'Sim, continuar'}<ArrowUpRight size={15}/></Button></div>
     </Modal>
   </>;
