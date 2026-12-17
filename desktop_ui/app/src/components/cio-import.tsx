@@ -71,7 +71,7 @@ export function ImportPage() {
         });
         const schema: EngineeringColumn[] = allHeaders.map(field => ({
           name: field,
-          data_type: field === bridgeType ? 'text' : field === span || field === width ? 'decimal' : inferType(normalizedRows.map(row => row[field]))
+          data_type: field === bridgeType ? 'text' as const : field === span || field === width ? 'decimal' as const : inferType(normalizedRows.map(row => row[field]))
         }));
         for (const [canonical, sourceField] of [['tipo_ponte', bridgeType], ['vao_m', span], ['largura_m', width]] as const) {
           if (sourceField && !allHeaders.includes(canonical)) schema.push({ name: canonical, data_type: canonical === 'tipo_ponte' ? 'text' : 'decimal' });
