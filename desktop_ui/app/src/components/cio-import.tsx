@@ -244,15 +244,15 @@ export function ImportPage() {
         <section className="import-summary" aria-label="Resumo da leitura do arquivo">
           <strong>Resumo do que encontramos</strong>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, marginTop: 12 }}>
-            <div><strong>{importSummary.identifiedCells.toLocaleString('pt-BR')}</strong><small>Dados identificados</small></div>
-            <div><strong>{importSummary.unclassifiedCells.toLocaleString('pt-BR')}</strong><small>Dados sem identificação</small></div>
+            <div><strong>{importSummary.identifiedCells.toLocaleString('pt-BR')}</strong><small>Valores identificados</small></div>
+            <div><strong>{importSummary.unclassifiedCells.toLocaleString('pt-BR')}</strong><small>Valores sem cabeçalho</small></div>
             <div><strong>{importSummary.tablesFound}</strong><small>Tabelas encontradas</small></div>
             <div><strong>{rows.length.toLocaleString('pt-BR')}</strong><small>Linhas preparadas</small></div>
             <div><strong>{columns.length}</strong><small>Colunas na tabela final</small></div>
             <div><strong>{importSummary.sheetsRead}</strong><small>Abas analisadas</small></div>
           </div>
           <div style={{ marginTop: 12 }}>
-            <small>{importSummary.tablesFound > 1 ? `${importSummary.tablesFound} tabelas foram reunidas em uma única tabela.` : 'Uma estrutura de tabela foi encontrada.'}</small>
+            <small>{importSummary.tablesFound > 1 ? `${importSummary.tablesFound} tabelas foram reunidas em uma única tabela.` : importSummary.tablesFound === 1 ? 'Uma tabela foi reconhecida.' : 'Não foi possível reconhecer uma tabela; o conteúdo foi mantido em colunas genéricas.'}</small>
             {importSummary.unclassifiedCells > 0 && <small className="import-warning">{importSummary.unclassifiedCells.toLocaleString('pt-BR')} dados não puderam ser associados com segurança a um cabeçalho. Eles foram mantidos em colunas identificadas pela aba e posição.</small>}
             {importSummary.unclassifiedCells === 0 && <small>Todo o conteúdo preenchido foi associado a uma estrutura reconhecida.</small>}
             {importSummary.unclassifiedBlocks > 0 && <small>Há {importSummary.unclassifiedBlocks} bloco(s) com formato diferente; o conteúdo foi mantido para não perder informações.</small>}
