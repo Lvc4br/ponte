@@ -158,3 +158,20 @@ test('CONSOLIDAÇÃO: tabela sem linhas não cria registros', () => {
   assert.deepEqual(result.rows, []);
   assert.deepEqual(result.columns, ['Obra', 'Vão']);
 });
+
+
+test('DETECÇÃO: separa tabelas lado a lado sem coluna vazia quando repetem cabeçalho', () => {
+  const matrix = [
+    ['Obra', 'Vão', 'Obra', 'Largura'],
+    ['Ponte A', 120, 'Ponte B', 12],
+    ['Ponte C', 90, 'Ponte D', 10],
+  ];
+  const tables = detectWorksheetTables('Estruturas', matrix);
+
+  assert.equal(tables.length, 2);
+  assert.deepEqual(tables.map(item => item.headers), [
+    ['Obra', 'Vão'],
+    ['Obra', 'Largura'],
+  ]);
+  assert.deepEqual(tables.map(item => item.rows.length), [2, 2]);
+});
