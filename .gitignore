@@ -26,5 +26,8 @@ dist/
 
 .venv-essentials/
 
+# Identidade visual EGT: manter somente em armazenamento local privado
+/assets/brand/
+
 *.backup*
 *.bak*
