@@ -198,14 +198,14 @@ test('IMPORTAÇÃO TOTAL: preserva células fora dos blocos reconhecidos', () =>
   const matrix = [
     ['Obra', 'Vão', null, 'Nota geral'],
     ['Ponte A', 120, null, 'Conferir desenho'],
-    ['Observação inferior', null, null, null],
+    [null, null, null, 'Observação inferior'],
   ];
   const recognized = detectWorksheetTables('Estruturas', matrix);
   const residual = preserveUnclassifiedWorksheetContent('Estruturas', matrix, recognized);
 
   assert.ok(recognized.length >= 1);
   assert.equal(residual.length, 1);
-  assert.equal(residual[0].rows.length, 2);
+  assert.equal(residual[0].rows.length, 3);
   assert.equal(residual[0].rows[0]['Estruturas - Coluna D'], 'Nota geral');
-  assert.equal(residual[0].rows[1]['Estruturas - Coluna A'], 'Observação inferior');
+  assert.equal(residual[0].rows[2]['Estruturas - Coluna D'], 'Observação inferior');
 });
