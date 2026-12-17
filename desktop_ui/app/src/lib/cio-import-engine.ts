@@ -270,8 +270,8 @@ export function consolidateDetectedTables(tables: DetectedTable[]): Consolidated
       row[canonical] = sourceRow[header] ?? null;
     }
     // Provenance is retained for traceability and can be hidden by the grid.
-    row.__source_sheet = table.sheetName;
-    row.__source_table = table.id;
+    row['__source_sheet'] = table.sheetName;
+    row['__source_table'] = table.id;
     return row;
   }));
 
