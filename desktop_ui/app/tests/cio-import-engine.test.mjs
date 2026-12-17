@@ -90,6 +90,8 @@ test('SEGURANÇA: cabeçalhos duplicados são preservados com aviso', () => {
   const result = consolidateDetectedTables([duplicated]);
 
   assert.ok(result.warnings.some(warning => warning.includes('cabeçalhos duplicados')));
+  assert.deepEqual(result.columns, ['Obra', 'Vão (m)', 'Vão (m) (2)']);
+  assert.equal(result.rows[0]['Vão (m) (2)'], 121);
 });
 
 test('DETECÇÃO: encontra duas tabelas lado a lado separadas por coluna vazia', () => {
