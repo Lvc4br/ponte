@@ -14,7 +14,7 @@ from pathlib import Path
 from app.version import APP_VERSION
 
 from PySide6.QtCore import Qt, QUrl, QSettings
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QFrame, QGridLayout, QHBoxLayout, QInputDialog,
     QLabel, QMainWindow, QMessageBox,
@@ -139,9 +139,11 @@ class PonteMainWindow(QMainWindow):
         side.setContentsMargins(12, 18, 12, 14)
         side.setSpacing(6)
 
-        brand = QLabel("CIO")
-        brand.setObjectName("brand")
-        side.addWidget(brand)
+        self.sidebar_logo = QLabel()
+        self.sidebar_logo.setObjectName("brandLogo")
+        self.sidebar_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.sidebar_logo.setFixedHeight(76)
+        side.addWidget(self.sidebar_logo)
         tagline = QLabel("CATÁLOGO DE ENGENHARIA")
         tagline.setObjectName("tagline")
         side.addWidget(tagline)
@@ -181,6 +183,11 @@ class PonteMainWindow(QMainWindow):
         self.breadcrumb.setObjectName("breadcrumb")
         top.addWidget(self.breadcrumb)
         top.addStretch()
+        self.header_logo = QLabel()
+        self.header_logo.setObjectName("headerLogo")
+        self.header_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.header_logo.setFixedSize(132, 62)
+        top.addWidget(self.header_logo)
         self.theme_button = QPushButton()
         self.theme_button.setObjectName("themeToggle")
         self.theme_button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -200,6 +207,7 @@ class PonteMainWindow(QMainWindow):
         root_layout.addWidget(content, 1)
         self.setCentralWidget(root)
         self.setStyleSheet(self._stylesheet())
+        self._update_brand_logos()
         self._update_theme_control()
 
         self._build_pages()
@@ -207,6 +215,27 @@ class PonteMainWindow(QMainWindow):
 
     def _stylesheet(self) -> str:
         return build_stylesheet(self.theme)
+
+    def _update_brand_logos(self):
+        """Load the supplied EGT marks from bundled resources for both appearances."""
+        assets = Path(__file__).resolve().parents[2] / "assets" / "brand"
+        sidebar_path = assets / "egt_logo_header.png"
+        header_name = "egt_logo_home.png" if self.theme == "light" else "egt_logo_header.png"
+        header_path = assets / header_name
+
+        sidebar_pixmap = QPixmap(str(sidebar_path))
+        if not sidebar_pixmap.isNull():
+            self.sidebar_logo.setPixmap(sidebar_pixmap.scaled(
+                170, 76, Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            ))
+
+        header_pixmap = QPixmap(str(header_path))
+        if not header_pixmap.isNull():
+            self.header_logo.setPixmap(header_pixmap.scaled(
+                132, 62, Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            ))
 
     def _update_theme_control(self):
         if hasattr(self, "theme_button"):
@@ -218,6 +247,7 @@ class PonteMainWindow(QMainWindow):
         self.theme = "dark" if self.theme == "light" else "light"
         self.settings.setValue("appearance/theme", self.theme)
         self.setStyleSheet(self._stylesheet())
+        self._update_brand_logos()
         self._update_theme_control()
 
     def _build_pages(self):

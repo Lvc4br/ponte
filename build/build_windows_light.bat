@@ -60,6 +60,7 @@ echo [3/4] Gerando CIO.exe otimizado (one-file)...
 "%PYTHON_EXE%" -m PyInstaller --noconfirm --clean --onefile --windowed --name CIO ^
     --distpath "%OUTPUT_ROOT%" --workpath "%BUILD_ROOT%" --specpath "%BUILD_ROOT%\spec" ^
     --add-data "%CD%\database\ponte.sql.example;database" ^
+    --add-data "%CD%\assets\brand;assets\brand" ^
     %DIAG_PYI_ARGS% ^
     --exclude-module pandas ^
     --exclude-module pytest ^
