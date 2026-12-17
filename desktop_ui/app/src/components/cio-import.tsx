@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useDemo } from './cio-context';
 import { Button, Badge, PageHeading, Modal } from './cio-ui';
 import { collections, normalize, type RecordRow, type EngineeringTable, type EngineeringColumn } from '@/lib/cio-model';
+import { detectWorkbookTables, consolidateDetectedTables, suggestHeaderMatches, type ImportMatrix } from '@/lib/cio-import-engine';
 
 function convertCell(value: unknown): string | number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
@@ -34,11 +35,59 @@ export function ImportPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [imported, setImported] = useState<EngineeringTable | null>(null);
+  const [detectedTableCount, setDetectedTableCount] = useState(1);
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
 
   const choose = async (source: File) => {
     if (!/\.(csv|xlsx)$/i.test(source.name)) { toast.error('Escolha um arquivo CSV ou XLSX.'); return; }
     try {
       const workbook = XLSX.read(await source.arrayBuffer(), { type: 'array', cellDates: true });
+      if (/\.xlsx$/i.test(source.name)) {
+        const sheets = workbook.SheetNames.map(name => ({
+          name,
+          matrix: XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[name]!, {
+            header: 1, defval: '', blankrows: true, raw: true
+          }) as ImportMatrix
+        }));
+        const detected = detectWorkbookTables(sheets);
+        if (!detected.length) throw new Error('Não foi possível identificar tabelas com cabeçalhos confiáveis. Nenhum dado foi importado.');
+        const consolidated = consolidateDetectedTables(detected);
+        const allHeaders = consolidated.columns;
+        const suggestions = suggestHeaderMatches(allHeaders);
+        const warnings = [
+          ...consolidated.warnings,
+          ...suggestions.map(item => `Possível equivalência entre "${item.left}" e "${item.right}". Confirme antes de unificar.`)
+        ];
+        const findField = (aliases: string[]) => allHeaders.find(field => aliases.includes(normalize(field).replace(/[^a-z0-9]/g, '')));
+        const bridgeType = findField(['tipoponte', 'tipodeponte', 'ponte', 'tipoobra', 'tipodeobra']);
+        const span = findField(['vao', 'vaom', 'vaolivre', 'vaolivrem', 'span', 'spanm', 'comprimentom']);
+        const width = findField(['largura', 'larguram', 'width', 'widthm']);
+        const normalizedRows = consolidated.rows.map(sourceRow => {
+          const row = { ...sourceRow } as RecordRow;
+          if (bridgeType && !allHeaders.includes('tipo_ponte')) row['tipo_ponte'] = sourceRow[bridgeType] ?? '';
+          if (span && !allHeaders.includes('vao_m')) row['vao_m'] = sourceRow[span] ?? '';
+          if (width && !allHeaders.includes('largura_m')) row['largura_m'] = sourceRow[width] ?? '';
+          return row;
+        });
+        const schema: EngineeringColumn[] = allHeaders.map(field => ({
+          name: field,
+          data_type: field === bridgeType ? 'text' : field === span || field === width ? 'decimal' : inferType(normalizedRows.map(row => row[field]))
+        }));
+        for (const [canonical, sourceField] of [['tipo_ponte', bridgeType], ['vao_m', span], ['largura_m', width]] as const) {
+          if (sourceField && !allHeaders.includes(canonical)) schema.push({ name: canonical, data_type: canonical === 'tipo_ponte' ? 'text' : 'decimal' });
+        }
+        setRows(normalizedRows);
+        setColumns(schema);
+        setDetectedTableCount(detected.length);
+        setImportWarnings(warnings);
+        setFile(source.name);
+        setTableName(source.name.replace(/\.(csv|xlsx)$/i, '').replace(/[_-]+/g, ' ').trim() || 'Tabela importada');
+        setConfirmOpen(true);
+        toast.success('Análise do arquivo concluída.', { description: `${detected.length} tabelas consolidadas em uma única estrutura, com ${normalizedRows.length} registros.` });
+        return;
+      }
+      setDetectedTableCount(1);
+      setImportWarnings([]);
       const firstSheet = workbook.SheetNames[0];
       if (!firstSheet || !workbook.Sheets[firstSheet]) throw new Error('A planilha não contém uma aba legível.');
       // Ler como matriz para detectar cabeçalhos abaixo de linhas de título/grupo
@@ -119,9 +168,9 @@ export function ImportPage() {
     setBusy(true);
     const table: EngineeringTable = {
       id: `local-${Date.now()}`, name: tableName.trim(), collection: collections.includes('Infraestrutura') ? 'Infraestrutura' : collections[0]!,
-      description: `Importação automática de ${file}. Colunas originais preservadas.`,
+      description: `Importação de ${file}. ${detectedTableCount} bloco(s) de tabela analisado(s) e consolidado(s); origem dos registros preservada.`,
       rows, columns, source: file.toLowerCase().endsWith('.csv') ? 'CSV' : 'XLSX',
-      status: 'Validada', updated: new Date().toLocaleDateString('pt-BR')
+      status: importWarnings.length ? 'Revisar' : 'Validada', updated: new Date().toLocaleDateString('pt-BR')
     };
     try {
       const next = [table, ...demo.tables];
@@ -138,7 +187,7 @@ export function ImportPage() {
       toast.error(error instanceof Error ? error.message : 'Falha ao importar a tabela.');
     } finally { setBusy(false); }
   };
-  const reset = () => { setFile(''); setRows([]); setColumns([]); setImported(null); setTableName(''); };
+  const reset = () => { setFile(''); setRows([]); setColumns([]); setImported(null); setTableName(''); setDetectedTableCount(1); setImportWarnings([]); };
 
   return <>
     <PageHeading eyebrow="ENTRADA DE INFORMAÇÕES" title="Importar dados" description="Selecione uma planilha. O CIO identifica os dados e prepara a tabela automaticamente."><Badge tone="blue">Base local SQLite</Badge></PageHeading>
@@ -152,7 +201,7 @@ export function ImportPage() {
     </section>
     <Modal open={confirmOpen} onClose={() => { if (!busy) setConfirmOpen(false); }} title="Confirmar importação" description="O CIO identificou os dados da planilha. Deseja continuar?">
       <div className="file-summary"><FileSpreadsheet size={22}/><strong>{file}</strong><Badge tone="green">Identificado</Badge></div>
-      <div className="confirm-import"><label>Nome da tabela<input value={tableName} onChange={event => setTableName(event.target.value)} maxLength={100}/></label><div className="import-summary"><Database size={20}/><span><strong>{rows.length} registros identificados</strong><small>{columns.length} colunas preservadas · campos de ponte, vão e largura detectados quando disponíveis</small></span></div></div>
+      <div className="confirm-import"><label>Nome da tabela<input value={tableName} onChange={event => setTableName(event.target.value)} maxLength={100}/></label><div className="import-summary"><Database size={20}/><span><strong>{rows.length} registros identificados em {detectedTableCount} tabela(s) de origem</strong><small>{columns.length} colunas consolidadas · colunas ausentes ficam vazias e a origem dos registros é preservada</small>{importWarnings.length > 0 && <small className="import-warning">{importWarnings.length} possível(is) conflito(s) ou correspondência(s) ambígua(s): a tabela será marcada para revisão.</small>}</span></div></div>
       <div className="modal-actions"><Button type="button" onClick={() => setConfirmOpen(false)} disabled={busy}><X size={14}/>Cancelar</Button><Button type="button" variant="primary" onClick={() => void performImport()} disabled={busy}>{busy ? 'Importando...' : 'Sim, continuar'}<ArrowUpRight size={15}/></Button></div>
     </Modal>
   </>;
