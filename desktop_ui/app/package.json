@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "test:import": "node --test --experimental-strip-types tests/cio-import-engine.test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",
