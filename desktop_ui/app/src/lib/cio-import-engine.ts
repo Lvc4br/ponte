@@ -160,7 +160,7 @@ export function detectWorksheetTables(sheetName: string, matrix: ImportMatrix): 
 
     const unique = makeUniqueHeaders(candidate.headers);
     const rows = matrix.slice(candidate.row + 1, endRow + 1)
-      .filter(row => row.slice(candidate.start, candidate.end + 1).filter(value => !isEmpty(value)).length >= 2)
+      .filter(row => row.slice(candidate.start, candidate.end + 1).some(value => !isEmpty(value)))
       .map(row => Object.fromEntries(unique.headers.map((header, offset) => [
         header,
         displayValue(row[candidate.start + offset])
@@ -184,6 +184,54 @@ export function detectWorkbookTables(
   sheets: Array<{ name: string; matrix: ImportMatrix }>
 ): DetectedTable[] {
   return sheets.flatMap(sheet => detectWorksheetTables(sheet.name, sheet.matrix));
+}
+
+/**
+ * Keeps every non-empty cell outside the rectangles already recognized as
+ * tables. Unknown layouts are imported as sheet-specific raw columns instead
+ * of being rejected or silently discarded.
+ */
+export function preserveUnclassifiedWorksheetContent(
+  sheetName: string,
+  matrix: ImportMatrix,
+  detectedTables: DetectedTable[]
+): DetectedTable[] {
+  const width = matrix.reduce((max, row) => Math.max(max, row.length), 0);
+  if (!width || !matrix.length) return [];
+  const residualRows: Array<Record<string, string | number | null>> = [];
+  const headers = Array.from({ length: width }, (_, index) =>
+    `${sheetName} - Coluna ${String.fromCharCode(65 + (index % 26))}${index >= 26 ? Math.floor(index / 26) : ''}`
+  );
+  matrix.forEach((sourceRow, rowIndex) => {
+    const values: Record<string, string | number | null> = {};
+    let hasResidual = false;
+    for (let column = 0; column < width; column++) {
+      const covered = detectedTables.some(table =>
+        rowIndex >= table.headerRow && rowIndex <= table.endRow &&
+        column >= table.startColumn && column <= table.endColumn
+      );
+      const value = sourceRow[column];
+      if (!covered && !isEmpty(value)) {
+        values[headers[column]!] = displayValue(value);
+        hasResidual = true;
+      } else {
+        values[headers[column]!] = null;
+      }
+    }
+    if (hasResidual) residualRows.push(values);
+  });
+  if (!residualRows.length) return [];
+  return [{
+    id: `${sheetName}:conteudo-nao-classificado`,
+    sheetName,
+    headerRow: -1,
+    startColumn: 0,
+    endColumn: width - 1,
+    endRow: matrix.length - 1,
+    headers,
+    rows: residualRows,
+    duplicateHeaders: []
+  }];
 }
 
 /**
