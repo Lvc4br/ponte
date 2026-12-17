@@ -13,7 +13,7 @@ LIGHT = {
     "sidebar_hover": "#1E2029",
     "text": "#1E2029",
     "muted": "#536273",
-    "placeholder": "#68798A",
+    "placeholder": "#637486",
     "border": "#D4E0E9",
     "border_strong": "#9AAEBD",
     "primary": "#1274B7",
