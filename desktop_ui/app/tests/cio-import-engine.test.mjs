@@ -209,3 +209,17 @@ test('IMPORTAÇÃO TOTAL: preserva células fora dos blocos reconhecidos', () =>
   assert.equal(residual[0].rows[0]['Estruturas - Coluna D'], 'Nota geral');
   assert.equal(residual[0].rows[2]['Estruturas - Coluna D'], 'Observação inferior');
 });
+
+
+test('DETECÇÃO: cabeçalho duplicado não é confundido com duas tabelas adjacentes', () => {
+  const matrix = [
+    ['Obra', 'Vão', 'Vão', 'Largura'],
+    ['Ponte A', 120, 118, 12],
+    ['Ponte B', 90, 88, 10],
+  ];
+  const tables = detectWorksheetTables('Estruturas', matrix);
+
+  assert.equal(tables.length, 1);
+  assert.deepEqual(tables[0].duplicateHeaders, ['Vão']);
+  assert.equal(tables[0].rows.length, 2);
+});
