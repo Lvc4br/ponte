@@ -62,6 +62,8 @@ export function ImportPage() {
         const suggestions = suggestHeaderMatches(allHeaders);
         const warnings = [
           ...consolidated.warnings,
+          ...completeTables.filter(table => table.id.endsWith(':conteudo-nao-classificado'))
+            .map(table => `${table.sheetName}: conteúdo sem estrutura reconhecida preservado em colunas genéricas.`),
           ...suggestions.map(item => `Possível equivalência entre "${item.left}" e "${item.right}". Confirme antes de unificar.`)
         ];
         const findField = (aliases: string[]) => allHeaders.find(field => aliases.includes(normalize(field).replace(/[^a-z0-9]/g, '')));
