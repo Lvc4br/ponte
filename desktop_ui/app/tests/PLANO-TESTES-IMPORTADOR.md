@@ -12,7 +12,7 @@ Garantir que planilhas com múltiplas tabelas sejam detectadas e consolidadas em
 | 2. Detecção | Tabelas lado a lado, empilhadas e em abas diferentes | Cada bloco válido é detectado uma vez |
 | 3. Integração | Detecção seguida de consolidação | Uma tabela final, com união de colunas e linhas preservadas |
 | 4. Integridade | Nulos, zeros, duplicidades, origem e quantidade de registros | Nenhum dado é silenciosamente perdido ou alterado |
-| 5. Segurança | Cabeçalhos parecidos, estruturas ambíguas e planilhas sem evidência | Não unir por aproximação nem importar quando não houver confiança |
+| 5. Segurança | Cabeçalhos parecidos, estruturas ambíguas e planilhas sem evidência | Importar e preservar o conteúdo; não inventar equivalências |
 | 6. Regressão | Importação CSV legada, grade, filtros, salvar e reabrir | Fluxos existentes continuam funcionando |
 | 7. Aceitação | Arquivos reais da engenharia e uso no desktop | Prévia correta e confirmação explícita antes de gravar |
 
@@ -29,7 +29,7 @@ Garantir que planilhas com múltiplas tabelas sejam detectadas e consolidadas em
 - Duas tabelas lado a lado com coluna separadora vazia.
 - Duas tabelas empilhadas na mesma aba.
 - Tabelas em abas diferentes.
-- Planilha vazia ou sem evidência suficiente.
+- Planilha sem cabeçalhos reconhecíveis preservada em colunas genéricas por aba.\n- Conteúdo fora dos blocos reconhecidos preservado em colunas genéricas por aba.\n- Linhas com apenas uma célula preenchida preservadas.
 - Rastreamento da aba e do bloco de origem.
 
 ## Situações adicionais obrigatórias antes de liberar
@@ -58,7 +58,7 @@ Garantir que planilhas com múltiplas tabelas sejam detectadas e consolidadas em
 - Ausência de dado é `null`, não zero, texto vazio convertido em zero ou valor estimado.
 - Linhas não são unidas por coincidência de obra, vão ou qualquer outro valor.
 - Toda linha consolidada deve manter referência à aba e à tabela de origem.
-- Se a detecção for ambígua, interromper e pedir revisão em vez de produzir uma tabela potencialmente incorreta.
+- Se a detecção for ambígua, importar o conteúdo sem forçar uma equivalência; usar colunas genéricas e sinalizar para revisão.\n- Nunca bloquear a importação apenas porque um cabeçalho ou formato não foi reconhecido.
 - A prévia deve informar abas, tabelas, linhas, colunas novas, cabeçalhos repetidos e avisos antes de salvar.
 
 ## Como executar
@@ -79,20 +79,21 @@ O teste automatizado do motor não substitui a validação de integração com X
 
 ## Meta de precisão e limite técnico
 
-Não é tecnicamente honesto prometer 100% de reconhecimento correto para qualquer arquivo Excel: planilhas podem conter blocos sem cabeçalhos, cabeçalhos ambíguos, células mescladas, tabelas encostadas, dados livres e convenções específicas de cada equipe. Um teste finito também não prova correção para todas as planilhas possíveis.
+Não é tecnicamente honesto prometer 100% de reconhecimento semântico correto para qualquer arquivo Excel. O CIO deve, porém, buscar **importação integral do conteúdo legível**, mesmo quando não conseguir reconhecer o formato ou o significado dos campos.
 
-A meta de segurança do CIO deve ser **100% de preservação dos dados aceitos e zero consolidação silenciosa quando houver dúvida**. Para isso, a regra operacional é *fail closed*:
+A regra operacional é *importar primeiro, interpretar com segurança*:
 
-- Não gravar importação se a detecção não explicar todos os blocos de dados relevantes.
-- Não descartar linhas não classificadas: exibi-las como conteúdo não identificado na prévia.
-- Não escolher cabeçalho apenas por pontuação heurística quando houver mais de uma interpretação plausível.
-- Exigir confirmação humana para equivalências aproximadas, unidades distintas, cabeçalhos duplicados e tabelas sem separação inequívoca.
-- Comparar contagem de linhas/células não vazias da origem com os dados representados na prévia.
-- Preservar valor original, endereço da célula, aba e bloco de origem para auditoria.
-- Nunca substituir o arquivo de origem.
-- Bloquear a gravação se houver perda de células, colisão de cabeçalhos ou conversão numérica não reversível.
+- Toda célula não vazia deve ser representada na tabela consolidada ou em colunas genéricas de preservação.
+- Cabeçalhos iguais após normalização podem ser unificados.
+- Cabeçalhos semelhantes são sugestões; não devem ser unidos automaticamente.
+- Colunas desconhecidas devem ser acrescentadas, sem descartar seus valores.
+- Conteúdo fora das regiões reconhecidas deve ser preservado em colunas genéricas identificadas pela aba.
+- Campos ausentes permanecem nulos; zero explícito continua sendo zero.
+- Cada registro mantém a origem (aba e bloco); a evolução do importador deve acrescentar a referência exata da linha/célula.
+- A prévia deve mostrar avisos, correspondências prováveis e conteúdo não classificado.
+- Nenhuma ambiguidade de interpretação deve, por si só, impedir a importação. O sistema preserva o dado original e permite revisar o significado depois.
 
-Portanto, o sistema não deve afirmar "100% de precisão" como estatística universal. Deve garantir que **nenhuma importação incerta seja aprovada automaticamente** e que toda divergência seja apresentada para revisão.
+A meta é **100% de preservação do conteúdo legível que o formato e a biblioteca conseguirem extrair**, com transparência sobre o que foi reconhecido e o que permaneceu sem classificação. Arquivos corrompidos, criptografados ou tecnicamente ilegíveis podem exigir uma mensagem de erro específica, pois não há conteúdo confiável a importar.
 
 ## Integração contínua no GitHub
 
