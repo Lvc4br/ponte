@@ -1,0 +1,47 @@
+name: CIO import-engine quality gates
+
+on:
+  push:
+    branches:
+      - feature/cio-importacao-multiplas-tabelas
+    paths:
+      - "desktop_ui/app/**"
+      - ".github/workflows/cio-import-tests.yml"
+  pull_request:
+    branches:
+      - feature/cio-importacao-multiplas-tabelas
+    paths:
+      - "desktop_ui/app/**"
+      - ".github/workflows/cio-import-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  import-engine:
+    name: Import engine tests and frontend build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: desktop_ui/app/package.json
+
+      - name: Install dependencies
+        working-directory: desktop_ui/app
+        run: npm install --no-audit --no-fund
+
+      - name: Run import-engine test suite
+        working-directory: desktop_ui/app
+        run: npm run test:import
+
+      - name: Build frontend (TypeScript + Vite)
+        working-directory: desktop_ui/app
+        run: npm run build
