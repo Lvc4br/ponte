@@ -83,7 +83,7 @@ function candidateFor(matrix: ImportMatrix, rowIndex: number, start: number, end
   }, 0);
   const textRatio = stringHeaders.length / Math.max(filled.length, 1);
   const score = recognized * 5 + keys.length * 1.5 + dataEvidence + textRatio;
-  if (dataEvidence === 0 || (recognized === 0 && (keys.length < 3 || dataEvidence < 1.5))) return null;
+  if (dataEvidence === 0 || (recognized < 2 && (keys.length < 3 || dataEvidence < 1.5))) return null;
 
   return { row: rowIndex, start, end, headers: raw.map((value, index) => isEmpty(value) ? `Coluna ${start + index + 1}` : String(value).trim()), score };
 }
@@ -138,7 +138,7 @@ export function detectWorksheetTables(sheetName: string, matrix: ImportMatrix): 
 
     const unique = makeUniqueHeaders(candidate.headers);
     const rows = matrix.slice(candidate.row + 1, endRow + 1)
-      .filter(row => row.slice(candidate.start, candidate.end + 1).some(value => !isEmpty(value)))
+      .filter(row => row.slice(candidate.start, candidate.end + 1).filter(value => !isEmpty(value)).length >= 2)
       .map(row => Object.fromEntries(unique.headers.map((header, offset) => [
         header,
         displayValue(row[candidate.start + offset])
