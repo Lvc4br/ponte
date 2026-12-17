@@ -47,7 +47,7 @@ export function ImportPage() {
           name,
           matrix: XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[name]!, {
             header: 1, defval: '', blankrows: true, raw: true
-          }) as ImportMatrix
+          }) as unknown as ImportMatrix
         }));
         const detected = detectWorkbookTables(sheets);
         if (!detected.length) throw new Error('Não foi possível identificar tabelas com cabeçalhos confiáveis. Nenhum dado foi importado.');
