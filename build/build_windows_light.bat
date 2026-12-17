@@ -88,6 +88,7 @@ echo.
 echo [4/4] Calculando tamanho e SHA-256...
 for %%I in ("%OUTPUT_ROOT%\CIO.exe") do set "SIZE=%%~zI"
 echo CIO.exe bytes: %SIZE%
+echo Versao: 1.0.0
 powershell -NoProfile -Command "$f = Get-Item '%OUTPUT_ROOT%\CIO.exe'; if ($f.Length -gt 97000000) { Write-Error ('Limite excedido: ' + $f.Length + ' bytes (maximo 97000000).'); exit 1 }; Write-Host ('Limite aprovado: ' + $f.Length + ' / 97000000 bytes.')"
 if errorlevel 1 exit /b 1
 certutil -hashfile "%OUTPUT_ROOT%\CIO.exe" SHA256
