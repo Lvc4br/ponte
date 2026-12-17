@@ -51,17 +51,24 @@ Não criar telas ou funcionalidades fictícias para preencher espaço. Estados a
 
 A paleta atual em `app/ui/theme.py` é uma base válida. A primeira implementação deve consolidar e nomear os tokens, não trocar cores arbitrariamente.
 
+A paleta institucional EGT aprovada como referência é `#1274B7`, `#FFFFFF`, `#1E2029`, `#4B9ED4`, `#35C9E0` e `#155278`. Neutros e estados semânticos podem ser derivados para compor superfícies, bordas e mensagens.
+
 | Token | Claro | Escuro |
 |---|---|---|
-| Fundo da janela | `#F4F7FB` | `#111827` |
-| Superfície | `#FFFFFF` | `#1F2937` |
-| Superfície secundária | `#F8FAFC` | `#273548` |
-| Navegação | `#14283F` | `#0B1422` |
-| Texto principal | `#1E293B` | `#E5EDF6` |
-| Texto secundário | `#64748B` | `#A5B4C5` |
-| Borda | `#DCE4EC` | `#3A4A5E` |
-| Ação primária | `#1769AA` | `#287DB5` |
-| Seleção | `#DCECF8` | `#294762` |
+| Fundo da janela | `#F4F8FB` | `#1E2029` |
+| Superfície | `#FFFFFF` | `#272D38` |
+| Superfície secundária | `#F1F6FA` | `#303946` |
+| Navegação | `#155278` | `#171B23` |
+| Texto principal | `#1E2029` | `#FFFFFF` |
+| Texto secundário | `#536273` | `#C8D4DF` |
+| Borda | `#D4E0E9` | `#414B58` |
+| Ação primária | `#1274B7` + texto branco | `#35C9E0` + texto grafite |
+| Realce secundário | `#4B9ED4` | `#4B9ED4` |
+| Seleção | `#DCEEF8` | `#155278` |
+
+Contraste WCAG calculado para as combinações principais: texto grafite/branco **16,23:1**; branco/azul institucional `#1274B7` **4,99:1**; grafite/ciano `#35C9E0` **8,18:1**; grafite/azul claro `#4B9ED4` **5,52:1**; branco/azul profundo `#155278` **8,37:1**. Não usar texto branco sobre `#4B9ED4` (2,94:1) ou `#35C9E0` (1,98:1) em tamanhos comuns.
+
+Estados de sucesso, alerta e erro recebem cores semânticas próprias, com contraste suficiente e sem depender somente da cor para comunicar o estado.
 
 Estados de sucesso, alerta, erro e informação devem receber cores semânticas próprias, com contraste suficiente e sem depender somente da cor para comunicar o estado.
 
