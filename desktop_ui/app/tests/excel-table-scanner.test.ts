@@ -191,3 +191,25 @@ test("preserva registros idênticos como ocorrências distintas", () => {
   assert.equal(consolidated.table?.rows.length, 2);
   assert.equal(consolidated.table?.sourceRows.length, 2);
 });
+
+
+test("normaliza notação de unidades quadradas sem confundir com metros lineares", () => {
+  const sameUnit = scanEngineeringTables([
+    ["Área (m²)", "Vão (m)", "Altura (m)"],
+    [200, 20, 2],
+    ["", "", ""],
+    ["Altura m", "Área m2", "Vão m"],
+    [3, 300, 30]
+  ]);
+  assert.equal(sameUnit.tables.length, 2);
+  assert.equal(consolidateCompatibleTables(sameUnit.tables).ok, true);
+
+  const differentUnit = scanEngineeringTables([
+    ["Área (m²)", "Vão (m)", "Altura (m)"],
+    [200, 20, 2],
+    ["", "", ""],
+    ["Altura m", "Área m", "Vão m"],
+    [3, 300, 30]
+  ]);
+  assert.equal(consolidateCompatibleTables(differentUnit.tables).ok, false);
+});
