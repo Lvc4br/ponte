@@ -20,6 +20,7 @@ Responsabilidades atuais:
 - Alinhar campos equivalentes mesmo quando a ordem das colunas muda.
 - Preservar colunas exclusivas com `null`, nunca com zero.
 - Bloquear a consolidação quando há apenas um campo em comum, unidades diferentes ou cabeçalhos ambíguos.
+- Interpretar unidades declaradas entre parênteses ou como sufixo separado (`Vão (m)`, `Vão m`, `Largura cm`), sem converter valores.
 - Manter a referência da tabela e da linha de origem no resultado intermediário.
 - Inventariar células não vazias fora das regiões reconhecidas e bloquear a importação quando não houver destino de preservação.
 - Sinalizar células preenchidas fora das colunas identificadas para impedir descarte silencioso.
@@ -46,12 +47,12 @@ npm run test:scanner
 npm run build
 ```
 
-A suíte inicial contém 14 cenários: tabela simples, linha vazia interna, cabeçalho repetido, colunas em ordem diferente, abreviação aprovada, coluna exclusiva, campo compartilhado insuficiente, cabeçalhos de uma letra, tabelas lado a lado, cabeçalho repetido após separador e unidades divergentes, conteúdo não tabular fora da tabela, células extras fora do cabeçalho e tabelas adjacentes sem coluna separadora.
+A suíte inicial contém 16 cenários: tabela simples, linha vazia interna, cabeçalho repetido, colunas em ordem diferente, abreviação aprovada, coluna exclusiva, campo compartilhado insuficiente, cabeçalhos de uma letra, tabelas lado a lado, cabeçalho repetido após separador e unidades divergentes (com e sem parênteses), conteúdo não tabular fora da tabela, células extras fora do cabeçalho, tabelas adjacentes sem coluna separadora e preservação de registros idênticos.
 
 ## Limitações conhecidas desta primeira entrega
 
 - A pontuação e os estados são heurísticos; ainda não foram calibrados com arquivos reais de referência da EGT.
-- A separação sem coluna vazia depende de cabeçalhos-âncora repetidos e não resolve todos os layouts lado a lado.
+- A separação sem coluna vazia depende de cabeçalhos-âncora repetidos (`Código`, `ID`, `Obra`, `Elemento`) e não resolve todos os layouts lado a lado.
 - Cabeçalhos multiníveis são lidos pela linha de campos identificada, mas sua hierarquia ainda não é preservada no modelo atual.
 - Fórmulas são bloqueadas para evitar perda da expressão original.
 - A lista de abreviações é deliberadamente conservadora e precisa ser validada com exemplos reais.
