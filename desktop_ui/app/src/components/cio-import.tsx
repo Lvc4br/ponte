@@ -6,15 +6,14 @@ import { toast } from 'sonner';
 import { useDemo } from './cio-context';
 import { Button, Badge, PageHeading, Modal } from './cio-ui';
 import { collections, normalize, type RecordRow, type EngineeringTable, type EngineeringColumn } from '@/lib/cio-model';
+import { consolidateCompatibleTables, scanEngineeringTables, type MatrixRow } from '@/lib/excel-table-scanner';
 
-function convertCell(value: unknown): string | number {
+function convertCell(value: unknown): string | number | null {
+  if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) return null;
   if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
   if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
   if (value instanceof Date) return value.toLocaleDateString('pt-BR');
-  return String(value ?? '').trim();
-}
-function canonicalField(fields: string[], aliases: RegExp) {
-  return fields.find(field => aliases.test(normalize(field).replace(/[^a-z0-9]/g, ''))) ?? '';
+  return String(value).trim();
 }
 function inferType(values: unknown[]): EngineeringColumn['data_type'] {
   const filled = values.filter(value => value !== '' && value !== null && value !== undefined);
@@ -43,46 +42,34 @@ export function ImportPage() {
       if (!firstSheet || !workbook.Sheets[firstSheet]) throw new Error('A planilha não contém uma aba legível.');
       // Ler como matriz para detectar cabeçalhos abaixo de linhas de título/grupo
       // (comuns em planilhas de engenharia com células mescladas).
-      const matrix = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[firstSheet]!, {
-        header: 1, defval: '', blankrows: false, raw: true
+      const worksheet = workbook.Sheets[firstSheet]!;
+      const containsFormula = Object.entries(worksheet).some(([address, cell]) =>
+        !address.startsWith('!') && typeof cell === 'object' && cell !== null &&
+        'f' in cell && Boolean((cell as { f?: unknown }).f)
+      );
+      if (containsFormula) {
+        throw new Error('O arquivo contém fórmulas que ainda não podem ser preservadas integralmente. Nenhum dado foi importado.');
+      }
+      const matrix = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
+        header: 1, defval: '', blankrows: true, raw: true
       });
       if (!matrix.length) throw new Error('O arquivo não contém registros.');
 
-      const nonEmpty = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== '';
-      const headerCandidates = matrix.slice(0, Math.min(matrix.length, 40)).map((row, index) => {
-        const values = row.filter(nonEmpty);
-        const normalized = values.map(value => normalize(String(value)).replace(/[^a-z0-9]/g, ''));
-        const textCount = values.filter(value => typeof value === 'string' && Number.isNaN(Number(String(value).replace(',', '.')))).length;
-        const uniqueCount = new Set(normalized).size;
-        const engineeringTerms = /^(obra|nomeobra|data|largura|larguram|vao|vaom|vaolivre|span|secao|elemento|tipo|tipoponte|tipodeponte|comprimento|altura|area|volume|peso|taxas|codigo|id|hviga|laje|af|pap|em|pf)$/;
-        const recognized = normalized.filter(value => engineeringTerms.test(value) || /(largura|vao|span|secao|obra|data|compr|altura|area|volume|peso|ponte|elemento|taxa|codigo)/.test(value)).length;
-        const next = matrix[index + 1] ?? [];
-        const nextFilled = next.filter(nonEmpty).length;
-        const nextNumeric = next.filter(value => typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(String(value).replace(',', '.'))))).length;
-        const density = values.length / Math.max(row.length, 1);
-        const score = recognized * 12 + values.length * 2 + textCount + uniqueCount + Math.round(density * 5) + Math.min(nextFilled, values.length) + nextNumeric * 0.5;
-        return { index, values, score };
-      }).filter(candidate => candidate.values.length >= 2);
-      if (!headerCandidates.length) throw new Error('Não foram encontrados cabeçalhos na planilha.');
-
-      // Cabeçalhos de engenharia recebem peso maior que títulos de grupos
-      // (ex.: "Dados Geométricos") e linhas de apresentação acima da tabela.
-      const header = headerCandidates.sort((a, b) => b.score - a.score || b.index - a.index)[0]!;
-      const headers: string[] = [];
-      const used = new Set<string>();
-      for (let index = 0; index < matrix[header.index]!.length; index++) {
-        const raw = matrix[header.index]![index];
-        let name = nonEmpty(raw) ? String(raw).trim() : `Coluna ${index + 1}`;
-        if (used.has(normalize(name))) name = `${name} ${index + 1}`;
-        used.add(normalize(name));
-        headers.push(name);
+      const scan = scanEngineeringTables(matrix as MatrixRow[]);
+      if (!scan.tables.length) {
+        throw new Error('Não foi possível reconhecer uma tabela de engenharia com segurança. Nenhum dado foi importado.');
       }
-      const parsed: Record<string, unknown>[] = matrix.slice(header.index + 1)
-        .filter(row => row.some(nonEmpty))
-        .map(row => Object.fromEntries(headers.map((name, index) => [name, row[index] ?? ''])));
-      if (!parsed.length) throw new Error('O cabeçalho foi identificado, mas não há registros abaixo dele.');
-      const sourceFields = headers;
-      if (!sourceFields.length) throw new Error('Não foram encontrados cabeçalhos na planilha.');
+      if (scan.ambiguousRegions > 0 || scan.unclassifiedRows.length > 0) {
+        throw new Error('Há informações cuja estrutura não pôde ser confirmada. Nenhum dado foi importado para evitar mistura ou perda de informações.');
+      }
+      const consolidated = consolidateCompatibleTables(scan.tables);
+      if (!consolidated.ok || !consolidated.table) {
+        throw new Error('Foram encontradas tabelas diferentes ou campos incompatíveis. O CIO não vai misturar esses dados automaticamente.');
+      }
+
+      const sourceFields = consolidated.table.headers;
+      const parsed = consolidated.table.rows;
+      if (!sourceFields.length || !parsed.length) throw new Error('A tabela identificada não contém registros aproveitáveis.');
       const findField = (aliases: string[]) => sourceFields.find(field => aliases.includes(normalize(field).replace(/[^a-z0-9]/g, '')));
       const bridgeType = findField(['tipoponte', 'tipodeponte', 'ponte', 'tipoobra', 'tipodeobra']);
       const span = findField(['vao', 'vaom', 'vaolivre', 'vaolivrem', 'span', 'spanm', 'comprimentom']);
