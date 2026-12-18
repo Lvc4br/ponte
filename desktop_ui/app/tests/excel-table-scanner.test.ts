@@ -213,3 +213,19 @@ test("normaliza notação de unidades quadradas sem confundir com metros lineare
   ]);
   assert.equal(consolidateCompatibleTables(differentUnit.tables).ok, false);
 });
+
+
+test("reconhece M.O. e Mão de Obra como variações do mesmo campo", () => {
+  const result = scanEngineeringTables([
+    ["Serviços Diretos", "M.O.", "Desenho"],
+    ["QG34", 2050, 125],
+    ["", "", ""],
+    ["Desenho", "Mão de Obra", "Serviços Diretos"],
+    [150, 2100, "QG35"]
+  ]);
+  assert.equal(result.tables.length, 2);
+  const consolidated = consolidateCompatibleTables(result.tables);
+  assert.equal(consolidated.ok, true);
+  assert.deepEqual(consolidated.table?.headers, ["Serviços Diretos", "M.O.", "Desenho"]);
+  assert.equal(consolidated.table?.rows[1]?.["M.O."], 2100);
+});
