@@ -229,3 +229,23 @@ test("reconhece M.O. e Mão de Obra como variações do mesmo campo", () => {
   assert.deepEqual(consolidated.table?.headers, ["Serviços Diretos", "M.O.", "Desenho"]);
   assert.equal(consolidated.table?.rows[1]?.["M.O."], 2100);
 });
+
+
+test("alinha cabeçalhos técnicos idênticos como EM em posições diferentes", () => {
+  const result = scanEngineeringTables([
+    ["EM", "AF", "PAP"],
+    [1.1, 2.2, 3.3],
+    [1.2, 2.3, 3.4],
+    ["", "", ""],
+    ["PAP", "EM", "AF"],
+    [4.4, 5.5, 6.6]
+  ]);
+  assert.equal(result.tables.length, 2);
+  const consolidated = consolidateCompatibleTables(result.tables);
+  assert.equal(consolidated.ok, true);
+  assert.deepEqual(consolidated.table?.rows[2], {
+    EM: 5.5,
+    AF: 6.6,
+    PAP: 4.4
+  });
+});
