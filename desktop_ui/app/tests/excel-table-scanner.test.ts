@@ -249,3 +249,17 @@ test("alinha cabeçalhos técnicos idênticos como EM em posições diferentes",
     PAP: 4.4
   });
 });
+
+
+test("mantém a referência exata da tabela e da linha de origem", () => {
+  const result = scanEngineeringTables([
+    ["Vão", "Largura", "Altura"],
+    [20, 10, 2],
+    [25, 12, 2.5]
+  ]);
+  const consolidated = consolidateCompatibleTables(result.tables);
+  assert.deepEqual(consolidated.table?.sourceRows, [
+    { tableId: "table-r1-c1", row: 1 },
+    { tableId: "table-r1-c1", row: 2 }
+  ]);
+});
