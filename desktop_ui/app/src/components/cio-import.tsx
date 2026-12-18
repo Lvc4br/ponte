@@ -69,20 +69,28 @@ export function ImportPage() {
 
       const sourceFields = consolidated.table.headers;
       const parsed = consolidated.table.rows;
+      const sourceRows = consolidated.table.sourceRows;
       if (!sourceFields.length || !parsed.length) throw new Error('A tabela identificada não contém registros aproveitáveis.');
       const findField = (aliases: string[]) => sourceFields.find(field => aliases.includes(normalize(field).replace(/[^a-z0-9]/g, '')));
       const bridgeType = findField(['tipoponte', 'tipodeponte', 'ponte', 'tipoobra', 'tipodeobra']);
       const span = findField(['vao', 'vaom', 'vaolivre', 'vaolivrem', 'span', 'spanm', 'comprimentom']);
       const width = findField(['largura', 'larguram', 'larg', 'width', 'widthm']);
-      const normalizedRows = parsed.map(sourceRow => {
+      const normalizedRows = parsed.map((sourceRow, index) => {
         const row: RecordRow = {};
         for (const field of sourceFields) row[field] = convertCell(sourceRow[field]);
+        const origin = sourceRows[index];
+        row["__source_table"] = origin?.tableId ?? null;
+        row["__source_row"] = origin ? origin.row + 1 : null;
         if (bridgeType && !sourceFields.includes('tipo_ponte')) row['tipo_ponte'] = convertCell(sourceRow[bridgeType]);
         if (span && !sourceFields.includes('vao_m')) row['vao_m'] = convertCell(sourceRow[span]);
         if (width && !sourceFields.includes('largura_m')) row['largura_m'] = convertCell(sourceRow[width]);
         return row;
       });
       const schema = sourceFields.map(field => ({ name: field, data_type: field === bridgeType ? 'text' as const : field === span || field === width ? 'decimal' as const : inferType(parsed.map(row => row[field])) }));
+      schema.push(
+        { name: "__source_table", data_type: "text" },
+        { name: "__source_row", data_type: "integer" }
+      );
       for (const [canonical, sourceField] of [['tipo_ponte', bridgeType], ['vao_m', span], ['largura_m', width]] as const) {
         if (sourceField && !sourceFields.includes(canonical)) schema.push({ name: canonical, data_type: canonical === 'tipo_ponte' ? 'text' : 'decimal' });
       }
