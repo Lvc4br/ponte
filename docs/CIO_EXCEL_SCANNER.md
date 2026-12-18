@@ -38,7 +38,7 @@ A importação é interrompida sem gravar dados quando:
 
 ## Testes
 
-Foi adicionado o workflow `.github/workflows/cio-excel-scanner.yml`, preparado para executar testes e build em Windows com Node 26.14.0. A execução ainda precisa ser confirmada no GitHub Actions.
+Foi adicionado o workflow `.github/workflows/cio-excel-scanner.yml`. A execução 18 no GitHub Actions concluiu com sucesso em Windows e Node 26.14.0: os 24 testes passaram, o TypeScript foi verificado e o build Vite foi concluído.
 
 Os testes de integração também exercitam arquivos XLSX gerados em memória, incluindo células vazias, fórmulas, resultados armazenados e mesclagens.
 
