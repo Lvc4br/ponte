@@ -72,7 +72,7 @@ const EXPLICIT_UNITS: Record<string, string> = {
 function semanticKey(header: string): { key: string; unit: string } {
   const raw = header.trim();
   const bracketUnit = raw.match(/[([]\s*([^\])]+)\s*[)\]]\s*$/);
-  const suffixUnit = bracketUnit ? null : raw.match(/[\\s_-]+(m²|m³|m2|m3|cm|mm|kg|kn|mpa|m|t)$/i);
+  const suffixUnit = bracketUnit ? null : raw.match(/[\s_-]+(m²|m³|m2|m3|cm|mm|kg|kn|mpa|m|t)$/i);
   const unit = bracketUnit
     ? normalizeHeader(bracketUnit[1] ?? "")
     : suffixUnit
