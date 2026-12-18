@@ -6,7 +6,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "npm run test:scanner && tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test:scanner": "node --experimental-strip-types --test tests/excel-table-scanner.test.ts"
+    "test:scanner": "node --experimental-strip-types --test tests/excel-table-scanner.test.ts tests/excel-reader.test.ts"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",
