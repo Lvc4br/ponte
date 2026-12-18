@@ -63,12 +63,29 @@ const ALIASES: Record<string, string> = {
   unidade: "unidade", valor: "valor", preco: "preco", taxa: "taxa"
 };
 
+const EXPLICIT_UNITS: Record<string, string> = {
+  largm: "m", widthm: "m", altm: "m", heightm: "m",
+  vaom: "m", vaolivrem: "m", spanm: "m", comprm: "m", lengthm: "m",
+  aream2: "m2", volumem3: "m3", pesokg: "kg"
+};
+
 function semanticKey(header: string): { key: string; unit: string } {
-  const unitMatch = header.trim().match(/[([]\s*([^\])]+)\s*[)\]]\s*$/);
-  const unit = unitMatch ? normalizeHeader(unitMatch[1] ?? "") : "";
-  const label = unitMatch ? header.slice(0, unitMatch.index).trim() : header;
+  const raw = header.trim();
+  const bracketUnit = raw.match(/[([]\s*([^\])]+)\s*[)\]]\s*$/);
+  const suffixUnit = bracketUnit ? null : raw.match(/[\\s_-]+(m²|m³|m2|m3|cm|mm|kg|kn|mpa|m|t)$/i);
+  const unit = bracketUnit
+    ? normalizeHeader(bracketUnit[1] ?? "")
+    : suffixUnit
+      ? normalizeHeader(suffixUnit[1] ?? "")
+      : EXPLICIT_UNITS[normalizeHeader(raw)] ?? "";
+  const label = bracketUnit
+    ? raw.slice(0, bracketUnit.index).trim()
+    : suffixUnit
+      ? raw.slice(0, suffixUnit.index).trim()
+      : raw;
   const normalized = normalizeHeader(label);
-  return { key: ALIASES[normalized] ?? normalized, unit };
+  const rawNormalized = normalizeHeader(raw);
+  return { key: ALIASES[normalized] ?? ALIASES[rawNormalized] ?? normalized, unit };
 }
 function rowHasData(row: MatrixRow): boolean {
   return row.some(value => !EMPTY(value));
