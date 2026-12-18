@@ -114,7 +114,7 @@ export function ImportPage() {
     setBusy(true);
     const table: EngineeringTable = {
       id: `local-${Date.now()}`, name: tableName.trim(), collection: collections.includes('Infraestrutura') ? 'Infraestrutura' : collections[0]!,
-      description: `Importação automática de ${file}. Colunas originais preservadas.`,
+      description: `Importação automática de ${file}. Colunas originais e origem de cada registro preservadas.`,
       rows, columns, source: file.toLowerCase().endsWith('.csv') ? 'CSV' : 'XLSX',
       status: 'Validada', updated: new Date().toLocaleDateString('pt-BR')
     };
