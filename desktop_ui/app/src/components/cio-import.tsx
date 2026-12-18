@@ -73,7 +73,7 @@ export function ImportPage() {
       const findField = (aliases: string[]) => sourceFields.find(field => aliases.includes(normalize(field).replace(/[^a-z0-9]/g, '')));
       const bridgeType = findField(['tipoponte', 'tipodeponte', 'ponte', 'tipoobra', 'tipodeobra']);
       const span = findField(['vao', 'vaom', 'vaolivre', 'vaolivrem', 'span', 'spanm', 'comprimentom']);
-      const width = findField(['largura', 'larguram', 'width', 'widthm']);
+      const width = findField(['largura', 'larguram', 'larg', 'width', 'widthm']);
       const normalizedRows = parsed.map(sourceRow => {
         const row: RecordRow = {};
         for (const field of sourceFields) row[field] = convertCell(sourceRow[field]);
