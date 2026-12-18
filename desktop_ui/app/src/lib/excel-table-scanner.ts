@@ -60,7 +60,8 @@ const ALIASES: Record<string, string> = {
   espessura: "espessura", diametro: "diametro", secao: "secao",
   servicosdiretos: "servicosdiretos", mo: "maoobra", maoobra: "maoobra", maodeobra: "maoobra",
   desenho: "desenho", despesa: "despesa", quantidade: "quantidade", qtd: "quantidade",
-  unidade: "unidade", valor: "valor", preco: "preco", taxa: "taxa"
+  unidade: "unidade", valor: "valor", preco: "preco", taxa: "taxa",
+  em: "em", af: "af", pap: "pap", paf: "paf", pf: "pf"
 };
 
 function normalizeUnit(value: string): string {
@@ -303,7 +304,7 @@ export function scanEngineeringTables(matrix: readonly MatrixRow[]): ScanResult 
         const occupiedInBand = Array.from({ length: endColumn - startColumn + 1 }, (_, offset) => startColumn + offset)
           .filter(column => !EMPTY(row[column]));
         const hasUnmappedValues = occupiedInBand.some(column => !candidate.columns.includes(column));
-        if (!hasUnmappedValues && filled >= Math.max(2, Math.ceil(candidate.columns.length * 0.5))) {
+        if (filled >= Math.max(2, Math.ceil(candidate.columns.length * 0.5))) {
           const values: Record<string, MatrixCell> = {};
           candidate.headers.forEach((header, columnIndex) => {
             const value = row[candidate.columns[columnIndex]!];
@@ -311,6 +312,7 @@ export function scanEngineeringTables(matrix: readonly MatrixRow[]): ScanResult 
           });
           records.push({ values, sourceRow: rowIndex });
           for (const column of candidate.columns) accountedCells.add(rowIndex + ":" + column);
+          if (hasUnmappedValues) unclassifiedRows.add(rowIndex);
         } else {
           unclassifiedRows.add(rowIndex);
         }
