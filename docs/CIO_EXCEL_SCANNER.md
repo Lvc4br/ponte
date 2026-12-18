@@ -21,7 +21,7 @@ Responsabilidades atuais:
 - Preservar colunas exclusivas com `null`, nunca com zero.
 - Bloquear a consolidação quando há apenas um campo em comum, unidades diferentes ou cabeçalhos ambíguos.
 - Interpretar unidades declaradas entre parênteses ou como sufixo separado (`Vão (m)`, `Vão m`, `Largura cm`), sem converter valores.
-- Manter a referência da tabela e da linha de origem no resultado intermediário.
+- Manter a referência da tabela e da linha de origem no resultado intermediário e persistir essa origem em metadados internos por registro, ocultos na grade de dados.
 - Inventariar células não vazias fora das regiões reconhecidas e bloquear a importação quando não houver destino de preservação.
 - Sinalizar células preenchidas fora das colunas identificadas para impedir descarte silencioso.
 
@@ -49,7 +49,7 @@ npm run test:scanner
 npm run build
 ```
 
-A suíte inicial contém 23 cenários: (19 de comportamento do detector/consolidador e 4 de leitura XLSX real em memória). tabela simples, linha vazia interna, cabeçalho repetido, colunas em ordem diferente, abreviação aprovada, coluna exclusiva, campo compartilhado insuficiente, cabeçalhos de uma letra, tabelas lado a lado, cabeçalho repetido após separador e unidades divergentes (com e sem parênteses, incluindo m² versus m), conteúdo não tabular fora da tabela, células extras fora do cabeçalho, tabelas adjacentes sem coluna separadora e preservação de registros idênticos.
+A suíte inicial contém 24 cenários: (20 de comportamento do detector/consolidador e 4 de leitura XLSX real em memória). tabela simples, linha vazia interna, cabeçalho repetido, colunas em ordem diferente, abreviação aprovada, coluna exclusiva, campo compartilhado insuficiente, cabeçalhos de uma letra, tabelas lado a lado, cabeçalho repetido após separador e unidades divergentes (com e sem parênteses, incluindo m² versus m), conteúdo não tabular fora da tabela, células extras fora do cabeçalho, tabelas adjacentes sem coluna separadora e preservação de registros idênticos.
 
 ## Limitações conhecidas desta primeira entrega
 
