@@ -95,6 +95,58 @@ interface HeaderCandidate {
   state: HeaderState;
   evidence: string[];
 }
+
+function splitAdjacentBands(matrix: readonly MatrixRow[], bands: Array<[number, number]>): Array<[number, number]> {
+  const anchorKeys = new Set(["obra", "nomeobra", "codigo", "id", "elemento"]);
+  const result: Array<[number, number]> = [];
+  for (const [bandStart, bandEnd] of bands) {
+    let split: number[] | null = null;
+    for (let rowIndex = 0; rowIndex < matrix.length - 1 && !split; rowIndex++) {
+      const row = matrix[rowIndex] ?? [];
+      const positions = new Map<string, number[]>();
+      for (let column = bandStart; column <= bandEnd; column++) {
+        const key = normalizeHeader(text(row[column]));
+        if (!anchorKeys.has(key)) continue;
+        const list = positions.get(key) ?? [];
+        list.push(column);
+        positions.set(key, list);
+      }
+      const boundaries = [...positions.values()].flatMap(columns => columns.slice(1));
+      if (!boundaries.length) continue;
+      const candidateBounds = [...new Set(boundaries)].sort((a, b) => a - b);
+      const edges = [bandStart, ...candidateBounds, bandEnd + 1];
+      const segments: Array<[number, number]> = [];
+      for (let index = 0; index < edges.length - 1; index++) {
+        const start = edges[index]!;
+        const end = edges[index + 1]! - 1;
+        if (end - start < 1) { segments.length = 0; break; }
+        const headers = Array.from({ length: end - start + 1 }, (_, offset) => row[start + offset])
+          .filter(value => !EMPTY(value));
+        if (headers.length < 2 || headers.some(value => typeof value !== "string")) {
+          segments.length = 0;
+          break;
+        }
+        const nextRows = matrix.slice(rowIndex + 1, Math.min(matrix.length, rowIndex + 4));
+        const hasDataSupport = nextRows.some(next => {
+          let occupied = 0;
+          for (let column = start; column <= end; column++) if (!EMPTY(next[column])) occupied++;
+          return occupied >= 2;
+        });
+        if (!hasDataSupport) { segments.length = 0; break; }
+        segments.push([start, end]);
+      }
+      if (segments.length > 1) split = segments.flatMap(segment => segment);
+    }
+    if (split) {
+      for (let index = 0; index < split.length; index += 2) {
+        result.push([split[index]!, split[index + 1]!]);
+      }
+    } else {
+      result.push([bandStart, bandEnd]);
+    }
+  }
+  return result;
+}
 function detectHeaderCandidates(matrix: readonly MatrixRow[], startColumn: number, endColumn: number): HeaderCandidate[] {
   const candidates: HeaderCandidate[] = [];
   for (let rowIndex = 0; rowIndex < matrix.length - 1; rowIndex++) {
@@ -177,7 +229,7 @@ export function scanEngineeringTables(matrix: readonly MatrixRow[]): ScanResult 
     return { tables, unclassifiedRows: [], warnings: ["Nenhum conteúdo tabular foi encontrado."], ambiguousRegions: 0 };
   }
 
-  for (const [startColumn, endColumn] of contiguousColumnBands(matrix)) {
+  for (const [startColumn, endColumn] of splitAdjacentBands(matrix, contiguousColumnBands(matrix))) {
     const candidates = detectHeaderCandidates(matrix, startColumn, endColumn);
     const accepted = candidates.filter(candidate => candidate.state !== "ambiguous");
     const ambiguous = candidates.filter(candidate => candidate.state === "ambiguous");
