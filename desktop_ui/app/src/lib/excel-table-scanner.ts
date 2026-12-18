@@ -58,7 +58,7 @@ const ALIASES: Record<string, string> = {
   material: "material", elemento: "elemento", peso: "peso", pesokg: "peso",
   area: "area", aream2: "area", volume: "volume", volumem3: "volume",
   espessura: "espessura", diametro: "diametro", secao: "secao",
-  servicosdiretos: "servicosdiretos", mo: "maoobra", maoobra: "maoobra",
+  servicosdiretos: "servicosdiretos", mo: "maoobra", maoobra: "maoobra", maodeobra: "maoobra",
   desenho: "desenho", despesa: "despesa", quantidade: "quantidade", qtd: "quantidade",
   unidade: "unidade", valor: "valor", preco: "preco", taxa: "taxa"
 };
