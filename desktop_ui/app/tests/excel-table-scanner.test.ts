@@ -166,3 +166,28 @@ test("separa tabelas lado a lado sem coluna vazia usando cabeçalho-âncora repe
   ]);
   assert.deepEqual(result.tables.map(table => table.records.length), [2, 2]);
 });
+
+
+test("bloqueia equivalência quando unidades aparecem como sufixo sem parênteses", () => {
+  const result = scanEngineeringTables([
+    ["Vão m", "Largura m", "Altura m"],
+    [20, 10, 2],
+    ["", "", ""],
+    ["Altura m", "Vão m", "Largura cm"],
+    [3, 30, 1400]
+  ]);
+  assert.equal(result.tables.length, 2);
+  assert.equal(consolidateCompatibleTables(result.tables).ok, false);
+});
+
+test("preserva registros idênticos como ocorrências distintas", () => {
+  const result = scanEngineeringTables([
+    ["Vão", "Largura", "Altura"],
+    [20, 10, 2],
+    [20, 10, 2]
+  ]);
+  const consolidated = consolidateCompatibleTables(result.tables);
+  assert.equal(consolidated.ok, true);
+  assert.equal(consolidated.table?.rows.length, 2);
+  assert.equal(consolidated.table?.sourceRows.length, 2);
+});
