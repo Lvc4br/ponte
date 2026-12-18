@@ -40,6 +40,8 @@ A importação é interrompida sem gravar dados quando:
 
 Foi adicionado o workflow `.github/workflows/cio-excel-scanner.yml`, preparado para executar testes e build em Windows com Node 26.14.0. A execução ainda precisa ser confirmada no GitHub Actions.
 
+Os testes de integração também exercitam arquivos XLSX gerados em memória, incluindo células vazias, fórmulas, resultados armazenados e mesclagens.
+
 Executar localmente em `desktop_ui/app`:
 
 ```powershell
@@ -47,14 +49,14 @@ npm run test:scanner
 npm run build
 ```
 
-A suíte inicial contém 16 cenários: tabela simples, linha vazia interna, cabeçalho repetido, colunas em ordem diferente, abreviação aprovada, coluna exclusiva, campo compartilhado insuficiente, cabeçalhos de uma letra, tabelas lado a lado, cabeçalho repetido após separador e unidades divergentes (com e sem parênteses), conteúdo não tabular fora da tabela, células extras fora do cabeçalho, tabelas adjacentes sem coluna separadora e preservação de registros idênticos.
+A suíte inicial contém 20 cenários: (16 de comportamento do detector/consolidador e 4 de leitura XLSX real em memória). tabela simples, linha vazia interna, cabeçalho repetido, colunas em ordem diferente, abreviação aprovada, coluna exclusiva, campo compartilhado insuficiente, cabeçalhos de uma letra, tabelas lado a lado, cabeçalho repetido após separador e unidades divergentes (com e sem parênteses), conteúdo não tabular fora da tabela, células extras fora do cabeçalho, tabelas adjacentes sem coluna separadora e preservação de registros idênticos.
 
 ## Limitações conhecidas desta primeira entrega
 
 - A pontuação e os estados são heurísticos; ainda não foram calibrados com arquivos reais de referência da EGT.
 - A separação sem coluna vazia depende de cabeçalhos-âncora repetidos (`Código`, `ID`, `Obra`, `Elemento`) e não resolve todos os layouts lado a lado.
 - Cabeçalhos multiníveis são lidos pela linha de campos identificada, mas sua hierarquia ainda não é preservada no modelo atual.
-- Fórmulas são bloqueadas para evitar perda da expressão original.
+- Fórmulas são bloqueadas no fluxo de importação para evitar perda da expressão original; há testes de leitura para confirmar que o leitor identifica a fórmula e seu resultado armazenado.
 - A lista de abreviações é deliberadamente conservadora e precisa ser validada com exemplos reais.
 - A detecção não certifica a correção técnica dos dados de engenharia.
 
