@@ -63,6 +63,10 @@ const ALIASES: Record<string, string> = {
   unidade: "unidade", valor: "valor", preco: "preco", taxa: "taxa"
 };
 
+function normalizeUnit(value: string): string {
+  return value.toLocaleLowerCase("pt-BR").replace(/²/g, "2").replace(/³/g, "3").replace(/\\s+/g, "");
+}
+
 const EXPLICIT_UNITS: Record<string, string> = {
   largm: "m", widthm: "m", altm: "m", heightm: "m",
   vaom: "m", vaolivrem: "m", spanm: "m", comprm: "m", lengthm: "m",
@@ -74,9 +78,9 @@ function semanticKey(header: string): { key: string; unit: string } {
   const bracketUnit = raw.match(/[([]\s*([^\])]+)\s*[)\]]\s*$/);
   const suffixUnit = bracketUnit ? null : raw.match(/[\s_-]+(m²|m³|m2|m3|cm|mm|kg|kn|mpa|m|t)$/i);
   const unit = bracketUnit
-    ? normalizeHeader(bracketUnit[1] ?? "")
+    ? normalizeUnit(bracketUnit[1] ?? "")
     : suffixUnit
-      ? normalizeHeader(suffixUnit[1] ?? "")
+      ? normalizeUnit(suffixUnit[1] ?? "")
       : EXPLICIT_UNITS[normalizeHeader(raw)] ?? "";
   const label = bracketUnit
     ? raw.slice(0, bracketUnit.index).trim()
@@ -91,7 +95,8 @@ function rowHasData(row: MatrixRow): boolean {
   return row.some(value => !EMPTY(value));
 }
 function contiguousColumnBands(matrix: readonly MatrixRow[]): Array<[number, number]> {
-  const width = Math.max(0, ...matrix.map(row => row.length));
+  let width = 0;
+  for (const row of matrix) if (row.length > width) width = row.length;
   const active = Array.from({ length: width }, (_, column) => matrix.some(row => !EMPTY(row[column])));
   const bands: Array<[number, number]> = [];
   let start = -1;
