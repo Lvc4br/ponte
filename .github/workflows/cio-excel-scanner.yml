@@ -9,7 +9,7 @@ on:
       - ".github/workflows/cio-excel-scanner.yml"
   pull_request:
     branches:
-      - feature/cio-excel-scanner-core
+      - feature/cio-0.4.0-importacao-e-criacao-tabelas
     paths:
       - "desktop_ui/app/**"
       - ".github/workflows/cio-excel-scanner.yml"
