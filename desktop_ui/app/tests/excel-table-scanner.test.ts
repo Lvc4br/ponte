@@ -131,3 +131,23 @@ test("bloqueia consolidação quando unidades declaradas divergem", () => {
   assert.equal(result.tables.length, 2);
   assert.equal(consolidateCompatibleTables(result.tables).ok, false);
 });
+
+
+test("não ignora conteúdo textual fora da tabela reconhecida", () => {
+  const result = scanEngineeringTables([
+    ["Relatório de engenharia"],
+    ["Vão", "Largura", "Altura"],
+    [20, 10, 2]
+  ]);
+  assert.equal(result.tables.length, 1);
+  assert.ok(result.unclassifiedRows.includes(0));
+});
+
+test("não descarta célula preenchida fora das colunas do cabeçalho", () => {
+  const result = scanEngineeringTables([
+    ["Vão", "Largura", "Altura", ""],
+    [20, 10, 2, "Observação que não pode sumir"]
+  ]);
+  assert.equal(result.tables.length, 1);
+  assert.ok(result.unclassifiedRows.includes(1));
+});
