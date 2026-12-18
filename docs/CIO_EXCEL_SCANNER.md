@@ -49,7 +49,7 @@ npm run test:scanner
 npm run build
 ```
 
-A suíte inicial contém 20 cenários: (16 de comportamento do detector/consolidador e 4 de leitura XLSX real em memória). tabela simples, linha vazia interna, cabeçalho repetido, colunas em ordem diferente, abreviação aprovada, coluna exclusiva, campo compartilhado insuficiente, cabeçalhos de uma letra, tabelas lado a lado, cabeçalho repetido após separador e unidades divergentes (com e sem parênteses), conteúdo não tabular fora da tabela, células extras fora do cabeçalho, tabelas adjacentes sem coluna separadora e preservação de registros idênticos.
+A suíte inicial contém 21 cenários: (17 de comportamento do detector/consolidador e 4 de leitura XLSX real em memória). tabela simples, linha vazia interna, cabeçalho repetido, colunas em ordem diferente, abreviação aprovada, coluna exclusiva, campo compartilhado insuficiente, cabeçalhos de uma letra, tabelas lado a lado, cabeçalho repetido após separador e unidades divergentes (com e sem parênteses, incluindo m² versus m), conteúdo não tabular fora da tabela, células extras fora do cabeçalho, tabelas adjacentes sem coluna separadora e preservação de registros idênticos.
 
 ## Limitações conhecidas desta primeira entrega
 
