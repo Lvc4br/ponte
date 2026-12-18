@@ -1,0 +1,336 @@
+export type MatrixCell = string | number | boolean | Date | null | undefined;
+export type MatrixRow = readonly MatrixCell[];
+export type HeaderState = "confirmed" | "probable" | "ambiguous";
+
+export interface ScannedRecord {
+  values: Record<string, MatrixCell>;
+  sourceRow: number;
+}
+export interface ScannedTable {
+  id: string;
+  headerRow: number;
+  startColumn: number;
+  endColumn: number;
+  headers: string[];
+  records: ScannedRecord[];
+  state: HeaderState;
+  evidence: string[];
+  repeatedHeaderRows: number[];
+}
+export interface ScanResult {
+  tables: ScannedTable[];
+  unclassifiedRows: number[];
+  warnings: string[];
+  ambiguousRegions: number;
+}
+export interface ConsolidatedTable {
+  headers: string[];
+  rows: Array<Record<string, MatrixCell>>;
+  sourceTables: string[];
+  sourceRows: Array<{ tableId: string; row: number }>;
+}
+export interface ConsolidationResult {
+  ok: boolean;
+  table?: ConsolidatedTable;
+  reason?: string;
+}
+
+const EMPTY = (value: MatrixCell): boolean =>
+  value === null || value === undefined || (typeof value === "string" && value.trim() === "");
+const text = (value: MatrixCell): string => value instanceof Date ? value.toISOString() : String(value ?? "").trim();
+const isNumericText = (value: string): boolean => {
+  if (!value.trim()) return false;
+  const clean = value.trim().replace(/\s/g, "");
+  const parsed = clean.includes(",") ? clean.replace(/\./g, "").replace(",", ".") : clean;
+  return Number.isFinite(Number(parsed));
+};
+
+export function normalizeHeader(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/[^a-z0-9]+/g, "");
+}
+
+const ALIASES: Record<string, string> = {
+  larg: "largura", largm: "largura", width: "largura", widthm: "largura",
+  alt: "altura", altm: "altura", height: "altura", heightm: "altura",
+  vao: "vao", vaom: "vao", vaolivre: "vao", vaolivrem: "vao", span: "vao", spanm: "vao",
+  compr: "comprimento", comprm: "comprimento", length: "comprimento", lengthm: "comprimento",
+  cod: "codigo", codigoelemento: "codigo", codigo: "codigo",
+  material: "material", elemento: "elemento", peso: "peso", pesokg: "peso",
+  area: "area", aream2: "area", volume: "volume", volumem3: "volume",
+  espessura: "espessura", diametro: "diametro", secao: "secao",
+  servicosdiretos: "servicosdiretos", mo: "maoobra", maoobra: "maoobra",
+  desenho: "desenho", despesa: "despesa", quantidade: "quantidade", qtd: "quantidade",
+  unidade: "unidade", valor: "valor", preco: "preco", taxa: "taxa"
+};
+
+function semanticKey(header: string): { key: string; unit: string } {
+  const unitMatch = header.trim().match(/[([]\s*([^\])]+)\s*[)\]]\s*$/);
+  const unit = unitMatch ? normalizeHeader(unitMatch[1] ?? "") : "";
+  const label = unitMatch ? header.slice(0, unitMatch.index).trim() : header;
+  const normalized = normalizeHeader(label);
+  return { key: ALIASES[normalized] ?? normalized, unit };
+}
+function rowHasData(row: MatrixRow): boolean {
+  return row.some(value => !EMPTY(value));
+}
+function contiguousColumnBands(matrix: readonly MatrixRow[]): Array<[number, number]> {
+  const width = Math.max(0, ...matrix.map(row => row.length));
+  const active = Array.from({ length: width }, (_, column) => matrix.some(row => !EMPTY(row[column])));
+  const bands: Array<[number, number]> = [];
+  let start = -1;
+  for (let column = 0; column < width; column++) {
+    if (active[column] && start < 0) start = column;
+    if ((!active[column] || column === width - 1) && start >= 0) {
+      bands.push([start, active[column] && column === width - 1 ? column : column - 1]);
+      start = -1;
+    }
+  }
+  return bands;
+}
+
+interface HeaderCandidate {
+  row: number;
+  headers: string[];
+  columns: number[];
+  state: HeaderState;
+  evidence: string[];
+}
+function detectHeaderCandidates(matrix: readonly MatrixRow[], startColumn: number, endColumn: number): HeaderCandidate[] {
+  const candidates: HeaderCandidate[] = [];
+  for (let rowIndex = 0; rowIndex < matrix.length - 1; rowIndex++) {
+    const row = matrix[rowIndex] ?? [];
+    const columns: number[] = [];
+    const headers: string[] = [];
+    for (let column = startColumn; column <= endColumn; column++) {
+      const value = row[column];
+      if (!EMPTY(value)) {
+        columns.push(column);
+        headers.push(text(value));
+      }
+    }
+    if (headers.length < 2) continue;
+    const normalized = headers.map(normalizeHeader);
+    if (normalized.some(value => !value) || new Set(normalized).size !== normalized.length) continue;
+    const textCount = headers.filter((header, index) =>
+      !isNumericText(header) && typeof row[columns[index]!] !== "boolean"
+    ).length;
+    if (textCount < 2) continue;
+
+    const knownCount = headers.filter(header => {
+      const key = semanticKey(header).key;
+      return Object.values(ALIASES).includes(key);
+    }).length;
+    let continuity = 0;
+    let typeContrast = false;
+    for (let lookahead = rowIndex + 1; lookahead < Math.min(matrix.length, rowIndex + 4); lookahead++) {
+      const next = matrix[lookahead] ?? [];
+      if (!rowHasData(next)) continue;
+      const occupied = columns.filter(column => !EMPTY(next[column]));
+      if (occupied.length >= Math.max(2, Math.ceil(columns.length * 0.6))) {
+        continuity++;
+        for (const column of columns) {
+          const headerValue = row[column];
+          const dataValue = next[column];
+          if (EMPTY(dataValue)) continue;
+          if (typeof headerValue === "string" &&
+            (typeof dataValue === "number" || typeof dataValue === "boolean" ||
+             dataValue instanceof Date || (typeof dataValue === "string" && isNumericText(dataValue)))) {
+            typeContrast = true;
+          }
+        }
+      }
+      if (continuity >= 2) break;
+    }
+    if (!continuity) continue;
+
+    const shortHeaderRatio = normalized.filter(value => value.length === 1).length / normalized.length;
+    const state: HeaderState = shortHeaderRatio >= 0.5
+      ? "ambiguous"
+      : knownCount >= 2 || (knownCount >= 1 && continuity >= 2)
+        ? "confirmed"
+        : knownCount >= 1 || (typeContrast && continuity >= 2)
+          ? "probable"
+          : "ambiguous";
+    const evidence = [
+      headers.length + " cabeçalho(s) não vazio(s)",
+      continuity + " linha(s) com continuidade tabular"
+    ];
+    if (knownCount) evidence.push(knownCount + " campo(s) reconhecido(s) no dicionário técnico");
+    if (typeContrast) evidence.push("tipos dos valores compatíveis com campos tabulares");
+    candidates.push({ row: rowIndex, headers, columns, state, evidence });
+  }
+  return candidates;
+}
+function sameHeader(a: string[], b: string[]): boolean {
+  const left = a.map(normalizeHeader);
+  const right = b.map(normalizeHeader);
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+export function scanEngineeringTables(matrix: readonly MatrixRow[]): ScanResult {
+  const warnings: string[] = [];
+  const tables: ScannedTable[] = [];
+  const unclassifiedRows = new Set<number>();
+  let ambiguousRegions = 0;
+  if (!matrix.length || !matrix.some(rowHasData)) {
+    return { tables, unclassifiedRows: [], warnings: ["Nenhum conteúdo tabular foi encontrado."], ambiguousRegions: 0 };
+  }
+
+  for (const [startColumn, endColumn] of contiguousColumnBands(matrix)) {
+    const candidates = detectHeaderCandidates(matrix, startColumn, endColumn);
+    const accepted = candidates.filter(candidate => candidate.state !== "ambiguous");
+    const ambiguous = candidates.filter(candidate => candidate.state === "ambiguous");
+    for (const candidate of ambiguous) {
+      unclassifiedRows.add(candidate.row);
+      ambiguousRegions++;
+    }
+    if (ambiguous.length) warnings.push("Há uma região com aparência tabular, mas os cabeçalhos não puderam ser reconhecidos com segurança.");
+    if (!accepted.length) continue;
+
+    const uniqueAccepted: HeaderCandidate[] = [];
+    const repeatedByHeaderRow = new Map<number, number[]>();
+    for (const candidate of accepted) {
+      const previous = uniqueAccepted[uniqueAccepted.length - 1];
+      const hasBlankSeparator = previous
+        ? matrix.slice(previous.row + 1, candidate.row).some(row => !rowHasData(row))
+        : false;
+      if (previous && sameHeader(previous.headers, candidate.headers) && !hasBlankSeparator) {
+        const repeated = repeatedByHeaderRow.get(previous.row) ?? [];
+        repeated.push(candidate.row);
+        repeatedByHeaderRow.set(previous.row, repeated);
+      } else {
+        uniqueAccepted.push(candidate);
+      }
+    }
+
+    for (let index = 0; index < uniqueAccepted.length; index++) {
+      const candidate = uniqueAccepted[index]!;
+      const next = uniqueAccepted[index + 1];
+      const endRow = next ? next.row - 1 : matrix.length - 1;
+      const repeatedHeaderRows = [...(repeatedByHeaderRow.get(candidate.row) ?? [])];
+      const records: ScannedRecord[] = [];
+      const evidence = [...candidate.evidence];
+      for (let rowIndex = candidate.row + 1; rowIndex <= endRow; rowIndex++) {
+        const row = matrix[rowIndex] ?? [];
+        if (!rowHasData(row)) continue;
+        const rowValues = candidate.columns.map(column => row[column]);
+        const filled = rowValues.filter(value => !EMPTY(value)).length;
+        const rowHeaders = candidate.columns.map(column => text(row[column]));
+        if (filled >= 2 && sameHeader(candidate.headers, rowHeaders)) {
+          if (!repeatedHeaderRows.includes(rowIndex)) repeatedHeaderRows.push(rowIndex);
+          continue;
+        }
+        if (filled >= Math.max(2, Math.ceil(candidate.columns.length * 0.5))) {
+          const values: Record<string, MatrixCell> = {};
+          candidate.headers.forEach((header, columnIndex) => {
+            const value = row[candidate.columns[columnIndex]!];
+            values[header] = EMPTY(value) ? null : value;
+          });
+          records.push({ values, sourceRow: rowIndex });
+        } else {
+          unclassifiedRows.add(rowIndex);
+        }
+      }
+      if (repeatedHeaderRows.length) evidence.push(repeatedHeaderRows.length + " cabeçalho(s) repetido(s) reconhecido(s)");
+      if (!records.length) {
+        warnings.push("A região iniciada na linha " + (candidate.row + 1) + " não apresentou registros suficientes.");
+        continue;
+      }
+      tables.push({
+        id: "table-r" + (candidate.row + 1) + "-c" + (startColumn + 1),
+        headerRow: candidate.row,
+        startColumn,
+        endColumn,
+        headers: candidate.headers,
+        records,
+        state: candidate.state,
+        evidence,
+        repeatedHeaderRows
+      });
+    }
+  }
+  if (!tables.length && !warnings.length) warnings.push("Não foi possível confirmar uma tabela de engenharia nesta região.");
+  return { tables, unclassifiedRows: [...unclassifiedRows].sort((a, b) => a - b), warnings, ambiguousRegions };
+}
+
+function compatibleHeaders(a: ScannedTable, b: ScannedTable): { ok: boolean; mapping: Map<string, string>; reason?: string } {
+  const aKeys = a.headers.map(header => ({ header, ...semanticKey(header) }));
+  const bKeys = b.headers.map(header => ({ header, ...semanticKey(header) }));
+  if (new Set(aKeys.map(item => item.key)).size !== aKeys.length ||
+      new Set(bKeys.map(item => item.key)).size !== bKeys.length) {
+    return { ok: false, mapping: new Map(), reason: "Uma tabela possui cabeçalhos repetidos ou equivalentes dentro da mesma estrutura." };
+  }
+  const bByKey = new Map(bKeys.map(item => [item.key, item]));
+  const mapping = new Map<string, string>();
+  let matches = 0;
+  for (const item of aKeys) {
+    const match = bByKey.get(item.key);
+    if (!match) continue;
+    if (item.unit !== match.unit) {
+      return { ok: false, mapping, reason: "Unidades ausentes ou diferentes no campo " + item.header + "." };
+    }
+    mapping.set(match.header, item.header);
+    matches++;
+  }
+  const requiredMatches = Math.max(2, Math.ceil(Math.min(a.headers.length, b.headers.length) * 0.6));
+  if (matches < requiredMatches) {
+    return { ok: false, mapping, reason: "As tabelas não compartilham campos equivalentes suficientes." };
+  }
+  if ([...aKeys, ...bKeys].some(item => item.key.length === 1)) {
+    return { ok: false, mapping, reason: "Há cabeçalho de uma letra que pode ter mais de um significado." };
+  }
+  return { ok: true, mapping };
+}
+
+export function consolidateCompatibleTables(tables: ScannedTable[]): ConsolidationResult {
+  if (!tables.length) return { ok: false, reason: "Nenhuma tabela identificada." };
+  if (tables.some(table => table.state === "ambiguous")) {
+    return { ok: false, reason: "Existe uma região ambígua; a consolidação automática foi bloqueada." };
+  }
+  if (tables.length === 1) {
+    const table = tables[0]!;
+    return {
+      ok: true,
+      table: {
+        headers: [...table.headers],
+        rows: table.records.map(record => ({ ...record.values })),
+        sourceTables: [table.id],
+        sourceRows: table.records.map(record => ({ tableId: table.id, row: record.sourceRow }))
+      }
+    };
+  }
+
+  const base = tables[0]!;
+  const mappings = new Map<string, Map<string, string>>([
+    [base.id, new Map(base.headers.map(header => [header, header]))]
+  ]);
+  for (const table of tables.slice(1)) {
+    const compatibility = compatibleHeaders(base, table);
+    if (!compatibility.ok) return { ok: false, reason: compatibility.reason ?? "Tabelas incompatíveis." };
+    mappings.set(table.id, compatibility.mapping);
+  }
+
+  const headers = [...base.headers];
+  for (const table of tables.slice(1)) {
+    const mapping = mappings.get(table.id)!;
+    for (const header of table.headers) {
+      const target = mapping.get(header);
+      if (!target && !headers.includes(header)) headers.push(header);
+    }
+  }
+
+  const rows: Array<Record<string, MatrixCell>> = [];
+  const sourceRows: Array<{ tableId: string; row: number }> = [];
+  for (const table of tables) {
+    const mapping = mappings.get(table.id)!;
+    for (const record of table.records) {
+      const merged: Record<string, MatrixCell> = Object.fromEntries(headers.map(header => [header, null]));
+      for (const [sourceHeader, value] of Object.entries(record.values)) {
+        merged[mapping.get(sourceHeader) ?? sourceHeader] = value;
+      }
+      rows.push(merged);
+      sourceRows.push({ tableId: table.id, row: record.sourceRow });
+    }
+  }
+  return { ok: true, table: { headers, rows, sourceTables: tables.map(table => table.id), sourceRows } };
+}
