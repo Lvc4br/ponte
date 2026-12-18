@@ -151,3 +151,18 @@ test("não descarta célula preenchida fora das colunas do cabeçalho", () => {
   assert.equal(result.tables.length, 1);
   assert.ok(result.unclassifiedRows.includes(1));
 });
+
+
+test("separa tabelas lado a lado sem coluna vazia usando cabeçalho-âncora repetido", () => {
+  const result = scanEngineeringTables([
+    ["Código", "Vão", "Código", "Largura"],
+    ["A01", 20, "B01", 10],
+    ["A02", 25, "B02", 12]
+  ]);
+  assert.equal(result.tables.length, 2);
+  assert.deepEqual(result.tables.map(table => table.headers), [
+    ["Código", "Vão"],
+    ["Código", "Largura"]
+  ]);
+  assert.deepEqual(result.tables.map(table => table.records.length), [2, 2]);
+});
