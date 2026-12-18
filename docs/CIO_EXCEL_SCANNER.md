@@ -17,7 +17,7 @@ Responsabilidades atuais:
 - Separar tabelas lado a lado quando há ao menos uma coluna completamente vazia entre elas ou quando cabeçalhos-âncora repetidos (`Código`, `ID`, `Obra`, `Elemento`) permitem dividir a região com evidência de registros em ambos os lados.
 - Normalizar acentos, caixa e pontuação dos cabeçalhos.
 - Aplicar um dicionário inicial e restrito de abreviações técnicas, como `Larg.` → `Largura`.
-- Alinhar campos equivalentes mesmo quando a ordem das colunas muda.
+- Alinhar campos equivalentes mesmo quando a ordem das colunas muda, inclusive cabeçalhos técnicos como `EM`, `AF` e `PAP` quando repetidos exatamente.
 - Preservar colunas exclusivas com `null`, nunca com zero.
 - Bloquear a consolidação quando há apenas um campo em comum, unidades diferentes ou cabeçalhos ambíguos.
 - Interpretar unidades declaradas entre parênteses ou como sufixo separado (`Vão (m)`, `Vão m`, `Largura cm`), sem converter valores.
@@ -49,7 +49,7 @@ npm run test:scanner
 npm run build
 ```
 
-A suíte inicial contém 22 cenários: (18 de comportamento do detector/consolidador e 4 de leitura XLSX real em memória). tabela simples, linha vazia interna, cabeçalho repetido, colunas em ordem diferente, abreviação aprovada, coluna exclusiva, campo compartilhado insuficiente, cabeçalhos de uma letra, tabelas lado a lado, cabeçalho repetido após separador e unidades divergentes (com e sem parênteses, incluindo m² versus m), conteúdo não tabular fora da tabela, células extras fora do cabeçalho, tabelas adjacentes sem coluna separadora e preservação de registros idênticos.
+A suíte inicial contém 23 cenários: (19 de comportamento do detector/consolidador e 4 de leitura XLSX real em memória). tabela simples, linha vazia interna, cabeçalho repetido, colunas em ordem diferente, abreviação aprovada, coluna exclusiva, campo compartilhado insuficiente, cabeçalhos de uma letra, tabelas lado a lado, cabeçalho repetido após separador e unidades divergentes (com e sem parênteses, incluindo m² versus m), conteúdo não tabular fora da tabela, células extras fora do cabeçalho, tabelas adjacentes sem coluna separadora e preservação de registros idênticos.
 
 ## Limitações conhecidas desta primeira entrega
 
