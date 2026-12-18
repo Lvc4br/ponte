@@ -171,7 +171,7 @@ export function scanEngineeringTables(matrix: readonly MatrixRow[]): ScanResult 
   const warnings: string[] = [];
   const tables: ScannedTable[] = [];
   const unclassifiedRows = new Set<number>();
-  const accountedRows = new Set<number>();
+  const accountedCells = new Set<string>();
   let ambiguousRegions = 0;
   if (!matrix.length || !matrix.some(rowHasData)) {
     return { tables, unclassifiedRows: [], warnings: ["Nenhum conteúdo tabular foi encontrado."], ambiguousRegions: 0 };
@@ -209,8 +209,10 @@ export function scanEngineeringTables(matrix: readonly MatrixRow[]): ScanResult 
       const next = uniqueAccepted[index + 1];
       const endRow = next ? next.row - 1 : matrix.length - 1;
       const repeatedHeaderRows = [...(repeatedByHeaderRow.get(candidate.row) ?? [])];
-      accountedRows.add(candidate.row);
-      for (const repeatedRow of repeatedHeaderRows) accountedRows.add(repeatedRow);
+      for (const column of candidate.columns) accountedCells.add(candidate.row + ":" + column);
+      for (const repeatedRow of repeatedHeaderRows) {
+        for (const column of candidate.columns) accountedCells.add(repeatedRow + ":" + column);
+      }
       const records: ScannedRecord[] = [];
       const evidence = [...candidate.evidence];
       for (let rowIndex = candidate.row + 1; rowIndex <= endRow; rowIndex++) {
@@ -221,7 +223,7 @@ export function scanEngineeringTables(matrix: readonly MatrixRow[]): ScanResult 
         const rowHeaders = candidate.columns.map(column => text(row[column]));
         if (filled >= 2 && sameHeader(candidate.headers, rowHeaders)) {
           if (!repeatedHeaderRows.includes(rowIndex)) repeatedHeaderRows.push(rowIndex);
-          accountedRows.add(rowIndex);
+          for (const column of candidate.columns) accountedCells.add(rowIndex + ":" + column);
           continue;
         }
         const occupiedInBand = Array.from({ length: endColumn - startColumn + 1 }, (_, offset) => startColumn + offset)
@@ -234,7 +236,7 @@ export function scanEngineeringTables(matrix: readonly MatrixRow[]): ScanResult 
             values[header] = EMPTY(value) ? null : value;
           });
           records.push({ values, sourceRow: rowIndex });
-          accountedRows.add(rowIndex);
+          for (const column of candidate.columns) accountedCells.add(rowIndex + ":" + column);
         } else {
           unclassifiedRows.add(rowIndex);
         }
@@ -260,7 +262,11 @@ export function scanEngineeringTables(matrix: readonly MatrixRow[]): ScanResult 
   // Não permitir que conteúdo não vazio fora das tabelas reconhecidas desapareça
   // silenciosamente durante a importação. A primeira versão exige revisão desses trechos.
   matrix.forEach((row, rowIndex) => {
-    if (rowHasData(row) && !accountedRows.has(rowIndex)) unclassifiedRows.add(rowIndex);
+    row.forEach((value, columnIndex) => {
+      if (!EMPTY(value) && !accountedCells.has(rowIndex + ":" + columnIndex)) {
+        unclassifiedRows.add(rowIndex);
+      }
+    });
   });
   if (!tables.length && !warnings.length) warnings.push("Não foi possível confirmar uma tabela de engenharia nesta região.");
   return { tables, unclassifiedRows: [...unclassifiedRows].sort((a, b) => a - b), warnings, ambiguousRegions };
