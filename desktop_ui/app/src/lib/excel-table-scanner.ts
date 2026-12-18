@@ -64,7 +64,7 @@ const ALIASES: Record<string, string> = {
 };
 
 function normalizeUnit(value: string): string {
-  return value.toLocaleLowerCase("pt-BR").replace(/²/g, "2").replace(/³/g, "3").replace(/\\s+/g, "");
+  return value.toLocaleLowerCase("pt-BR").replace(/²/g, "2").replace(/³/g, "3").replace(/\s+/g, "");
 }
 
 const EXPLICIT_UNITS: Record<string, string> = {
